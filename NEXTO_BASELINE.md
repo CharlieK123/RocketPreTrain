@@ -24,7 +24,7 @@ python nexto_bc.py play --checkpoint checkpoints/nexto_smoke/best.pt --headless 
 ```
 
 Collector preflight checks the actual teacher logits, table, live observations,
-pad ordering, eight-tick stepping and exact controls in RocketSim. The tiny
+pad ordering, eight-tick stepping and exact controls in RocketSim, including a forced demolition. The tiny
 training test only checks the pipeline; do not judge gameplay from it.
 
 ## 2. Full collection and training
@@ -43,7 +43,10 @@ fresh matches with a distinct seed, and train/validation seeds are disjoint.
 Collection uses Nexto's own beta=0.95 sampling to diversify self-play (no action
 substitution); use `--beta 1 --data data/nexto_greedy` for deterministic teacher
 actions, and pass the matching data directory to train. The actual selected ID
-is recorded in both cases, never the IDM or an inferred action.
+is recorded in both cases, never the IDM or an inferred action. Self-demo and
+respawn intervals are excluded from supervision, but live opponents remain
+in the dataset; audited controls are still required to match on every live
+car tick.
 
 Both current observations are built before teacher inference and stepping.
 The student observations are the same live 26/22/9/7/170 feature builder used

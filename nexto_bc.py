@@ -88,6 +88,15 @@ class Teacher:
         return torch.distributions.Categorical(logits=logits * scale).sample().numpy()
 
 
+def verify_applied_controls(car_states, controls):
+    """RocketSim skips last_controls updates while a car is demolished."""
+    live = np.asarray([not c.is_demoed for c in car_states], dtype=bool)
+    applied = np.asarray([[getattr(c.last_controls, f) for f in FIELDS]
+                          for c in car_states], np.float32)
+    np.testing.assert_array_equal(applied[live], controls[live])
+    return int((~live).sum())
+
+
 class Match:
     """Shared collector/viewer simulation, including matching scoreboard logic."""
     def __init__(self):
@@ -147,19 +156,23 @@ class Match:
 
     def step(self, controls, audit=False):
         tick = self.state.tick_count
+        start_live = np.asarray([not self.state.cars[a].is_demoed for a in AGENTS], dtype=bool)
+        self.audit_demo_ticks = 0
         # Exact selected controls applied for each of the eight physics ticks.
         if audit:
             for _ in range(TICKS):
                 self.state = self.engine.step(dict(zip(AGENTS, controls[:, None, :])), {})
-                applied = np.asarray([
-                    [getattr(self.engine._cars[a].get_state().last_controls, f) for f in FIELDS]
-                    for a in AGENTS], np.float32)
-                np.testing.assert_array_equal(applied, controls)
+                states = [self.engine._cars[a].get_state() for a in AGENTS]
+                self.audit_demo_ticks += verify_applied_controls(states, controls)
         else:
             repeated = np.repeat(controls[:, None, :], TICKS, axis=1)
             self.state = self.engine.step(dict(zip(AGENTS, repeated)), {})
         if self.state.tick_count != tick + TICKS:
             raise RuntimeError("Incorrect simulation tick skip")
+        # Capture before kickoff resets. Exclude self-demo/respawn intervals from BC;
+        # the opponent's valid perspective remains eligible.
+        end_live = np.asarray([not self.state.cars[a].is_demoed for a in AGENTS], dtype=bool)
+        valid_rows = start_live & end_live
         self.previous = controls.copy()
         self.hit |= any(c.ball_touches > 0 for c in self.state.cars.values())
         self.game_steps += 1
@@ -178,6 +191,7 @@ class Match:
         self.done |= self.game_steps >= 600 * FPS
         if goal and not self.done:
             self.reset_kickoff()
+        return valid_rows
 
     def close(self):
         self.engine.close()
@@ -191,11 +205,11 @@ def atomic_json(path, value):
 
 def collection_signature(package, beta):
     return {
-        "schema": 1, "dims": list(DIMS), "tick_skip": TICKS,
+        "schema": 2, "dims": list(DIMS), "tick_skip": TICKS,
         "teacher": {f: digest(package / f) for f in REQUIRED},
         "source": {f: digest(ROOT / f) for f in (
             "nexto_bc.py", "model/observation.py", "bc_loader.py")},
-        "beta": beta, "label": "executed_nexto_index", "precision": "float16",
+        "beta": beta, "label": "executed_nexto_index_live_start_end", "precision": "float16",
     }
 
 
@@ -224,10 +238,14 @@ def collect_part(job, stop=None):
                                      shape=(rows,))
         game = 0
         audit_count = 0
+        excluded = 0
+        audit_demo_ticks = 0
+        decisions = 0
+        next_report = 50_000
         counts = np.zeros(N_ACTIONS, dtype=np.int64)
         match.new_game()
-        for i in range(0, rows, 2):
-            if stop is not None and i % 512 == 0 and stop.is_set():
+        while i < rows:
+            if stop is not None and decisions % 256 == 0 and stop.is_set():
                 raise InterruptedError('Collection cancelled after another worker failed')
             if match.done:
                 game += 1
@@ -235,19 +253,29 @@ def collect_part(job, stop=None):
             # Both observations AND both teacher decisions refer to the same t.
             obs = match.observation()
             ids = teacher.decide(match.state, match.previous, beta)
-            audit = (i // 2) % 1024 == 0
-            match.step(teacher.table[ids], audit=audit)
+            audit = decisions % 1024 == 0
+            valid = match.step(teacher.table[ids], audit=audit)
             audit_count += int(audit)
-            x[i:i+2] = obs
-            y[i:i+2] = ids
-            np.add.at(counts, ids, 1)
-            if (i + 2) % 50_000 == 0:
-                print(f"{split}/{index:04d}: {i+2:,}/{rows:,}", flush=True)
+            audit_demo_ticks += match.audit_demo_ticks
+            excluded += int((~valid).sum())
+            decisions += 1
+            # Preserve live opponents' data even when the other player is demoed.
+            keep = np.flatnonzero(valid)[:rows-i]
+            n = len(keep)
+            x[i:i+n] = obs[keep]
+            y[i:i+n] = ids[keep]
+            np.add.at(counts, ids[keep], 1)
+            i += n
+            if i >= next_report or i == rows:
+                print(f"{split}/{index:04d}: {i:,}/{rows:,} | "
+                      f"demo excluded {excluded:,} | audited demo ticks {audit_demo_ticks:,}", flush=True)
+                next_report += 50_000
         x.flush()
         y.flush()
         del x, y
         atomic_json(complete, {"rows": rows, "seed": seed, "games_started": game + 1,
-                               "audited_intervals": audit_count, "counts": counts.tolist()})
+                               "audited_intervals": audit_count, "audited_demo_car_ticks": audit_demo_ticks,
+                               "demo_rows_excluded": excluded, "counts": counts.tolist()})
         return split, index, rows
     except Exception as exc:
         raise RuntimeError(f'{split}/{index:04d} failed at row {i:,}, seed {seed}') from exc
@@ -280,6 +308,17 @@ def collect(args):
         ids = teacher.decide(match.state, match.previous)
         match.step(teacher.table[ids], audit=True)
         match.observation()
+        # Force a demolished-car case in the actual installed simulator before
+        # launching expensive workers. Discard this preflight state afterwards.
+        match.new_game()
+        match.state.cars[AGENTS[1]].demo_respawn_timer = 1.0
+        match.state = match.engine.set_state(match.state, {})
+        if not match.state.cars[AGENTS[1]].is_demoed:
+            raise RuntimeError("Forced demolition preflight did not produce a demoed car")
+        valid = match.step(teacher.table[ids], audit=True)
+        if valid[1] or match.audit_demo_ticks != TICKS:
+            raise RuntimeError("Demolition preflight did not exclude the demoed car")
+        print("Preflight passed: live controls, demo audit, and 8-tick stepping.", flush=True)
     finally:
         match.close()
     signature = collection_signature(package, args.beta)

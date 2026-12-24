@@ -45,12 +45,42 @@ class FakeMatch:
         self.state += 2
         self.previous = controls
         self.done = self.state == 6
+        self.audit_demo_ticks = 0
+        return np.ones(2, dtype=bool)
 
     def close(self):
         pass
 
 
 class TestCollection(unittest.TestCase):
+    def test_demo_audit(self):
+        controls = np.zeros((2, 8), np.float32)
+        stale = types.SimpleNamespace(**dict.fromkeys(bc.FIELDS, 1))
+        current = types.SimpleNamespace(**dict.fromkeys(bc.FIELDS, 0))
+        states = [types.SimpleNamespace(is_demoed=False, last_controls=current),
+                  types.SimpleNamespace(is_demoed=True, last_controls=stale)]
+        self.assertEqual(bc.verify_applied_controls(states, controls), 1)
+        states[1].is_demoed = False
+        with self.assertRaises(AssertionError):
+            bc.verify_applied_controls(states, controls)
+
+    def test_demo_filter_keeps_live_car(self):
+        class DemoMatch(FakeMatch):
+            def step(self, controls, audit=False):
+                valid = super().step(controls, audit)
+                if self.state == 2:
+                    valid[1] = False
+                return valid
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(bc, "Teacher", FakeTeacher), patch.object(bc, "Match", DemoMatch):
+                bc.collect_part((root, root, "train", 0, 10, 123, .95))
+            path = root / "train/part_0000"
+            x, y = bc.check_part(path, 10)
+            np.testing.assert_array_equal(x[:, 0], y)
+            np.testing.assert_array_equal(y, np.tile([0, 2, 3, 4, 5], 2))
+            self.assertEqual(json.loads((path/"complete.json").read_text())["demo_rows_excluded"], 2)
+
     def test_exact_alignment_and_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

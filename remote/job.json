@@ -1,5 +1,7 @@
 {
-  "id": "001-orientation",
-  "about": "Check whether car pitch/roll is flipped in one raw replay shard (read-only)",
-  "command": ["remote/check_orientation.py"]
+  "id": "002-orientation-find",
+  "about": "Find the replay shards, then check whether car pitch/roll is flipped (read-only)",
+  "command": [
+    "remote/check_orientation.py"
+  ]
 }

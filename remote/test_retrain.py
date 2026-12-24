@@ -152,11 +152,11 @@ def hashes(root):
 
 
 class TestRetrain(unittest.TestCase):
-    def run_job(self, root):
+    def run_job(self, root, script="retrain_v4.py", args=("--device", "cpu", "--shards", "1", "--games", "2",
+                                                          "--steps", "60")):
         env = {**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"}
-        r = subprocess.run([sys.executable, str(REPO / "remote/retrain_v4.py"), "--device", "cpu", "--shards", "1",
-                            "--games", "2", "--steps", "60"], cwd=root, env=env, text=True, encoding="utf-8",
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+        r = subprocess.run([sys.executable, str(REPO / "remote" / script), *args], cwd=root, env=env, text=True,
+                           encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
         print(r.stdout)
         self.assertEqual(r.returncode, 0)
         return r.stdout
@@ -181,6 +181,9 @@ class TestRetrain(unittest.TestCase):
             again = self.run_job(root)
             self.assertIn("1 already ready", again)
             self.assertIn("already exists, skipping training", again)
+            audit = self.run_job(root, "audit_shards.py", ["--games", "20", "--no-matches"])
+            for text in ("Frozen car physics", "V2 labels", "V4 labels"):
+                self.assertIn(text, audit)
             self.assertEqual(hashes(root), after)
 
 

@@ -1,5 +1,6 @@
 {
-  "id": "006-timing-and-nexto-labels",
-  "about": "Repair the timing, train two bots for 1 epoch each, then play matches (about 2 hours)",
-  "command": ["remote/timing_and_nexto.py"]
+  "id": "004-watch-v4",
+  "about": "Watch the new V4 play itself, then pick other matches",
+  "command": ["remote/watch.py"],
+  "repeat": true
 }

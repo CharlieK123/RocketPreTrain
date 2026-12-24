@@ -41,10 +41,10 @@ class TestLauncher(unittest.TestCase):
         (self.pc / "data/x.txt").write_text("local data")
         (self.pc / "main.py").write_text("print('my local edit')\n")
 
-    def queue(self, job, script):
+    def queue(self, job, script, **extra):
         (self.dev / "remote/task.py").write_text(script)
         (self.dev / "remote/job.json").write_text(
-            json.dumps({"id": job, "about": "test", "command": ["remote/task.py"]}))
+            json.dumps({"id": job, "about": "test", "command": ["remote/task.py"], **extra}))
         git(self.dev, "add", "-A")
         git(self.dev, "commit", "-q", "-m", job)
         git(self.dev, "push", "-q", "origin", f"HEAD:{CODE}")
@@ -90,6 +90,10 @@ class TestLauncher(unittest.TestCase):
         self.assertIn("SENT", self.click())
         self.assertTrue(self.result("t2").startswith("status: ok"))
         self.assertIn("local data", self.result("t1"))
+
+        self.queue("t5", "print('again')\n", repeat=True)
+        for _ in range(2):
+            self.assertIn("SENT", self.click())
 
         # Long jobs send progress, and a job that was only running can be started again.
         os.environ["CLAUDE_REPORT_SECONDS"] = "0"

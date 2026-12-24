@@ -38,6 +38,17 @@ def find_old(data):
     return None
 
 
+def find_bots(folder, epochs=1):
+    """Checkpoints to compare, by name. folder holds the replay data and V4 checkpoints."""
+    bots = {"new V4": folder / f"checkpoint_v4_orientfix_{epochs}.pt", "old V4": folder / f"checkpoint_v4_{epochs}.pt"}
+    for root in (Path.cwd(), folder):
+        nexto = root / "checkpoints/nexto_exact/epoch_001.pt"
+        if nexto.is_file():
+            bots["Nexto BC"] = nexto
+            break
+    return bots
+
+
 def v4_label_files(data, old, i):
     """Local V4 labels whose hashes match the overlay verified for the old V4 run, else None."""
     from v4_targets import file_sha
@@ -235,14 +246,8 @@ def main():
         print(f"Took {(time.monotonic() - start) / 60:.1f} minutes. Saved next to the data folder.")
 
     stage("Matches")
-    bots = {"new V4": new, "old V4": folder / f"checkpoint_v4_{args.epochs}.pt"}
-    for root in (Path.cwd(), folder):
-        nexto = root / "checkpoints/nexto_exact/epoch_001.pt"
-        if nexto.is_file():
-            bots["Nexto BC"] = nexto
-            break
     loaded = {}
-    for name, path in bots.items():
+    for name, path in find_bots(folder, args.epochs).items():
         if path.is_file():
             loaded[name] = compare_bots.Bot(path, args.device)
         else:

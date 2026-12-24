@@ -190,7 +190,8 @@ def main():
     if not re.fullmatch(r"[\w-]+", job["id"]):
         raise Problem("Bad job id")
     path = f"results/{job['id']}.txt"
-    if already_done(fetch_results(), path):
+    # A job marked "repeat", such as the match viewer, runs on every double-click.
+    if not job.get("repeat") and already_done(fetch_results(), path):
         print(f"Nothing new to run. {job['id']} already finished and its output was sent.")
         return
     code = unpack(sha)

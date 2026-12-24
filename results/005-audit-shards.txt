@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 4b3d453d2b10288dea6f2bf1f138b674df5c3383
-seconds: 689
+seconds: 975
 
 shard_00000: 500 games, 2,631,096 rows. Checking the first 120 games.
 Fields per game: id, start, length, ev_start, ev_length, players, self_team, boost_ok, car_bodies, native_frames, play_seconds, map, n_events, rank, date, map_code, duration
@@ -207,3 +207,49 @@ Goal difference per game: -6.59 (95% interval -7.41 to -5.81)
   new V4 hold changes its input from one decision to the next: throttle 4%, steer 4%, boost 3%, handbrake 2%
 
 new V4 late vs new V4 1: 32 games, won 7, drew 6, lost 19
+Goal difference per game: -0.56 (95% interval -1.09 to +0.00)
+                                            new V4 1     new V4 late
+  goals per game                                3.25            2.69
+  ball touches per minute                       16.8            16.4
+  flips per minute                              10.6            11.4
+  clean landings                               85.5%           84.7%
+  time with wheels down                        66.3%           65.2%
+  time driving on walls                         5.4%            5.1%
+  time stuck on roof or side                    0.9%            1.1%
+  average speed (uu/s)                          1342            1301
+  average speed towards ball                     356             333
+  average boost                                   22              20
+  new V4 1 changes its input from one decision to the next: throttle 39%, steer 39%, boost 26%, handbrake 16%
+  new V4 late changes its input from one decision to the next: throttle 40%, steer 40%, boost 27%, handbrake 18%
+
+new V4 late vs Nexto BC 1: 32 games, won 0, drew 3, lost 29
+Goal difference per game: -3.09 (95% interval -3.94 to -2.34)
+                                          Nexto BC 1     new V4 late
+  goals per game                                5.12            2.03
+  ball touches per minute                       22.3            16.2
+  flips per minute                              11.2            11.7
+  clean landings                               90.8%           85.0%
+  time with wheels down                        71.7%           64.2%
+  time driving on walls                         4.1%            5.5%
+  time stuck on roof or side                    0.4%            1.1%
+  average speed (uu/s)                          1368            1314
+  average speed towards ball                     377             387
+  average boost                                   23              21
+  Nexto BC 1 changes its input from one decision to the next: throttle 27%, steer 46%, boost 22%, handbrake 19%
+  new V4 late changes its input from one decision to the next: throttle 40%, steer 40%, boost 27%, handbrake 18%
+
+Nexto BC 0 vs Nexto BC 1: 32 games, won 23, drew 7, lost 2
+Goal difference per game: +2.19 (95% interval +1.38 to +3.03)
+                                          Nexto BC 1      Nexto BC 0
+  goals per game                                1.78            3.97
+  ball touches per minute                       25.2            54.7
+  flips per minute                              10.6             7.6
+  clean landings                               90.6%           89.4%
+  time with wheels down                        71.5%           80.1%
+  time driving on walls                         4.6%            4.7%
+  time stuck on roof or side                    0.5%            0.3%
+  average speed (uu/s)                          1317            1326
+  average speed towards ball                     363             438
+  average boost                                   26              41
+  Nexto BC 1 changes its input from one decision to the next: throttle 28%, steer 47%, boost 21%, handbrake 19%
+  Nexto BC 0 changes its input from one decision to the next: throttle 12%, steer 26%, boost 6%, handbrake 6%

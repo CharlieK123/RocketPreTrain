@@ -1,5 +1,6 @@
 {
-  "id": "005-audit-shards",
-  "about": "Check the replay data and labels (read-only), then play test matches",
-  "command": ["remote/audit_shards.py"]
+  "id": "004-watch-v4",
+  "about": "Watch the new V4 play itself, then pick other matches",
+  "command": ["remote/watch.py"],
+  "repeat": true
 }

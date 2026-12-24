@@ -1,75 +1,94 @@
-status: failed
-exit code: 1
-code: 69642f6b5537173a14068b13d4fbc6eaf7566beb
-seconds: 340
+status: running
+exit code: 
+code: 84a57a2971547570c220723bb443616fb0c59732
+seconds: 610
 
 
 === Checks before anything is written
 GPU: NVIDIA GeForce RTX 3060
-Free disk space: 96 GB. This needs up to 34 GB.
+Free disk space: 82 GB. This needs up to 15 GB.
 V4 labels found locally and their hashes match the old run.
 Recorded spin vs actual turning, x/y/z correlation over 487,926 samples:
   as stored  -0.92  -0.93  +0.93
   with fix   +0.92  +0.93  +0.93
 
 === Rebuilding observations
-Preparing 10 shards | 0 already ready | 4 CPU workers
+Preparing 10 shards | 6 already ready | 4 CPU workers
 DL    gc/00000 | cached
-DL    gc/00001 | cached
-DL    gc/00002 | cached
-DL    gc/00003 | cached
-DL    gc/00004 | cached
-PREP  gc/00001 | checking/reconstructing mechanics
-PREP  gc/00000 | checking/reconstructing mechanics
-PREP  gc/00002 | checking/reconstructing mechanics
-PREP  gc/00003 | checking/reconstructing mechanics
-OBS   gc/00002 | mechanics ready; converting
-WAIT  0/10 ready | preparing: 00000, 00001, 00002, 00003
-READY 1/10 | gc/00002 | 1,812,898 observations | 73s
-PREP  gc/00004 | checking/reconstructing mechanics
-DL    gc/00005 | cached
-OBS   gc/00001 | mechanics ready; converting
-OBS   gc/00003 | mechanics ready; converting
-WAIT  1/10 ready | preparing: 00000, 00001, 00003, 00004
-OBS   gc/00000 | mechanics ready; converting
-READY 2/10 | gc/00001 | 4,070,537 observations | 166s
-PREP  gc/00005 | checking/reconstructing mechanics
-DL    gc/00006 | cached
-READY 3/10 | gc/00003 | 4,145,067 observations | 169s
-PREP  gc/00006 | checking/reconstructing mechanics
 DL    gc/00007 | cached
-OBS   gc/00004 | mechanics ready; converting
-OBS   gc/00005 | mechanics ready; converting
-OBS   gc/00006 | mechanics ready; converting
-concurrent.futures.process._RemoteTraceback: 
-"""
-Traceback (most recent call last):
-  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\process.py", line 263, in _process_worker
-    r = call_item.fn(*call_item.args, **call_item.kwargs)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 171, in _prepare_one
-    scratch.rename(output)
-  File "~\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1363, in rename
-    os.rename(self, target)
-PermissionError: [WinError 5] Access is denied: '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000.partial-66c037d929ca41c7959a3bf54d3363c2' -> '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000'
-"""
+DL    gc/00008 | cached
+DL    gc/00009 | cached
+PREP  gc/00000 | checking/reconstructing mechanics
+PREP  gc/00007 | checking/reconstructing mechanics
+PREP  gc/00008 | checking/reconstructing mechanics
+PREP  gc/00009 | checking/reconstructing mechanics
+OBS   gc/00000 | mechanics cached; converting
+READY 7/10 | gc/00000 | 4,165,873 observations | 33s
+WAIT  7/10 ready | preparing: 00007, 00008, 00009
+OBS   gc/00008 | mechanics ready; converting
+OBS   gc/00009 | mechanics ready; converting
+OBS   gc/00007 | mechanics ready; converting
+WAIT  7/10 ready | preparing: 00007, 00008, 00009
+READY 8/10 | gc/00009 | 4,071,542 observations | 164s
+READY 9/10 | gc/00008 | 4,095,718 observations | 164s
+READY 10/10 | gc/00007 | 4,168,876 observations | 166s
+Took 2.8 minutes
+Rows, order and labels are identical to the old run.
+Old training rows with at least one clearly wrong feature: 69.0%
+Old training rows with the ball direction off by over 15 degrees: 40.3%
 
-The above exception was the direct cause of the following exception:
+PREPARED TRAINING DATA: 1,048,576 rows, 8,399 wall-driving samples, 3,067 climbing/descending
+Roof points into the arena:       as stored  100.0% | with fix    0.0%   (should be ~100%)
+Nose vs travel direction (median): as stored +0.999   (should be ~+1)
+VERDICT for the training data: NOT FLIPPED.
 
-Traceback (most recent call last):
-  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\remote\retrain_v4.py", line 250, in <module>
-    main()
-  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\remote\retrain_v4.py", line 186, in main
-    shards = b2.prepare_shards("gc", indices, workers=4)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 301, in prepare_shards
-    collect()
-  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 287, in collect
-    ready[i] = f.result()
-               ^^^^^^^^^^
-  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 401, in __get_result
-    raise self._exception
-PermissionError: [WinError None] Access is denied: '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000.partial-66c037d929ca41c7959a3bf54d3363c2' -> '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000'
+=== Adding V4 labels
+V4 READY shard_00000 | 4,165,873 samples | 13,316 jump repairs | reused observations
+V4 READY shard_00001 | 4,070,537 samples | 12,796 jump repairs | reused observations
+V4 READY shard_00002 | 1,812,898 samples | 5,702 jump repairs | reused observations
+V4 READY shard_00003 | 4,145,067 samples | 12,856 jump repairs | reused observations
+V4 READY shard_00004 | 4,086,846 samples | 13,100 jump repairs | reused observations
+V4 READY shard_00005 | 4,034,093 samples | 12,614 jump repairs | reused observations
+V4 READY shard_00006 | 4,154,226 samples | 12,856 jump repairs | reused observations
+V4 READY shard_00007 | 4,168,876 samples | 12,332 jump repairs | reused observations
+V4 READY shard_00008 | 4,095,718 samples | 12,432 jump repairs | reused observations
+V4 READY shard_00009 | 4,071,542 samples | 12,782 jump repairs | reused observations
+Training rows: 38,805,676
+
+=== Short training test
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 1 | Step 2 | Loss: 5.5190 | Acc: 6.20% | 5,947 samples/s
+Epoch 1 | Step 4 | Loss: 5.2704 | Acc: 9.22% | 10,029 samples/s
+Saved ~\AppData\Local\Temp\tmp4yrwqs0h\smoke_1.pt
+Training, saving and reloading all work.
+
+=== Training V4 for 1 epoch(s)
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 1 | Step 200 | Loss: 3.6953 | Acc: 25.04% | 30,186 samples/s
+Epoch 1 | Step 400 | Loss: 3.5476 | Acc: 26.95% | 30,799 samples/s
+Epoch 1 | Step 600 | Loss: 3.4749 | Acc: 27.90% | 31,048 samples/s
+Epoch 1 | Step 800 | Loss: 3.4272 | Acc: 28.54% | 31,194 samples/s
+Epoch 1 | Step 1,000 | Loss: 3.3909 | Acc: 29.07% | 31,263 samples/s
+Epoch 1 | Step 1,200 | Loss: 3.3615 | Acc: 29.49% | 31,268 samples/s
+Epoch 1 | Step 1,400 | Loss: 3.3365 | Acc: 29.87% | 30,796 samples/s
+Epoch 1 | Step 1,600 | Loss: 3.3159 | Acc: 30.17% | 30,838 samples/s
+Epoch 1 | Step 1,800 | Loss: 3.2975 | Acc: 30.45% | 30,837 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.2816 | Acc: 30.68% | 30,836 samples/s
+Epoch 1 | Step 2,200 | Loss: 3.2673 | Acc: 30.91% | 30,811 samples/s
+Epoch 1 | Step 2,400 | Loss: 3.2541 | Acc: 31.12% | 30,804 samples/s
+Epoch 1 | Step 2,600 | Loss: 3.2427 | Acc: 31.30% | 30,658 samples/s
+Epoch 1 | Step 2,800 | Loss: 3.2323 | Acc: 31.46% | 30,616 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.2225 | Acc: 31.62% | 30,523 samples/s
+Epoch 1 | Step 3,200 | Loss: 3.2139 | Acc: 31.77% | 30,463 samples/s
+Epoch 1 | Step 3,400 | Loss: 3.2055 | Acc: 31.90% | 30,357 samples/s
+Epoch 1 | Step 3,600 | Loss: 3.1977 | Acc: 32.03% | 30,312 samples/s
+Epoch 1 | Step 3,800 | Loss: 3.1905 | Acc: 32.15% | 30,248 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.1838 | Acc: 32.26% | 30,109 samples/s
+Epoch 1 | Step 4,200 | Loss: 3.1771 | Acc: 32.37% | 30,014 samples/s
+Epoch 1 | Step 4,400 | Loss: 3.1709 | Acc: 32.47% | 29,940 samples/s
+Epoch 1 | Step 4,600 | Loss: 3.1649 | Acc: 32.57% | 29,824 samples/s
+Epoch 1 | Step 4,800 | Loss: 3.1599 | Acc: 32.66% | 29,720 samples/s
+Epoch 1 | Step 5,000 | Loss: 3.1547 | Acc: 32.74% | 29,632 samples/s
+Epoch 1 | Step 5,200 | Loss: 3.1498 | Acc: 32.83% | 29,670 samples/s
+Epoch 1 | Step 5,400 | Loss: 3.1452 | Acc: 32.90% | 29,649 samples/s
+Epoch 1 | Step 5,600 | Loss: 3.1408 | Acc: 32.98% | 29,693 samples/s

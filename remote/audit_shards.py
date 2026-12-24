@@ -1,4 +1,4 @@
-"""Read-only check of the replay data, its IDM labels and the trained bots. About ten minutes.
+"""Read-only check of the replay data, its IDM labels and the trained bots. About twenty minutes.
 
     python remote/audit_shards.py                     first 120 games of shard_00000
     python remote/audit_shards.py --shard 3 --games 200 --no-matches
@@ -11,9 +11,11 @@ with less random action choice, to see how much of the gap is sampling noise. Wr
 nothing.
 """
 import argparse
+import copy
 import io
 import json
 import sys
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +26,7 @@ import bc_loader as L  # noqa: E402
 
 CARS = (10, 36)
 HELD, HELD_NAMES = [0, 1, 6, 7], ("throttle", "steer", "boost", "handbrake")
+LATE = 5, 2  # average age in ticks of the cars and the ball in a replay row, from public replays
 
 
 def find_data():
@@ -253,8 +256,129 @@ def kickoffs(name, y, games, starts, table):
             print(f"  row {j}: " + " / ".join(f"{v:.0%}" for v in np.mean(x, 0)) + f"   n={len(x):,}")
 
 
+def drive_groups(table):
+    """Bins that drive the same on the ground: equal throttle, steer, boost and handbrake, no jump. Boosting is full throttle in the game."""
+    throttle = np.where(table[:, 6] > .5, 1, table[:, 0])
+    key = np.c_[throttle, table[:, [1, 6, 7]], np.where(table[:, 5] > .5, np.arange(1, len(table) + 1), 0)]
+    return np.unique(key, axis=0, return_inverse=True)[1].ravel()
+
+
+def dodges(name, y, games, starts, table):
+    """Direction of the speed kick over the two rows after a dodge starts, against the label's stick direction."""
+    hit = []
+    for a, start in zip(games, starts):
+        for k, o in enumerate(CARS):
+            c, valid = a[:, o:o + 26], y["valid"][start:start + len(a)]
+            n = np.round(c[:, 20]).astype(int)
+            for d in np.flatnonzero(np.r_[False, (np.diff(n) > 0) & (n[1:] % 2 == 1)]):
+                near = c[max(d - 3, 0):d + 4]
+                if len(near) < 7 or not valid[d - 1] or (near[:, 24] > 0).any() or np.linalg.norm(np.diff(near[:, :3], axis=0), axis=1).max() > 500 or abs(c[d - 1, 11]) > .7:
+                    continue
+                dv, f = (c[d + 2, 3:5] - c[d - 1, 3:5]) / 10, c[d - 1, 9:11] / np.linalg.norm(c[d - 1, 9:11])
+                kick = np.array([dv @ f, dv @ np.array([-f[1], f[0]])])
+                if np.linalg.norm(kick) < 250:
+                    continue
+                u = table[y["top1"][start + d - 1, k]]
+                stick = np.array([-u[2], u[3] + u[4]])
+                size = np.linalg.norm(stick)
+                hit.append((u[5] > .5, size > .1, size > .1 and kick @ stick / size / np.linalg.norm(kick) > .7))
+    if hit:
+        h = np.array(hit, bool)
+        print(f"{name} dodges, {len(h):,}: label presses jump {h[:, 0].mean():.1%}, gives a direction {h[:, 1].mean():.1%}, "
+              f"within 45 degrees of the car's real kick {h[h[:, 1], 2].mean():.1%} (recorded human stick directions score 90% on this test)")
+
+
+def picks(name, y, games, starts, table):
+    """On the floor: share of rows where adding up look-alike bins changes the chosen drive input."""
+    g, rows = drive_groups(table), []
+    for a, start in zip(games, starts):
+        for k, o in enumerate(CARS):
+            c, sl = a[:, o:o + 26], slice(start, start + len(a))
+            floor = (c[:, 2] < 25) & (c[:, 17] > .95) & (c[:, 24] == 0)
+            m = np.flatnonzero(y["valid"][sl] & floor & np.r_[floor[1:], False])
+            ids, p = y["topk_ids"][sl, k][m].astype(int), y["topk_probs"][sl, k][m].astype(np.float32)
+            total = np.zeros((len(m), g.max() + 1), np.float32)
+            np.add.at(total, (np.arange(len(m))[:, None], g[ids]), p)
+            first, best = g[ids[:, 0]], total.argmax(1)
+            boost = np.array([table[g == j, 6].max() > .5 for j in range(g.max() + 1)])
+            coast = np.array([(table[g == j][:, [0, 1, 5, 6, 7]] == 0).all() for j in range(g.max() + 1)])
+            rows.append(np.c_[first != best, boost[first], boost[best], coast[first], coast[best]])
+    r = np.concatenate(rows).mean(0)
+    print(f"{name} floor rows: adding up look-alike bins changes the drive input on {r[0]:.1%}. Boost picked {r[1]:.1%} -> {r[2]:.1%}, do-nothing {r[3]:.1%} -> {r[4]:.1%}")
+
+
+def holding(bot, keep=.1):
+    """Replace bot.act: keep the last input while the policy still gives it at least `keep`, else sample a new one."""
+    import torch
+    from nexto_bc import DIMS
+    table = bot.table
+    ground, air = drive_groups(table), np.unique(table[:, 2:7], axis=0, return_inverse=True)[1].ravel()
+    last = [None]
+
+    @torch.inference_mode()
+    def act(obs):
+        x = torch.from_numpy(obs).to(bot.device)
+        p = bot.model(*x.split(DIMS, -1)).float().softmax(-1)
+        new = torch.multinomial(p, 1).squeeze(-1).cpu().numpy()
+        if last[0] is not None:
+            q, down, kickoff = p.cpu().numpy(), obs[:, 16] > .5, obs[:, 63] > .5
+            same = np.where(down[:, None], ground[None] == ground[last[0]][:, None], air[None] == air[last[0]][:, None])
+            new = np.where(((q * same).sum(1) >= keep) & ~kickoff, last[0], new)
+        last[0] = new
+        return table[new]
+
+    bot.act = act
+    return bot
+
+
+def seen_late(state, car_ticks, ball_ticks):
+    """The same moment as a replay row shows it: cars and ball where they were a few ticks earlier."""
+    from rlgym.rocket_league.api import PhysicsObject
+
+    def back(p, seconds, turn):
+        q = PhysicsObject()
+        q.linear_velocity, q.angular_velocity = p.linear_velocity, p.angular_velocity
+        q.position = p.position - p.linear_velocity * seconds
+        if turn:
+            q.position[2] = max(q.position[2], 17)
+            w = -p.angular_velocity * seconds
+            angle = np.linalg.norm(w)
+            x, y, z = w / max(angle, 1e-9)
+            k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+            q.rotation_mtx = (np.eye(3) + np.sin(angle) * k + (1 - np.cos(angle)) * k @ k) @ p.rotation_mtx
+        return q
+
+    late = copy.copy(state)
+    late.ball = back(state.ball, ball_ticks / 120, False)
+    late.cars = {}
+    for agent, car in state.cars.items():
+        late.cars[agent] = car = copy.copy(car)
+        car.physics = back(car.physics, car_ticks / 120, True)
+    return late
+
+
+def late_match(base, made):
+    """A Match that also keeps what each player would see if live play were as late as the replays."""
+    class LateMatch(base):
+        def __init__(self):
+            super().__init__()
+            made.append(self)
+
+        def observation(self):
+            obs, now = super().observation(), self.state
+            self.state = seen_late(now, *LATE)
+            try:
+                self.late = super().observation()
+            finally:
+                self.state = now
+            return obs
+
+    return LateMatch
+
+
 def matches(folder, games):
     """The retrained V4 against exact Nexto BC, with both choosing actions less randomly."""
+    import compare_bots
     import torch
     from compare_bots import Bot, play, report
 
@@ -265,10 +389,16 @@ def matches(folder, games):
         print(f"\nNo matches: could not find the checkpoint of {' and '.join(missing)}.")
         return
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    normal, made = compare_bots.Match, []
 
     def bot(name, heat):
         b = Bot(paths[name], device, greedy=heat == 0)
-        if heat not in (0, 1):
+        if heat == "hold":
+            holding(b)
+        elif heat == "late":
+            see = b.act  # always the second bot in a pair, so it drives car 1 - g % 2 in game g
+            b.act = lambda obs: see(np.stack([m.late[1 - g % 2] for g, m in enumerate(made)]))
+        elif heat not in (0, 1):
             net = b.model
             b.model = lambda *x: net(*x) / heat
         act, b.changed, b.last = b.act, [], None
@@ -283,10 +413,16 @@ def matches(folder, games):
         b.act = watched
         return b
 
-    print("\n=== Matches, epoch 1 of both. Heat 1 samples as trained, 0 always takes the most likely action")
+    print("\n=== Matches, epoch 1 of both. Heat 1 samples as trained, 0 always takes the most likely action,")
+    print("hold samples but keeps the last input while the bot still gives it at least 10%,")
+    print(f"late samples but sees cars {LATE[0]} ticks and the ball {LATE[1]} ticks late, as its training replays did")
     for (a, ta), (b, tb) in ((("Nexto BC", 0), ("new V4", 0)), (("Nexto BC", .5), ("new V4", .5)),
-                             (("new V4", 1), ("new V4", 0)), (("Nexto BC", 1), ("Nexto BC", 0))):
-        pair, names = (bot(a, ta), bot(b, tb)), [f"{a} {ta:g}", f"{b} {tb:g}"]
+                             (("new V4", 1), ("new V4", 0)), (("new V4", 1), ("new V4", "hold")),
+                             (("Nexto BC", 1), ("new V4", "hold")), (("new V4", 1), ("new V4", "late")),
+                             (("Nexto BC", 1), ("new V4", "late")), (("Nexto BC", 1), ("Nexto BC", 0))):
+        made = []
+        compare_bots.Match = late_match(normal, made) if tb == "late" else normal
+        pair, names = (bot(a, ta), bot(b, tb)), [f"{a} {ta}", f"{b} {tb}"]
         goals, stats = play(*pair, games)
         report(names, goals, stats)
         for n, x in zip(names, pair):
@@ -321,18 +457,33 @@ def main():
             assert reader.tell() == r["start"] * 140
             raw = np.frombuffer(reader.read(r["length"] * 140), "<f2").reshape(-1, 70).astype(np.float32)
             games.append(L.fix_orientation(raw))
-    timing(games)
-    physics(games)
-    drift(gc.parent)
+    failed = []
+
+    def run(check, *args):
+        # One broken check must not cost the others.
+        try:
+            check(*args)
+        except Exception:
+            traceback.print_exc()
+            failed.append(check.__name__)
+        sys.stdout.flush()
+
+    run(timing, games)
+    run(physics, games)
+    run(drift, gc.parent)
     table = L.load_action_table()
     for name, folder in (("V2", "labels"), ("V4", "labels_v4")):
         path = gc / folder / f"shard_{shard:05d}.idm.npz.zst"
         if path.is_file():
             y, starts = load_labels(path), [r["start"] for r in replays]
-            labels(name, y, games, starts, ev, table)
-            kickoffs(name, y, games, starts, table)
+            run(labels, name, y, games, starts, ev, table)
+            run(kickoffs, name, y, games, starts, table)
+            run(dodges, name, y, games, starts, table)
+            run(picks, name, y, games, starts, table)
     if not args.no_matches:
-        matches(gc.parent.parent, args.matches)
+        run(matches, gc.parent.parent, args.matches)
+    if failed:
+        sys.exit(f"These checks failed: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

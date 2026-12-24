@@ -46,6 +46,28 @@ def _log(message):
     print(message, flush=True)
 
 
+def _publish(scratch, target, patience=300):
+    """Rename finished work into place, never over existing work.
+
+    Windows refuses the rename while another program (virus scanner, search
+    indexer) has one of the new files open, so wait for it to let go.
+    """
+    deadline, delay = time.monotonic() + patience, .1
+    while True:
+        if target.exists():
+            raise FileExistsError(f"Refusing to overwrite {target}")
+        try:
+            scratch.rename(target)
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            if delay == .1:
+                _log(f"BUSY  {target.name} | another program is using the new files, waiting")
+            time.sleep(delay)
+            delay = min(delay * 2, 5)
+
+
 def _signature():
     # Changing observation/loader/action definitions produces a new cache,
     # rather than silently mixing incompatible samples.
@@ -168,10 +190,9 @@ def _prepare_one(root, rank, index, block_rows):
         (scratch / "manifest.json").write_text(json.dumps(m, indent=2))
         _manifest(scratch)
         # Only complete output becomes visible to training.
-        scratch.rename(output)
+        _publish(scratch, output)
     finally:
-        if scratch.exists():
-            shutil.rmtree(scratch)
+        shutil.rmtree(scratch, ignore_errors=True)
     return PreparedShard(output, total)
 
 

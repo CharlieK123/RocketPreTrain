@@ -3,7 +3,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from loader import build_obs_loader
+from loader import _publish, build_obs_loader
 
 
 def Optimise(
@@ -132,9 +132,7 @@ def Optimise(
             "optimizer": optim.state_dict(),
             "idm_version": label_version
         }, temporary)
-        if path.exists():
-            raise FileExistsError(f"Refusing to overwrite {path}")
-        temporary.rename(path)
+        _publish(temporary, path)
         print(f"Saved {path}", flush=True)
 
     return model

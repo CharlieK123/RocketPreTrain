@@ -18,6 +18,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+from loader import _paths  # noqa: E402
 GAMES, FRAMES = 60, 200
 
 
@@ -165,7 +166,11 @@ class TestRetrain(unittest.TestCase):
             root = Path(tmp) / "RocketPreTrain"
             make_pc(root)
             before = hashes(root)
+            leftover = _paths(root / "RocketPreTrain/data", "gc", 0)[3].with_name("shard_00000.partial-1")
+            leftover.mkdir(parents=True)
+            (leftover / "00000.obs.npy").write_bytes(b"unfinished")
             out = self.run_job(root)
+            self.assertFalse(leftover.exists())
             for text in ("V4 labels found locally", "Rows, order and labels are identical", ": NOT FLIPPED",
                          "Training, saving and reloading all work", "new V4 vs old V4"):
                 self.assertIn(text, out)
@@ -173,7 +178,9 @@ class TestRetrain(unittest.TestCase):
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             self.assertTrue((root / "RocketPreTrain/checkpoint_v4_orientfix_1.pt").is_file())
             # Running it again reuses the finished work.
-            self.assertIn("already exists, skipping training", self.run_job(root))
+            again = self.run_job(root)
+            self.assertIn("1 already ready", again)
+            self.assertIn("already exists, skipping training", again)
             self.assertEqual(hashes(root), after)
 
 

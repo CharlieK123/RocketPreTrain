@@ -167,6 +167,10 @@ def main():
     old = find_old(data)
     folder = data.parent
     indices = range(args.shards)
+    # Only one job runs at a time, so unfinished folders here are from an interrupted one.
+    for leftover in _paths(data, "gc", 0)[3].parent.glob("*.partial-*"):
+        print(f"Removing unfinished {leftover.name}")
+        shutil.rmtree(leftover, ignore_errors=True)
     missing = sum(not _paths(data, "gc", i)[3].exists() for i in indices)
     free, need = shutil.disk_usage(data).free, missing * SHARD_BYTES + 2e9
     print(f"Free disk space: {free / 1e9:.0f} GB. This needs up to {need / 1e9:.0f} GB.")
@@ -183,7 +187,14 @@ def main():
 
     stage("Rebuilding observations")
     start = time.monotonic()
-    shards = b2.prepare_shards("gc", indices, workers=4)
+    for attempt in range(3):
+        try:
+            shards = b2.prepare_shards("gc", indices, workers=4)
+            break
+        except PermissionError as e:
+            if attempt == 2:
+                raise
+            print(f"Windows blocked a file: {e}\nTrying again. Finished shards are kept.", flush=True)
     print(f"Took {(time.monotonic() - start) / 60:.1f} minutes")
     if old:
         compare_with_old(old, shards)

@@ -75,7 +75,14 @@ def unpack(sha):
         part = WORK / "code-part"
         with zipfile.ZipFile(io.BytesIO(git("archive", "--format=zip", sha))) as z:
             z.extractall(part)
-        part.rename(target)
+        for attempt in range(60):
+            try:
+                part.rename(target)
+                break
+            except PermissionError:  # a virus scanner is still reading the new files
+                if attempt == 59:
+                    raise Problem(f"Windows would not let {part} be renamed. Please try again.") from None
+                time.sleep(1)
     return target
 
 

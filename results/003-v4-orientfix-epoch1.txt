@@ -1,0 +1,75 @@
+status: failed
+exit code: 1
+code: 69642f6b5537173a14068b13d4fbc6eaf7566beb
+seconds: 340
+
+
+=== Checks before anything is written
+GPU: NVIDIA GeForce RTX 3060
+Free disk space: 96 GB. This needs up to 34 GB.
+V4 labels found locally and their hashes match the old run.
+Recorded spin vs actual turning, x/y/z correlation over 487,926 samples:
+  as stored  -0.92  -0.93  +0.93
+  with fix   +0.92  +0.93  +0.93
+
+=== Rebuilding observations
+Preparing 10 shards | 0 already ready | 4 CPU workers
+DL    gc/00000 | cached
+DL    gc/00001 | cached
+DL    gc/00002 | cached
+DL    gc/00003 | cached
+DL    gc/00004 | cached
+PREP  gc/00001 | checking/reconstructing mechanics
+PREP  gc/00000 | checking/reconstructing mechanics
+PREP  gc/00002 | checking/reconstructing mechanics
+PREP  gc/00003 | checking/reconstructing mechanics
+OBS   gc/00002 | mechanics ready; converting
+WAIT  0/10 ready | preparing: 00000, 00001, 00002, 00003
+READY 1/10 | gc/00002 | 1,812,898 observations | 73s
+PREP  gc/00004 | checking/reconstructing mechanics
+DL    gc/00005 | cached
+OBS   gc/00001 | mechanics ready; converting
+OBS   gc/00003 | mechanics ready; converting
+WAIT  1/10 ready | preparing: 00000, 00001, 00003, 00004
+OBS   gc/00000 | mechanics ready; converting
+READY 2/10 | gc/00001 | 4,070,537 observations | 166s
+PREP  gc/00005 | checking/reconstructing mechanics
+DL    gc/00006 | cached
+READY 3/10 | gc/00003 | 4,145,067 observations | 169s
+PREP  gc/00006 | checking/reconstructing mechanics
+DL    gc/00007 | cached
+OBS   gc/00004 | mechanics ready; converting
+OBS   gc/00005 | mechanics ready; converting
+OBS   gc/00006 | mechanics ready; converting
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\process.py", line 263, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 171, in _prepare_one
+    scratch.rename(output)
+  File "~\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1363, in rename
+    os.rename(self, target)
+PermissionError: [WinError 5] Access is denied: '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000.partial-66c037d929ca41c7959a3bf54d3363c2' -> '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\remote\retrain_v4.py", line 250, in <module>
+    main()
+  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\remote\retrain_v4.py", line 186, in main
+    shards = b2.prepare_shards("gc", indices, workers=4)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 301, in prepare_shards
+    collect()
+  File "~\RocketPreTrain\.claude-runner\code-69642f6b5537\loader.py", line 287, in collect
+    ready[i] = f.result()
+               ^^^^^^^^^^
+  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "~\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+PermissionError: [WinError None] Access is denied: '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000.partial-66c037d929ca41c7959a3bf54d3363c2' -> '~\\RocketPreTrain\\RocketPreTrain\\data\\processed\\4724b301bccf53c49342\\gc\\shard_00000'

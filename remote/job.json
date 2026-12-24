@@ -1,7 +1,5 @@
 {
-  "id": "002-orientation-find",
-  "about": "Find the replay shards, then check whether car pitch/roll is flipped (read-only)",
-  "command": [
-    "remote/check_orientation.py"
-  ]
+  "id": "003-v4-orientfix-epoch1",
+  "about": "Rebuild the replay data with the orientation fix, train V4 for 1 epoch, play it against the old one",
+  "command": ["remote/retrain_v4.py"]
 }

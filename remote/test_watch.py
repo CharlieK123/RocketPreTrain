@@ -64,10 +64,10 @@ class TestWatch(unittest.TestCase):
                 threading.Thread(target=look, daemon=True).start()
             # Reading to the end proves that the viewer does not keep the output open.
             start = time.monotonic()
-            out = process.communicate("9\n1\n2g\nq\n", timeout=180)[0]
+            out = process.communicate("9\n3g\nq\n", timeout=180)[0]
             print(out, f"\n{time.monotonic() - start:.0f}s")
             self.assertEqual(process.returncode, 0)
-            for text in ("type a number from 1 to 3", "BLUE = new V4    ORANGE = old V4",
+            for text in ("type a number from 1 to 4", "BLUE = new V4    ORANGE = new V4",
                          "BLUE = new V4    ORANGE = Nexto BC"):
                 self.assertIn(text, out)
             self.assertEqual(out.count("STOPPED"), 2)

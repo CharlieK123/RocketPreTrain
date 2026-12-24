@@ -1,4 +1,6 @@
-"""Watch trained bots play in RocketBC's RLViser, picked from a small menu.
+"""Watch trained bots play in RocketBC's RLViser.
+
+Opens with the new V4 playing itself, then offers other matches from a small menu.
 
 Both bots see the same live observations and choose actions by the same rule:
 sampled at temperature 1, as RocketBC's play_pretrain.py did by default, or each
@@ -69,7 +71,7 @@ def play(names, paths, greedy, steps):
 
     def score(label):
         left = "overtime" if match.overtime else f"{int(match.remaining) // 60}:{int(match.remaining) % 60:02d} left"
-        print(f"{label}  {names[0]} {match.scores[0]} - {match.scores[1]} {names[1]}  ({left})", flush=True)
+        print(f"{label}  Blue {match.scores[0]} - {match.scores[1]} Orange  ({left})", flush=True)
 
     with tempfile.TemporaryFile() as log:
         with output_to(log):
@@ -119,34 +121,34 @@ def main():
     for name, path in bots.items():
         if not path.is_file():
             print(f"{name}: {path.name} not found, so its matches are left out.")
-    pairs = [(a, b) for a, b in (("new V4", "old V4"), ("new V4", "Nexto BC"), ("old V4", "Nexto BC"))
+    pairs = [(a, b) for a, b in (("new V4", "new V4"), ("new V4", "old V4"), ("new V4", "Nexto BC"),
+                                  ("old V4", "Nexto BC"))
              if all(n in bots and bots[n].is_file() for n in (a, b))]
     if not pairs:
         sys.exit("No two bots to play against each other.")
-    while True:
-        print("\n=== Watch the bots play")
+    print("Both bots sample their moves, as in RocketBC.")
+    choice = "1"
+    while choice != "q":
+        number = choice.removesuffix("g").strip()
+        if number not in [str(i + 1) for i in range(len(pairs))]:
+            print(f"Please type a number from 1 to {len(pairs)}, or q.")
+        else:
+            a, b = pairs[int(number) - 1]
+            print("Loading...", flush=True)
+            # A fresh process per match, because rlviser-py can open its window only once.
+            r = subprocess.run([sys.executable, __file__, "--play", a, str(bots[a]), b, str(bots[b]),
+                                "--steps", str(args.steps), *(["--greedy"] if choice.endswith("g") else [])])
+            if r.returncode:
+                sys.exit(r.returncode)
+        print("\n=== Watch another match")
         for i, (a, b) in enumerate(pairs, 1):
             print(f"  {i}  {a} (blue) vs {b} (orange)")
-        print("Both bots sample their moves, as in RocketBC. Add g, such as 1g, to make both always\n"
-              "play their most likely move instead.")
+        print("Add g, such as 1g, to make both bots always play their most likely move instead.")
         try:
             choice = input("Type a number and press Enter, or q to finish: ").strip().lower()
         except EOFError:
             choice = "q"
         print()
-        if choice == "q":
-            return
-        number = choice.removesuffix("g").strip()
-        if number not in [str(i + 1) for i in range(len(pairs))]:
-            print(f"Please type a number from 1 to {len(pairs)}, or q.")
-            continue
-        a, b = pairs[int(number) - 1]
-        print("Loading...", flush=True)
-        # A fresh process per match, because rlviser-py can open its window only once.
-        r = subprocess.run([sys.executable, __file__, "--play", a, str(bots[a]), b, str(bots[b]),
-                            "--steps", str(args.steps), *(["--greedy"] if choice.endswith("g") else [])])
-        if r.returncode:
-            sys.exit(r.returncode)
 
 
 if __name__ == "__main__":

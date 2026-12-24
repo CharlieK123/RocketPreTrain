@@ -1,5 +1,6 @@
 {
-  "id": "003-v4-orientfix-epoch1",
-  "about": "Rebuild the replay data with the orientation fix, train V4 for 1 epoch, play it against the old one",
-  "command": ["remote/retrain_v4.py"]
+  "id": "004-watch-v4",
+  "about": "Watch the new V4 play itself, then pick other matches",
+  "command": ["remote/watch.py"],
+  "repeat": true
 }

@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 84a57a2971547570c220723bb443616fb0c59732
-seconds: 1221
+seconds: 1810
 
 
 === Checks before anything is written
@@ -138,3 +138,73 @@ Epoch 1 | Step 14,200 | Loss: 3.0334 | Acc: 34.87% | 30,379 samples/s
 Epoch 1 | Step 14,400 | Loss: 3.0319 | Acc: 34.89% | 30,392 samples/s
 Epoch 1 | Step 14,600 | Loss: 3.0304 | Acc: 34.92% | 30,404 samples/s
 Epoch 1 | Step 14,800 | Loss: 3.0289 | Acc: 34.95% | 30,412 samples/s
+Epoch 1 | Step 15,000 | Loss: 3.0274 | Acc: 34.98% | 30,422 samples/s
+Epoch 1 | Step 15,200 | Loss: 3.0260 | Acc: 35.00% | 30,433 samples/s
+Epoch 1 | Step 15,400 | Loss: 3.0247 | Acc: 35.03% | 30,445 samples/s
+Epoch 1 | Step 15,600 | Loss: 3.0233 | Acc: 35.05% | 30,452 samples/s
+Epoch 1 | Step 15,800 | Loss: 3.0219 | Acc: 35.08% | 30,463 samples/s
+Epoch 1 | Step 16,000 | Loss: 3.0206 | Acc: 35.10% | 30,474 samples/s
+Epoch 1 | Step 16,200 | Loss: 3.0193 | Acc: 35.12% | 30,484 samples/s
+Epoch 1 | Step 16,400 | Loss: 3.0180 | Acc: 35.15% | 30,491 samples/s
+Epoch 1 | Step 16,600 | Loss: 3.0168 | Acc: 35.17% | 30,500 samples/s
+Epoch 1 | Step 16,800 | Loss: 3.0155 | Acc: 35.20% | 30,509 samples/s
+Epoch 1 | Step 17,000 | Loss: 3.0142 | Acc: 35.22% | 30,519 samples/s
+Epoch 1 | Step 17,200 | Loss: 3.0130 | Acc: 35.24% | 30,525 samples/s
+Epoch 1 | Step 17,400 | Loss: 3.0117 | Acc: 35.27% | 30,531 samples/s
+Epoch 1 | Step 17,600 | Loss: 3.0105 | Acc: 35.29% | 30,540 samples/s
+Epoch 1 | Step 17,800 | Loss: 3.0092 | Acc: 35.31% | 30,548 samples/s
+Epoch 1 | Step 18,000 | Loss: 3.0081 | Acc: 35.34% | 30,553 samples/s
+Epoch 1 | Step 18,200 | Loss: 3.0070 | Acc: 35.36% | 30,561 samples/s
+Epoch 1 | Step 18,400 | Loss: 3.0058 | Acc: 35.38% | 30,568 samples/s
+Epoch 1 | Step 18,600 | Loss: 3.0047 | Acc: 35.40% | 30,576 samples/s
+Epoch 1 | Step 18,800 | Loss: 3.0037 | Acc: 35.42% | 30,581 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_orientfix_1.pt
+Took 21.1 minutes. Saved next to the data folder.
+
+=== Matches
+Epoch 1 of each V4 run. Actions are sampled, as in the old viewer.
+
+new V4 vs old V4: 32 games, won 29, drew 1, lost 2
+Goal difference per game: +3.38 (95% interval +2.56 to +4.19)
+                                              old V4          new V4
+  goals per game                                1.66            5.03
+  ball touches per minute                       10.1            19.2
+  flips per minute                              12.2            10.5
+  clean landings                               65.4%           83.9%
+  time with wheels down                        52.8%           67.0%
+  time driving on walls                         3.1%            5.0%
+  time stuck on roof or side                    4.9%            1.1%
+  average speed (uu/s)                          1130            1295
+  average speed towards ball                     299             386
+  average boost                                   18              22
+  (1.8 minutes)
+
+old V4 vs Nexto BC: 32 games, won 0, drew 1, lost 31
+Goal difference per game: -5.09 (95% interval -6.06 to -4.19)
+                                            Nexto BC          old V4
+  goals per game                                6.28            1.19
+  ball touches per minute                       26.5             9.2
+  flips per minute                              10.9            12.0
+  clean landings                               90.5%           65.5%
+  time with wheels down                        73.0%           52.7%
+  time driving on walls                         4.6%            3.1%
+  time stuck on roof or side                    0.5%            5.0%
+  average speed (uu/s)                          1390            1119
+  average speed towards ball                     422             353
+  average boost                                   25              21
+  (1.7 minutes)
+
+new V4 vs Nexto BC: 32 games, won 4, drew 4, lost 24
+Goal difference per game: -1.84 (95% interval -2.56 to -1.16)
+                                            Nexto BC          new V4
+  goals per game                                3.78            1.94
+  ball touches per minute                       22.3            18.8
+  flips per minute                              11.2            10.5
+  clean landings                               90.4%           84.1%
+  time with wheels down                        71.8%           66.9%
+  time driving on walls                         4.9%            6.0%
+  time stuck on roof or side                    0.4%            1.0%
+  average speed (uu/s)                          1384            1328
+  average speed towards ball                     358             409
+  average boost                                   23              24
+  (1.7 minutes)

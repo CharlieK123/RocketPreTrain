@@ -5,7 +5,22 @@
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: exact Nexto BC
+## Latest result: V4 retrained with the orientation fix (24 Dec 2026)
+Run `003-v4-orientfix-epoch1` (code `84a57a2`, log in `results/` on branch `claude/pc-results`). Same ten shards, 38,805,676 rows, row order, V4 labels, model and optimiser as the old V4 run; only the observations differ. New cache signature `4724b301bccf53c49342`, new checkpoint `checkpoint_v4_orientfix_1.pt` in the nested folder next to the old ones. Final logged training CE 3.0037, top-1 agreement 35.42% (step 18,800). Of the old training rows, 69.0% had at least one clearly wrong feature and 40.3% had the ball direction off by more than 15 degrees.
+
+32 headless five-minute games per pairing, sides swapped, no overtime, both bots sampling at temperature 1, epoch 1 of every run (`compare_bots.py`, seed 0):
+
+| Pairing | Won-drawn-lost | Goal difference per game (95% interval) |
+|---|---|---|
+| New V4 vs old V4 | 29-1-2 | +3.38 (+2.56 to +4.19) |
+| Old V4 vs Nexto BC | 0-1-31 | -5.09 (-6.06 to -4.19) |
+| New V4 vs Nexto BC | 4-4-24 | -1.84 (-2.56 to -1.16) |
+
+Against the old V4, the new one had 19.2 vs 10.1 touches per minute, 83.9% vs 65.4% clean landings, and 1.1% vs 4.9% of the time stuck on its roof or side. The flip was therefore a large part of the gap to exact Nexto, not all of it. Limits: one training run per condition, the old run's seed was not recorded, the intervals cover game-to-game variation only, and Nexto BC differs in labels, actions, state distribution and exposure. Later epochs have not been trained on the fixed data.
+
+`remote/watch.py` plays these bots in RLViser with the same rule for both sides.
+
+## Earlier result: exact Nexto BC
 **User reports:** collection completed. Epoch 1 was dramatically better than every prior IDM policy in the visualiser; specifically user said it “obliterates any previous IDM one we've done completely.” Asked how to view epoch 3. No standardised match results, E3 numeric metrics or final epoch completion supplied. Do not invent them.
 
 - Data root actually used: `data/nexto_exact_v3/` (NOT the CLI default `data/nexto_exact/`).
@@ -32,7 +47,7 @@ The successful exact Nexto experiment makes it unlikely that the existing studen
 Seven epochs over ~38.8M is ~272M human BC training row exposures. One Nexto epoch = 5M, roughly 54x fewer exposures. The numbers establish exposure disparity, not an apples-to-apples quality or sample-efficiency ratio due to confounds.
 
 ## Critical unresolved issues
-1. **Orientation flip: CONFIRMED on real data and fixed in code, 2026-12-24.** Raw v2-15hz shards store car (fwd, right, up) with pitch and roll negated, and the loader used them as is. **All V2 and V4 human BC checkpoints (`checkpoint_*.pt`, `checkpoint_v4_*.pt`) were trained on this.** Evidence (run `002-orientation-find`, `results/` on branch `claude/pc-results`): on side walls the roof pointed into the arena in 0.0% of samples as stored and 100.0% with the fix (gc shard_00000, 12,622 samples); the prepared training blocks were also 0.0% (8,399 samples). Flat-ground features are unaffected, so this does not by itself explain weak ground driving. `bc_loader.fix_orientation` corrects it and `test_orientation.py` checks replay against live features. No retrain has run yet, so the effect on gameplay is unknown.
+1. **Orientation flip: CONFIRMED on real data and fixed in code, 2026-12-24.** Raw v2-15hz shards store car (fwd, right, up) with pitch and roll negated, and the loader used them as is. **All V2 and V4 human BC checkpoints (`checkpoint_*.pt`, `checkpoint_v4_*.pt`) were trained on this.** Evidence (run `002-orientation-find`, `results/` on branch `claude/pc-results`): on side walls the roof pointed into the arena in 0.0% of samples as stored and 100.0% with the fix (gc shard_00000, 12,622 samples); the prepared training blocks were also 0.0% (8,399 samples). Flat-ground features are unaffected, so this does not by itself explain weak ground driving. `bc_loader.fix_orientation` corrects it and `test_orientation.py` checks replay against live features. The retrain result is at the top of this page.
    Still open: ~19% of moving human rows reportedly have frozen car physics (RocketIDM AGENTS.md), plus reconstructed mechanics, pad timers and the environment clock.
 2. IDM timing/coverage: asynchronously replicated physics, counter vs impulse lag, 15Hz multiple-input aliasing, and uncertain aerial pitch/yaw/roll. Good partial-human metrics are not full-controller accuracy.
 3. Ground action aliases, sparse top-16 tail mass, 279 action table semantics, previous action/history partial observability. Compare exact remapped 279 against 90 under controlled conditions.

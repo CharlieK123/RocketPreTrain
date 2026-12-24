@@ -1,5 +1,6 @@
 """Scoring checks with scripted bots in the real simulator. No checkpoints needed."""
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -22,18 +23,28 @@ class Idle:
 
 
 class TestScoring(unittest.TestCase):
-    def test_credit_follows_the_bot_not_the_side(self):
+    def test_driving_stats_follow_the_bot_not_the_side(self):
         for order in (0, 1):
             bots = [Chaser(), Idle()][::1 if order == 0 else -1]
-            goals, stats = cb.play(*bots, games=4, steps=600)
-            chaser, idle = goals[:, order], goals[:, 1 - order]
-            # Holds on both sides, since sides alternate between games.
-            self.assertTrue((chaser >= idle).all(), goals)
-            self.assertGreater(chaser.sum(), idle.sum() + 3)
+            _, stats = cb.play(*bots, games=4, steps=600)
             for game in stats:
                 self.assertGreater(game[order].t["touches"], 3)
                 # The idle car still gets pushed around.
                 self.assertGreater(game[order].t["speed"], 2 * game[1 - order].t["speed"])
+
+    def test_goals_follow_the_bot_not_the_side(self):
+        class ShotOnOrange(cb.Match):
+            """The first ball of each game flies into the orange goal, so blue scores once."""
+            def new_game(self):
+                super().new_game()
+                self.state.ball.position = np.array([0, 4500, 300], np.float32)
+                self.state.ball.linear_velocity = np.array([0, 2500, 0], np.float32)
+                self.state = self.engine.set_state(self.state, {})
+
+        with patch.object(cb, "Match", ShotOnOrange):
+            goals, _ = cb.play(Idle(), Idle(), games=2, steps=30)
+        # The first bot is blue in game 0 and orange in game 1.
+        np.testing.assert_array_equal(goals, [[1, 0], [0, 1]])
 
     def test_landings_and_stuck_time(self):
         from types import SimpleNamespace as N

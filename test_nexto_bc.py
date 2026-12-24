@@ -71,7 +71,7 @@ class TestCollection(unittest.TestCase):
                 if self.state == 2:
                     valid[1] = False
                 return valid
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp)
             with patch.object(bc, "Teacher", FakeTeacher), patch.object(bc, "Match", DemoMatch):
                 bc.collect_part((root, root, "train", 0, 10, 123, .95))
@@ -82,7 +82,7 @@ class TestCollection(unittest.TestCase):
             self.assertEqual(json.loads((path/"complete.json").read_text())["demo_rows_excluded"], 2)
 
     def test_exact_alignment_and_cache(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp)
             job = (root, root, "train", 0, 12, 123, .95)
             with patch.object(bc, "Teacher", FakeTeacher), patch.object(bc, "Match", FakeMatch):

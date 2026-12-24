@@ -9,6 +9,7 @@ import os
 import random
 import sys
 import time
+import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
@@ -198,7 +199,7 @@ def collection_signature(package, beta):
     }
 
 
-def collect_part(job):
+def collect_part(job, stop=None):
     package, root, split, index, rows, seed, beta = job
     torch.set_num_threads(1)
     np.random.seed(seed)
@@ -215,6 +216,7 @@ def collect_part(job):
         return split, index, rows
     teacher = Teacher(package)
     match = Match()
+    i = 0
     try:
         x = np.lib.format.open_memmap(path / "obs.npy", mode="w+", dtype=np.float16,
                                      shape=(rows, sum(DIMS)))
@@ -225,6 +227,8 @@ def collect_part(job):
         counts = np.zeros(N_ACTIONS, dtype=np.int64)
         match.new_game()
         for i in range(0, rows, 2):
+            if stop is not None and i % 512 == 0 and stop.is_set():
+                raise InterruptedError('Collection cancelled after another worker failed')
             if match.done:
                 game += 1
                 match.new_game()
@@ -245,6 +249,8 @@ def collect_part(job):
         atomic_json(complete, {"rows": rows, "seed": seed, "games_started": game + 1,
                                "audited_intervals": audit_count, "counts": counts.tolist()})
         return split, index, rows
+    except Exception as exc:
+        raise RuntimeError(f'{split}/{index:04d} failed at row {i:,}, seed {seed}') from exc
     finally:
         match.close()
 
@@ -296,14 +302,35 @@ def collect(args):
           f"| {args.workers} workers | {len(jobs)} parts", flush=True)
     started = time.monotonic()
     completed = 0
-    # Spawn isolates RocketSim and PyTorch state on Windows and Linux.
-    with ProcessPoolExecutor(max_workers=args.workers, mp_context=mp.get_context("spawn")) as pool:
-        futures = [pool.submit(collect_part, j) for j in jobs]
-        for future in as_completed(futures):
-            split, idx, rows = future.result()
-            completed += rows
-            print(f"Ready {split}/{idx:04d} | {completed:,} / {args.samples+args.val_samples:,} "
-                  f"| {time.monotonic()-started:.0f}s", flush=True)
+    def ready(result):
+        nonlocal completed
+        split, idx, rows = result
+        completed += rows
+        print(f"Ready {split}/{idx:04d} | {completed:,} / {args.samples+args.val_samples:,} "
+              f"| {time.monotonic()-started:.0f}s", flush=True)
+
+    if args.workers == 1:
+        # No child process: errors surface directly, ideal for debugging.
+        for job in jobs:
+            ready(collect_part(job))
+    else:
+        # Spawn isolates RocketSim and PyTorch state on Windows and Linux.
+        # Stop all active collectors promptly on failure, not after the queue drains.
+        ctx = mp.get_context("spawn")
+        with ctx.Manager() as manager:
+            stop = manager.Event()
+            with ProcessPoolExecutor(max_workers=args.workers, mp_context=ctx) as pool:
+                futures = {pool.submit(collect_part, j, stop): j for j in jobs}
+                try:
+                    for future in as_completed(futures):
+                        ready(future.result())
+                except BaseException:
+                    stop.set()
+                    print("COLLECTION FAILED — original traceback:", file=sys.stderr, flush=True)
+                    traceback.print_exc()
+                    for future in futures:
+                        future.cancel()
+                    raise
     print("Collection complete.", flush=True)
 
 

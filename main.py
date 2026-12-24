@@ -9,7 +9,7 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self):
+    def __init__(self, action_space=279):
         super().__init__()
 
         self.encoder = EntityEncoder(
@@ -24,7 +24,7 @@ class Model(nn.Module):
             ffn_hidden=1024,
             pool_heads=4,
             policy_hidden=512,
-            action_space=279,
+            action_space=action_space,
             drop=0.0
         )
 

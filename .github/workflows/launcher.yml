@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
-      - run: python -m unittest -v test_loader test_orientation test_nexto_bc test_compare_bots
+      - run: python -m unittest -v test_loader test_orientation test_nexto_bc test_compare_bots test_timing_repair
       - if: "!cancelled()"
         run: python remote/test_retrain.py
   viewer:

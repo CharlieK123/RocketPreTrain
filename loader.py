@@ -91,6 +91,7 @@ def _manifest(folder):
 class PreparedShard:
     path: Path
     rows: int
+    targets_path: Path | None = None
 
 
 def open_prepared(rank, index, root="data"):
@@ -240,6 +241,11 @@ class BackblazeLoader:
         _log(f"READY {rank}/{index:05d} | {result.rows:,} observations")
         return result
 
+    def prepare_v4_shards(self, rank, indices, *, workers=2):
+        """Reuse V2 observation blocks, stage only V4 targets."""
+        from v4_targets import prepare_v4_shards
+        return prepare_v4_shards(self, rank, indices, workers=workers)
+
     def prepare_shards(self, rank, indices, *, workers=2, block_rows=BLOCK_ROWS):
         """Overlap downloads and CPU reconstruction, with bounded in-flight jobs.
         On Windows call this from an if __name__ == "__main__": guard.
@@ -336,7 +342,12 @@ def build_obs_loader(shards, batch_size=512, *, epoch=0, seed=67,
     for shard in shards:
         path = Path(shard.path if isinstance(shard, PreparedShard) else shard)
         m = _manifest(path)
-        blocks.extend((path, b["id"], b["rows"]) for b in m["blocks"])
+        target_path = path
+        if isinstance(shard, PreparedShard) and shard.targets_path is not None:
+            from v4_targets import check_overlay
+            target_path = shard.targets_path
+            check_overlay(shard, m)
+        blocks.extend((path, target_path, b["id"], b["rows"]) for b in m["blocks"])
     if not blocks:
         raise ValueError("No prepared shards provided")
     if shuffle:
@@ -349,9 +360,9 @@ def build_obs_loader(shards, batch_size=512, *, epoch=0, seed=67,
         return torch.from_numpy(np.ascontiguousarray(x)).to(device)
 
     splits = np.cumsum(OBJ_LENGTHS)[:-1]
-    for path, block, n in blocks:
+    for path, target_path, block, n in blocks:
         obs = np.load(path / f"{block:05d}.obs.npy", mmap_mode="r", allow_pickle=False)
-        labels = np.load(path / f"{block:05d}.targets.npy", mmap_mode="r", allow_pickle=False)
+        labels = np.load(target_path / f"{block:05d}.targets.npy", mmap_mode="r", allow_pickle=False)
         if obs.shape != (n, OBS_DIM) or obs.dtype != np.float16 or labels.shape != (n,) or labels.dtype != TARGET_DTYPE:
             raise ValueError(f"Invalid prepared block {path}/{block}")
         order = rng.permutation(n) if shuffle else np.arange(n)
@@ -375,6 +386,7 @@ def build_obs_loader(shards, batch_size=512, *, epoch=0, seed=67,
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root", default="data")
+    p.add_argument("--idm", choices=("v2", "v4"), default="v2")
     p.add_argument("--rank", default="gc")
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--count", type=int, default=1)
@@ -385,8 +397,11 @@ def main():
     if a.count < 1:
         p.error("--count must be positive")
     loader = BackblazeLoader(a.root, a.download_workers)
-    shards = loader.prepare_shards(a.rank, range(a.start, a.start + a.count),
-                                   workers=a.workers, block_rows=a.block_rows)
+    if a.idm == "v4":
+        shards = loader.prepare_v4_shards(a.rank, range(a.start, a.start + a.count), workers=a.workers)
+    else:
+        shards = loader.prepare_shards(a.rank, range(a.start, a.start + a.count),
+                                       workers=a.workers, block_rows=a.block_rows)
     _log(f"Ready: {len(shards)} shards, {sum(s.rows for s in shards):,} observations")
 
 

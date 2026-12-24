@@ -1,3 +1,4 @@
+import argparse
 import torch
 import torch.nn as nn
 
@@ -33,14 +34,22 @@ class Model(nn.Module):
 
 
 def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--idm", choices=("v2", "v4"), default="v4")
+    p.add_argument("--epochs", type=int, default=7)
+    p.add_argument("--prepare-only", action="store_true")
+    a = p.parse_args()
+    if a.epochs < 1:
+        p.error("--epochs must be positive")
+    prefix = "checkpoint_v4" if a.idm == "v4" else "checkpoint_v2_new"
 
-    if not torch.cuda.is_available():
+    if not torch.cuda.is_available() and not a.prepare_only:
         raise RuntimeError("CUDA is unavailable")
 
-    device = "cuda"
+    device = "cuda" if torch.cuda.is_available() else "cpu"
     model = Model().to(device)
 
-    print(f"GPU: {torch.cuda.get_device_name()}")
+    print(f"Device: {torch.cuda.get_device_name() if device == 'cuda' else 'CPU'} | IDM {a.idm.upper()}")
     print(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
 
     # Verify the model works before downloading anything
@@ -51,24 +60,27 @@ def main():
         ]
         assert model(*dummy).shape == (2, 279)
 
-    # Download and preprocess 10 shards
+    # Same ten shards and identical prepared observations as the V2 experiment.
     b2 = BackblazeLoader(root="data")
-
-    shards = b2.prepare_shards(
-        rank="gc",
-        indices=range(10),
-        workers=4
-    )
+    if a.idm == "v4":
+        shards = b2.prepare_v4_shards(rank="gc", indices=range(10), workers=2)
+    else:
+        shards = b2.prepare_shards(rank="gc", indices=range(10), workers=4)
 
     print(f"Training samples: {sum(s.rows for s in shards):,}")
 
-    # Begin training
+    if a.prepare_only:
+        return
+
+    # Start fresh, not from a V2 checkpoint.
     Optimise(
-        epochs=30,
+        epochs=a.epochs,
         minibatch_size=2048,
         shards=shards,
         model=model,
-        device=device
+        device=device,
+        checkpoint_prefix=prefix,
+        label_version=a.idm
     )
 
 

@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 import torch
 import torch.nn.functional as F
 
@@ -12,8 +13,15 @@ def Optimise(
     model,
     device="cuda",
     compile_model=False,
-    log_every=10
+    log_every=10,
+    checkpoint_prefix="checkpoint",
+    label_version="v2"
 ):
+    for epoch in range(1, epochs + 1):
+        path = Path(f"{checkpoint_prefix}_{epoch}.pt")
+        if path.exists():
+            raise FileExistsError(f"Refusing to overwrite checkpoint: {path}. Use a new checkpoint prefix or move the old run first.")
+
     device = torch.device(device)
     using_cuda = device.type == "cuda"
 
@@ -116,10 +124,17 @@ def Optimise(
                     f"{throughput:,.0f} samples/s"
                 )
 
+        path = Path(f"{checkpoint_prefix}_{epoch + 1}.pt")
+        temporary = path.with_suffix(".pt.part")
         torch.save({
             "epoch": epoch + 1,
             "model": model.state_dict(),
-            "optimizer": optim.state_dict()
-        }, f"checkpoint_{epoch + 1}.pt")
+            "optimizer": optim.state_dict(),
+            "idm_version": label_version
+        }, temporary)
+        if path.exists():
+            raise FileExistsError(f"Refusing to overwrite {path}")
+        temporary.rename(path)
+        print(f"Saved {path}", flush=True)
 
     return model

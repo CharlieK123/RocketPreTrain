@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from modules import Block, MultiHeadAttPool, MLP
+from .modules import Block, MultiHeadAttPool, MLP
 
 
 class Transformer(nn.Module):

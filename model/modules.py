@@ -9,7 +9,7 @@ class MLP(nn.Module):
         self.fc1 = nn.Linear(input_size, hidden_size)
         self.act1 = nn.GELU()
         self.fc2 = nn.Linear(hidden_size, output_size)
-        self.drop = nn.Dropout()
+        self.drop = nn.Dropout(drop)
 
     def forward(self, x):
         return self.drop(self.fc2(self.drop(self.act1(self.fc1(x)))))
@@ -26,8 +26,11 @@ class Block(nn.Module):
         self.fwd = MLP(dim, ffn_hidden, dim, drop=drop)
 
     def forward(self, x):
-        x = x + self.att(self.norm1(x))
-        x = x + self.fwd(self.norm2(x))
+        z = self.norm1(x)
+        x = x + self.att(z, z, z, need_weights=False)[0]
+
+        z = self.norm2(x)
+        x = x + self.fwd(z)
         return x
 
 
@@ -44,7 +47,7 @@ class MultiHeadAttPool(nn.Module):
     def forward(self, x):
         B, N, D = x.shape
 
-        att_scores = self.scores(x).softmax(dim=-1)
+        att_scores = self.scores(x).softmax(dim=1)
 
         att_val = self.values(x).reshape(B, N, self.pool_heads, self.head_dim)
 
@@ -53,3 +56,23 @@ class MultiHeadAttPool(nn.Module):
         return x.reshape(B, D)
 
 
+class EntityEncoder(nn.Module):
+    def __init__(self, dim, hidden_size):
+        super().__init__()
+
+        self.self_encoder = MLP(26, hidden_size, dim)
+        self.opp_encoder = MLP(22, hidden_size, dim)
+        self.ball_encoder = MLP(9, hidden_size, dim)
+        self.env_encoder = MLP(7, hidden_size, dim)
+        self.boost_encoder = MLP(170, hidden_size, dim)
+
+    def forward(self, self_vec, opp_vec, ball_vec, env_vec, boost_vec):
+        x = torch.stack((
+            self.self_encoder(self_vec),
+            self.opp_encoder(opp_vec),
+            self.ball_encoder(ball_vec),
+            self.env_encoder(env_vec),
+            self.boost_encoder(boost_vec),
+        ), dim=1)
+
+        return x

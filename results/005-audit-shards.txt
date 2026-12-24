@@ -1,0 +1,209 @@
+status: running
+exit code: 
+code: 4b3d453d2b10288dea6f2bf1f138b674df5c3383
+seconds: 689
+
+shard_00000: 500 games, 2,631,096 rows. Checking the first 120 games.
+Fields per game: id, start, length, ev_start, ev_length, players, self_team, boost_ok, car_bodies, native_frames, play_seconds, map, n_events, rank, date, map_code, duration
+
+=== Events stored with the shard, per game
+  0 touch              186.8   values 0, 1
+  1 demo                 1.9   values 0, 1
+  2 goal                10.2   values 0, 1
+  3 boost_pickup       303.7   values 0, 1
+  4 jump                23.1   values 0, 1
+  5 dodge               23.1   values 0, 1
+  6 double_jump          9.2   values 0, 1
+  7 handbrake_on       246.2   values 0, 1
+  8 handbrake_off      246.0   values 0, 1
+  9 boost_on           329.9   values 0, 1
+ 10 boost_off          329.6   values 0, 1
+
+=== Distance covered between neighbouring rows, against recorded speed
+Cars: total distance / (speed x time) 0.984 (should be 1). Ticks of travel per row, 5/25/50/75/95th percentile 0.0 / 6.0 / 10.0 / 10.0 / 12.0 (live play: 8 every time). n=845,715
+Ball: total distance / (speed x time) 1.047 (should be 1). Ticks of travel per row, 5/25/50/75/95th percentile 4.0 / 6.3 / 8.0 / 10.0 / 13.0 (live play: 8 every time). n=397,580
+
+=== Frozen car physics (both cars, moving over 100 uu/s)
+Rows whose car body is an exact repeat of the row before: 18.3% of 1,095,449
+Per game and car, 5th / 50th / 95th percentile: 16.2% / 18.3% / 21.4%
+Lengths of frozen runs, 1 / 2 / 3 / 4 / 5+ rows: 199,034 / 691 / 28 / 6 / 14
+Row spacing within half a tick of 8 ticks: 62.3%; 5th / 95th percentile 5.0 / 11.0 ticks
+
+=== Boost pickups
+Boost gains seen: 24,915. Matched to a pad looking backward only (today's loader): 75.8%. Looking forward too: 92.8%
+Recharge time the observation shows as ready because the pickup was missed: at least 17.9%
+
+=== Observation features, 105,882 replay training rows against 100,000 live Nexto rows
+KS is the largest gap between the two cumulative distributions: 0 is the same, 1 is no overlap. Play style alone moves some.
+feature                     KS   replay mean / std / share zero      live mean / std / share zero
+clock                     0.51      0.536    0.285     0.8%          0.246    0.323    51.1%
+self pos z                0.50      0.057    0.111     0.0%          0.016    0.042    50.0%
+pad 4 big                 0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+pad 3 big                 0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+pad 30 big                0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+pad 29 big                0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+pad 18 big                0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+pad 15 big                0.50      1.000    0.000     0.0%          0.500    0.500    50.0%
+self vel fwd              0.47      0.549    0.331     0.0%          0.252    0.335    50.2%
+ball hit                  0.46      0.917    0.275     8.3%          0.457    0.498    54.3%
+self boost                0.43      0.397    0.348    16.5%          0.196    0.315    59.8%
+opponent boost            0.43      0.396    0.348    16.9%          0.196    0.315    59.9%
+own score                 0.41      0.262    0.214    18.7%          0.130    0.211    60.0%
+enemy score               0.41      0.264    0.215    18.9%          0.130    0.211    60.0%
+ball rel fwd              0.40      0.102    0.256     0.0%          0.031    0.189    50.0%
+self goal 2               0.40      0.107    0.396     0.0%          0.043    0.250    50.0%
+self roof z               0.39      0.665    0.560     0.0%          0.395    0.511    50.0%
+ball rel up               0.38      0.056    0.126     0.0%          0.026    0.072    50.0%
+self goal 5               0.38      0.136    0.484     0.0%          0.060    0.291    50.0%
+opponent vel fwd          0.37     -0.310    0.511     0.7%         -0.139    0.362    50.3%
+self spin right           0.35      0.039    0.270     0.5%          0.010    0.185    50.6%
+opponent roof up          0.34      0.516    0.608     0.6%          0.346    0.503    50.2%
+ball vel fwd              0.34     -0.216    0.407     0.0%         -0.097    0.264    50.1%
+self vel up               0.33     -0.011    0.218     0.0%         -0.005    0.122    50.2%
+opponent rel up           0.33      0.032    0.158     0.6%          0.009    0.069    50.3%
+opponent nose fwd         0.32      0.262    0.676     0.6%          0.147    0.511    50.2%
+self nose z               0.32      0.033    0.302     0.0%          0.010    0.189    50.1%
+self pos y                0.30     -0.098    0.484     0.0%         -0.054    0.367    50.0%
+self goal 3               0.29      0.183    0.904     0.0%          0.100    0.654    50.0%
+pad 33 rel fwd            0.29      0.157    0.800     0.0%          0.086    0.579    50.0%
+self goal 0               0.29     -0.094    0.748     0.0%         -0.049    0.541    50.0%
+pad 27 rel fwd            0.29      0.133    0.706     0.0%          0.073    0.513    50.0%
+pad 31 rel fwd            0.29      0.158    0.824     0.0%          0.086    0.599    50.0%
+pad 28 rel fwd            0.29      0.131    0.705     0.0%          0.073    0.509    50.0%
+pad 32 rel fwd            0.29      0.154    0.822     0.0%          0.085    0.592    50.0%
+self nose y               0.29      0.139    0.703     0.0%          0.075    0.508    50.0%
+pad 29 rel fwd            0.29      0.157    0.871     0.0%          0.085    0.633    50.0%
+self spin fwd             0.29      0.032    0.428     0.9%         -0.009    0.228    51.1%
+pad 26 rel fwd            0.29      0.119    0.644     0.0%          0.066    0.467    50.0%
+pad 30 rel fwd            0.28      0.150    0.868     0.0%          0.084    0.623    50.0%
+Constant in one source but not in the other: pad 3 big, pad 4 big, pad 15 big, pad 18 big, pad 29 big, pad 30 big
+
+=== V2 labels, 1,234,158 car rows
+all           best-action confidence 0.506 | mass kept in the top 16 0.891 | spread 1.43 nats | do-nothing share 0.170
+body updated  best-action confidence 0.564 | mass kept in the top 16 0.945 | spread 1.26 nats | do-nothing share 0.132
+body frozen   best-action confidence 0.351 | mass kept in the top 16 0.746 | spread 1.87 nats | do-nothing share 0.271
+on the floor  best-action confidence 0.542 | mass kept in the top 16 0.882 | spread 1.31 nats | do-nothing share 0.133
+elsewhere     best-action confidence 0.463 | mass kept in the top 16 0.901 | spread 1.56 nats | do-nothing share 0.213
+Steering jumps from one side to the other between neighbouring rows: 2.08%; same ground-equivalent action as the row before: 52.9%
+Best label differs from the row before: throttle 20.7%, steer 26.4%, boost 8.9%, handbrake 12.8%. In the replay itself: boost 6.0%, handbrake 8.7%
+Boost label agrees with the replay's boost flag one row later, fuel in the tank: 99.8% of 1,015,888
+Handbrake events in the shard: held in 13.2% of 872,731 rows. The label also holds it in 27.3% of those, and in 10.3% of the rest
+Jump press in the label, rows relative to the replay's event (99 = none within 4): -3: 0.0%  -2: 0.1%  -1: 82.3%  +0: 10.5%  +1: 4.0%  +2: 1.0%  +99: 1.7%  n=20,427
+Dodge press in the label, rows relative to the replay's event (99 = none within 4): -3: 1.5%  -2: 6.8%  -1: 88.8%  +0: 0.1%  +1: 0.4%  +2: 0.1%  +99: 2.1%  n=18,818
+V2 labels in the first rows of a kickoff, from the last stationary row: forward / boost / neither throttle nor boost / jump
+  row 0: 87% / 97% / 0% / 0%   n=2,630
+  row 1: 88% / 97% / 0% / 0%   n=2,630
+  row 2: 86% / 97% / 1% / 1%   n=2,630
+  row 3: 84% / 97% / 1% / 5%   n=2,630
+  row 4: 82% / 97% / 1% / 11%   n=2,630
+  row 5: 78% / 97% / 2% / 20%   n=2,630
+V2 dodges, 17,987: label presses jump 97.5%, gives a direction 96.3%, within 45 degrees of the car's real kick 79.4% (recorded human stick directions score 90% on this test)
+V2 floor rows: adding up look-alike bins changes the drive input on 22.1%. Boost picked 27.6% -> 29.3%, do-nothing 5.8% -> 25.3%
+
+=== V4 labels, 1,234,158 car rows
+all           best-action confidence 0.601 | mass kept in the top 16 0.930 | spread 1.18 nats | do-nothing share 0.157
+body updated  best-action confidence 0.631 | mass kept in the top 16 0.944 | spread 1.10 nats | do-nothing share 0.111
+body frozen   best-action confidence 0.521 | mass kept in the top 16 0.895 | spread 1.41 nats | do-nothing share 0.280
+on the floor  best-action confidence 0.709 | mass kept in the top 16 0.958 | spread 0.89 nats | do-nothing share 0.141
+elsewhere     best-action confidence 0.474 | mass kept in the top 16 0.897 | spread 1.54 nats | do-nothing share 0.177
+Steering jumps from one side to the other between neighbouring rows: 1.90%; same ground-equivalent action as the row before: 56.5%
+Best label differs from the row before: throttle 18.3%, steer 24.6%, boost 8.0%, handbrake 11.5%. In the replay itself: boost 6.0%, handbrake 8.7%
+Boost label agrees with the replay's boost flag one row later, fuel in the tank: 99.8% of 1,015,888
+Handbrake events in the shard: held in 13.2% of 872,731 rows. The label also holds it in 30.5% of those, and in 8.0% of the rest
+Jump press in the label, rows relative to the replay's event (99 = none within 4): -3: 0.2%  -2: 0.9%  -1: 66.7%  +0: 20.8%  +1: 8.1%  +2: 1.5%  +99: 1.2%  n=20,427
+Dodge press in the label, rows relative to the replay's event (99 = none within 4): -3: 11.0%  -2: 13.0%  -1: 59.3%  +0: 6.8%  +1: 4.0%  +2: 0.7%  +99: 2.8%  n=18,818
+V4 labels in the first rows of a kickoff, from the last stationary row: forward / boost / neither throttle nor boost / jump
+  row 0: 95% / 97% / 0% / 0%   n=2,630
+  row 1: 96% / 97% / 0% / 0%   n=2,630
+  row 2: 95% / 97% / 1% / 1%   n=2,630
+  row 3: 94% / 97% / 1% / 2%   n=2,630
+  row 4: 92% / 97% / 1% / 7%   n=2,630
+  row 5: 86% / 97% / 2% / 17%   n=2,630
+V4 dodges, 17,987: label presses jump 88.9%, gives a direction 90.5%, within 45 degrees of the car's real kick 76.8% (recorded human stick directions score 90% on this test)
+V4 floor rows: adding up look-alike bins changes the drive input on 0.8%. Boost picked 22.1% -> 22.4%, do-nothing 25.1% -> 25.2%
+
+=== Matches, epoch 1 of both. Heat 1 samples as trained, 0 always takes the most likely action,
+hold samples but keeps the last input while the bot still gives it at least 10%,
+late samples but sees cars 5 ticks and the ball 2 ticks late, as its training replays did
+
+new V4 0 vs Nexto BC 0: 32 games, won 0, drew 0, lost 32
+Goal difference per game: -6.50 (95% interval -7.31 to -5.69)
+                                          Nexto BC 0        new V4 0
+  goals per game                                6.88            0.38
+  ball touches per minute                       48.6             3.9
+  flips per minute                               7.2             0.7
+  clean landings                               89.4%           77.2%
+  time with wheels down                        83.0%           88.9%
+  time driving on walls                         4.2%            4.0%
+  time stuck on roof or side                    0.3%            5.4%
+  average speed (uu/s)                          1351             914
+  average speed towards ball                     431             140
+  average boost                                   41              28
+  Nexto BC 0 changes its input from one decision to the next: throttle 12%, steer 24%, boost 6%, handbrake 6%
+  new V4 0 changes its input from one decision to the next: throttle 2%, steer 2%, boost 2%, handbrake 1%
+
+new V4 0.5 vs Nexto BC 0.5: 32 games, won 7, drew 4, lost 21
+Goal difference per game: -1.66 (95% interval -2.56 to -0.78)
+                                        Nexto BC 0.5      new V4 0.5
+  goals per game                                3.97            2.31
+  ball touches per minute                       31.2            16.7
+  flips per minute                               8.9             2.8
+  clean landings                               91.0%           84.7%
+  time with wheels down                        77.6%           89.8%
+  time driving on walls                         4.0%            6.9%
+  time stuck on roof or side                    0.3%            0.3%
+  average speed (uu/s)                          1377            1281
+  average speed towards ball                     413             406
+  average boost                                   34              36
+  Nexto BC 0.5 changes its input from one decision to the next: throttle 19%, steer 37%, boost 14%, handbrake 13%
+  new V4 0.5 changes its input from one decision to the next: throttle 15%, steer 12%, boost 10%, handbrake 6%
+
+new V4 0 vs new V4 1: 32 games, won 0, drew 0, lost 32
+Goal difference per game: -5.69 (95% interval -6.78 to -4.69)
+                                            new V4 1        new V4 0
+  goals per game                                7.25            1.56
+  ball touches per minute                       22.1             5.0
+  flips per minute                              11.0             0.5
+  clean landings                               84.6%           80.7%
+  time with wheels down                        66.6%           91.3%
+  time driving on walls                         5.0%            4.0%
+  time stuck on roof or side                    1.0%            4.1%
+  average speed (uu/s)                          1286             945
+  average speed towards ball                     428             152
+  average boost                                   23              21
+  new V4 1 changes its input from one decision to the next: throttle 40%, steer 39%, boost 25%, handbrake 16%
+  new V4 0 changes its input from one decision to the next: throttle 2%, steer 2%, boost 2%, handbrake 1%
+
+new V4 hold vs new V4 1: 32 games, won 0, drew 0, lost 32
+Goal difference per game: -7.66 (95% interval -8.50 to -6.81)
+                                            new V4 1     new V4 hold
+  goals per game                                8.47            0.81
+  ball touches per minute                       25.8             2.2
+  flips per minute                              10.5             2.8
+  clean landings                               85.2%           66.9%
+  time with wheels down                        67.3%           85.6%
+  time driving on walls                         4.9%            6.4%
+  time stuck on roof or side                    0.9%            3.4%
+  average speed (uu/s)                          1290            1044
+  average speed towards ball                     421              98
+  average boost                                   25              22
+  new V4 1 changes its input from one decision to the next: throttle 41%, steer 40%, boost 25%, handbrake 16%
+  new V4 hold changes its input from one decision to the next: throttle 5%, steer 5%, boost 3%, handbrake 3%
+
+new V4 hold vs Nexto BC 1: 32 games, won 0, drew 0, lost 32
+Goal difference per game: -6.59 (95% interval -7.41 to -5.81)
+                                          Nexto BC 1     new V4 hold
+  goals per game                                6.94            0.34
+  ball touches per minute                       31.7             1.6
+  flips per minute                               8.9             2.5
+  clean landings                               91.0%           60.0%
+  time with wheels down                        77.9%           86.6%
+  time driving on walls                         4.1%            7.0%
+  time stuck on roof or side                    0.3%            3.1%
+  average speed (uu/s)                          1314            1026
+  average speed towards ball                     373              97
+  average boost                                   30              26
+  Nexto BC 1 changes its input from one decision to the next: throttle 29%, steer 46%, boost 22%, handbrake 18%
+  new V4 hold changes its input from one decision to the next: throttle 4%, steer 4%, boost 3%, handbrake 2%
+
+new V4 late vs new V4 1: 32 games, won 7, drew 6, lost 19

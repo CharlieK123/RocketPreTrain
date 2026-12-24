@@ -1,0 +1,32 @@
+status: ok
+exit code: 0
+code: b95273b4bf75cc0b74b220bdeaf2254c53ea5aa8
+seconds: 1
+
+In data/: nexto_exact, nexto_exact_v2, nexto_exact_v3
+Searching the RocketPreTrain folder...
+Found 10 raw shards, 598 prepared blocks, 0 other .zst files.
+Raw shards are in:
+  ~\RocketPreTrain\RocketPreTrain\data\gc\states
+
+RAW SHARD shard_00000.zst: 1,000,000 rows, 12,622 wall-driving samples, 4,484 climbing/descending
+Roof points into the arena:       as stored    0.0% | with fix  100.0%   (should be ~100%)
+Nose vs travel direction (median): as stored -0.292 | with fix +0.999   (should be ~+1)
+VERDICT for the raw shard: FLIPPED.
+
+Prepared blocks are in:
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00000
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00001
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00002
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00003
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00004
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00005
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00006
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00007
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00008
+  ~\RocketPreTrain\RocketPreTrain\data\processed\3049ab4ffcfc4d005342\gc\shard_00009
+
+PREPARED TRAINING DATA: 1,048,576 rows, 8,399 wall-driving samples, 3,067 climbing/descending
+Roof points into the arena:       as stored    0.0% | with fix  100.0%   (should be ~100%)
+Nose vs travel direction (median): as stored -0.301   (should be ~+1)
+VERDICT for the training data: FLIPPED.

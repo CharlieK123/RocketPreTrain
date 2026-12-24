@@ -1,0 +1,59 @@
+# Operations and reproduction
+
+## Local environment (user reported)
+Windows, PowerShell/PyCharm, Ryzen 5 5600X, RTX 3060 12GB, Python3.12 venv. User's latest prompt showed `C:\Users\charl\RocketPreTrain>` with main.py and nexto_bc.py directly there; some earlier layouts nested `RocketPreTrain\RocketPreTrain`. RocketBC typically `C:\Users\charl\rocket_league_BC\RocketBC`, its venv at parent. Use actual current paths rather than assuming nested layout. Third repo RocketIDM + working Nexto adapter directory may be elsewhere; find actual local copy (not available in Git).
+- Python torch GPU wheel matching installed CUDA/driver, NumPy, zstandard, b2sdk, rocketsim==2.2.1, rlgym-api==2.0.0, rlgym-rocket-league==2.0.1, scipy if required by IDM/Nexto. `rlviser-py` for renderer. Existing environments worked; do NOT uninstall working GPU Torch or upgrade packages unnecessarily. CPU simulation/Nexto teacher for collection. CUDA student train.
+- User used Colab L4/A100. Five-hour cap for larger IDM experiments; no Drive mounting unless explicitly requested. GPU release only after B2 verification/report upload, print log + destination, save checkpoint during training. Previous runtime reset destroyed local results. Do not pretend a single update schedule guarantees same duration on L4 and A100; measure actual throughput and bound by wall clock.
+- Working Nexto package must be named nexto and include agent.py, encoder.py with encode_state_v2, nexto_obs.py and nexto-model.pt. `nexto_bc.find_nexto` searches local paths incl .local/nexto and original RocketIDM locations. `--nexto-dir "C:/actual/path/to/nexto"` if not found. Teacher actor is the user's existing adapter (see RocketIDM/simulation.py), not reconstructed bot logic or any IDM. Keep weights out of Git; hash recorded in manifest.
+
+## Commands
+Start in repo directory containing main.py and .venv. Use correct interpreter. Windows:
+```powershell
+cd C:\Users\charl\RocketPreTrain
+git pull origin main
+.\.venv\Scripts\Activate.ps1
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
+If activation fails, invoke `.\.venv\Scripts\python.exe` explicitly. If PyCharm complains working dir not found, select main.py absolute script and parent folder as working dir. Do not use outer empty repository when actual files nested. Import model components from repo root; module `model` exists in both repos, use correct path. No sys.path hacks in training code except explicit external integration. On Windows use `if __name__=="__main__"` for spawned processes. Never git add parent nested repo/venv.
+
+### Exact Nexto: current data already exists; do not recollect unnecessarily
+```powershell
+python nexto_bc.py train --data data/nexto_exact_v3 --epochs 7
+python nexto_bc.py play --checkpoint checkpoints/nexto_exact/epoch_003.pt
+python nexto_bc.py play --checkpoint checkpoints/nexto_exact/epoch_003.pt --self-play
+python nexto_bc.py play --checkpoint checkpoints/nexto_exact/best.pt --headless --steps 900
+```
+Train creates new `checkpoints/nexto_exact` by default, refuses existing output. If user already trained there, don't run command again without choosing a new --output or implementing verified resume. Viewer default teacher opponent greedy, model greedy unless --sample, default CPU, --student-team orange supported. Use --rlviser-dir if existing path differs. `python -m pip install rlviser-py` if dependency missing in correct venv. Checkpoint paths resolved before changing cwd to renderer dir. Existing runtime may load checkpoint from CPU while GPU training.
+For NEW collection or debug:
+```powershell
+python -m unittest -v test_nexto_bc
+python nexto_bc.py collect --data data/nexto_smoke_new --samples 2000 --val-samples 200 --part-rows 2000 --workers 1
+python nexto_bc.py train --data data/nexto_smoke_new --output checkpoints/nexto_smoke_new --epochs 1 --batch-size 256
+python nexto_bc.py play --checkpoint checkpoints/nexto_smoke_new/best.pt --headless --self-play --steps 100
+```
+Full historical command `python nexto_bc.py collect --workers 4 --data data/nexto_exact_v3`. File contents hashed; changes to nexto_bc.py, obs or teacher cause manifest mismatch for recollection, intentionally. Train only checks stored obs source hash. New collection should use separate directory. Failed old folders can be removed after user confirms not needed; no automatic deletion. `Get-ChildItem data/nexto_exact_v3 -Recurse -Filter complete.json` expected 21. Small smoke validates runtime, not gameplay. 
+### Human replay BC
+```powershell
+python loader.py --idm v2 --rank gc --start 0 --count 10 --workers 4
+python loader.py --idm v4 --rank gc --start 0 --count 10
+python main.py --idm v4 --epochs 7
+```
+These are reproducibility commands, don't run if already trained/cached. `main.py --prepare-only` skips training; V4 needs ready V2 obs. Current main refuses overwrite existing checkpoint prefix; original V2 filenames `checkpoint_*.pt`, new V2 prefix `checkpoint_v2_new_*.pt`, V4 `checkpoint_v4_*.pt`. For visualisation from RocketBC (not PreTrain):
+```powershell
+cd C:\Users\charl\rocket_league_BC\RocketBC
+..\.venv\Scripts\python.exe play_pretrain.py --project C:/Users/charl/RocketPreTrain --checkpoint checkpoint_v4_7.pt
+..\.venv\Scripts\python.exe play_pretrain.py --project C:/Users/charl/RocketPreTrain --checkpoint checkpoint_v4_7.pt --orange-epoch 7 --greedy
+```
+Existing `play_pretrain.py` loads old 279 checkpoints strictly, defaults CPU and sampling, --temperature, --greedy and --headless/--steps. --orange-epoch 7 selects V2 checkpoint_7.pt; --orange-checkpoint for arbitrary checkpoint. Exact 90 viewer lives in Nexto script and should not use this old parser.
+Legacy `view_expert_rollout.py` plays IDM labels in RocketSim and RLViser; inspect flags and paths, `idm_io.py` for source state mapping, verify V4 prefix and table if using. Do not assume legacy open-loop is a perfect trajectory reproduction.
+
+### Data/cloud auth and Git
+- B2 credentials via env vars or interactive prompts; see DATASET. Never store in repository or print values, no credentials in handover. Use least-privilege key (read-only for training, write-limited prefixes only if exporting). Rotate key if leaked.
+- HF authentication for metadata/replays in large collection, authenticated token user supplies via local env or Colab Secrets. Prior unauthenticated 429 from pagination, retries and 404 on nonexistent rank/duels. Probe rank paths at fixed revision; avoid assuming requested ranks available. Respect rate limits, cached verified downloads, bounded retry.
+- B2 immutable config/manifests: same run prefix requires exact config. Changed config -> new prefix; no blanket overwrite. Commit payload before completion marker, re-download/verify sha/size. Ensure local .part files never treated as complete. When overriding config use stable seed/revision & unique name. Separate validated final artifacts from diagnostics.
+- `.gitignore` excludes data/, shards/, checkpoints/, *.pt, *.pth, *.ckpt, *.zst, *.npy, *.npz, *.bin, .venv/, .idea/, __pycache__, .env, settings.txt. Add external teacher or new caches to ignore if necessary. Review git diff/status before commit; don't add keys, replay samples, giant binaries or model weights. Repositories can stay separate; Claude Code started in this repo needs explicitly granted sibling directories; don't combine history unnecessarily.
+
+## Known dependencies and pitfalls
+- RocketSim init only once per process (previous Colab “Already inited”); bc_loader.init_sim tolerates exact duplicate init; RLGym engine initializes meshes via package; use fresh worker process if separate native arena required.
+- Python3.13 Colab package pin issues; prior requirements install RLGym RL 2.0.1 --no-deps on 3.13 after required NumPy; use Python3.12 for tested Windows environment. Verbose pip output rather than silent long waits. Don't assume wheels installed. Torch.compile on Windows may require compatible Triton; current compile default false. BF16 true only if GPU supports. Fused AdamW when CUDA. Observed local training ~23.7–30k samples/s (depends on run/load); do not guarantee throughput. 
+- User likes compact progress, visible actual output, immediate errors, estimates based on observed timing; no hidden lengthy installs. Avoid changing many files or requiring Google Drive. Cheap smoke and real checks before long training; keep checkpoints and results after every meaningful unit. 

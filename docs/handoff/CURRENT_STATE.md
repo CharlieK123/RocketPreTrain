@@ -1,0 +1,41 @@
+# Current state — 2026-12-24
+
+**Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
+
+## Primary project goal
+The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
+
+## Latest result: exact Nexto BC
+**User reports:** collection completed. Epoch 1 was dramatically better than every prior IDM policy in the visualiser; specifically user said it “obliterates any previous IDM one we've done completely.” Asked how to view epoch 3. No standardised match results, E3 numeric metrics or final epoch completion supplied. Do not invent them.
+
+- Data root actually used: `data/nexto_exact_v3/` (NOT the CLI default `data/nexto_exact/`).
+- 5,000,000 train + 250,000 validation player-perspective rows, 21 parts of 250,000 rows, 4 worker processes. Completion was observed by user; latest partial log showed 12 parts done in 713s, ~4,200 rows/s. Main training ~5 four-worker waves plus final validation part; do not guarantee timing on different hardware.
+- Native Nexto 90 discrete actions from working local adapter. Near-greedy beta 0.95 (not deterministic beta=1); no exploratory action substitutions, exact selected/executed action labels for live cars. Random seeds separate parts, train vs validation; complete games within parts except final truncation. Note possible repeated kickoffs/near-duplicate trajectories despite seed separation; quantify if necessary.
+- Live RocketSim `ObservationBuilder.from_sim` (same as viewer). Stored FP16 observations, uint8 labels. Same five-token transformer, changed final head to 90, hard CE. Same AdamW defaults and 2048 batch size, BF16 when supported. Train from scratch.
+- Training location: `checkpoints/nexto_exact/epoch_001.pt` ... `epoch_007.pt`, `best.pt`, `history.json`. Existing E1 verified by user successfully viewing it; E3 requested for playback. Inspect actual files before assuming E7 exists. Checkpoint embeds table and collection manifest.
+- Exact collector ignores stale last_controls only for demoed cars (verified RocketSim source behaviour); excludes self-demo intervals with dead start or end, preserving live opponent perspective. Audits strict equality for live cars on periodic individual physics ticks. Preflight forced demolition passed on user PC; collection completed after previous failures. Earlier partial directories `data/nexto_exact` and `data/nexto_exact_v2` were failed runs, not usable training sets.
+- Current visualiser uses CPU by default, no network or B2 downloads. `rlviser-py` had to be installed in RocketPreTrain's own venv. The default uses existing RocketBC executable directory. Review seed, temperature, side, policy types when comparing.
+
+## Earlier baseline (human replay BC)
+Same 10 GC shards (indices 0–9), approx 38,805,676 trained rows per epoch (two perspectives where valid). Both V2 and V4 label runs train fresh with same architecture/prepared obs but not known to have matched initial random weights. V2 E1 cumulative accuracy 28.17%, loss 3.3177. E2 early ~30%; E3 early 31.29%. V4 E1 step ~13,740 cumulative accuracy ~34.35%, loss ~3.066. V4 labels improve top-1 agreement on this training objective, but user reports inferior dynamics, inconsistent mechanics, poor dashes, undercooked gameplay even after E7, as in V2. Visual impressions: can push ball toward opposing goal; kickoff often at least one car hits ball; weak control. Not formal match evidence.
+
+E1–E7 checkpoints:
+- V2 originally `checkpoint_1.pt` through `checkpoint_7.pt` (current main saves new V2 runs under `checkpoint_v2_new_*`).
+- V4 `checkpoint_v4_1.pt` through `checkpoint_v4_7.pt`.
+- V4 actual labeler is **V4 mixed pilot epoch 3** (22 MB SeqIDM), not V4.1/4.2 larger capacity.
+- V4 overlay reuses precisely the V2 observation cache + source row/perspective; preserves identical jump-bit correction. No expensive observation reconstruction for V4 if base cache already exists.
+- The ten-shard BC loop does not implement a held-out validation dataset; logged accuracy is training agreement. Latest Nexto loop has dedicated validation.
+
+## What we can infer
+The successful exact Nexto experiment makes it unlikely that the existing student architecture is intrinsically incapable of learning relevant mechanics. It establishes viable **native live-obs + exact actions + Nexto state distribution + 90 classes** imitation. It does NOT isolate noisy IDM, 279 classes, human behavioural entropy, or replay state/feature mismatch individually. Nexto's teacher internally sees native inputs and previous controls, which the student does not have; student single-state sufficiency is only empirical for that distribution.
+
+Seven epochs over ~38.8M is ~272M human BC training row exposures. One Nexto epoch = 5M, roughly 54x fewer exposures. The numbers establish exposure disparity, not an apples-to-apples quality or sample-efficiency ratio due to confounds.
+
+## Critical unresolved issues
+1. **Replay/live observation parity, especially orientation**. Prior IDM v2/v3 B2 feature converter explicitly applies pitch/roll reflection corrections to raw forward/up vectors; current BC loader/builder reads them directly and merely team-rotates. This is a serious candidate mismatch, not a confirmed root cause until verified on same frames/known poses. Audit right vector and angular conventions, mechanics, scale, boost pad ordering, environment clock and all 234 features. Inspect existing IDM code and exporter. Do not just copy sign constants without validating semantics.
+2. IDM timing/coverage: asynchronously replicated physics, counter vs impulse lag, 15Hz multiple-input aliasing, and uncertain aerial pitch/yaw/roll. Good partial-human metrics are not full-controller accuracy.
+3. Ground action aliases, sparse top-16 tail mass, 279 action table semantics, previous action/history partial observability. Compare exact remapped 279 against 90 under controlled conditions.
+4. Need quantitative closed-loop mechanics benchmark, against teacher and on controlled situations (kickoffs, recovery, dribbles, saves, dashes, wall/air play), teacher-forced accuracy and short counterfactual transition fidelity. Goal/win rate alone is misleading at low competence.
+5. Need obtain actual Nexto `history.json`, table checksum, checkpoint training status and local Nexto adapter path before further experiments. No reason to restart successful collection.
+
+For concrete experimental order, see ROADMAP.md.

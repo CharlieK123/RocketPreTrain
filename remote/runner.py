@@ -25,6 +25,7 @@ CODE_REF = "refs/claude/code"
 RESULTS_REF = "refs/claude/results"
 RESULTS_BRANCH = "claude/pc-results"
 MAX_LOG = 1_000_000
+REPORT_SECONDS = float(os.environ.get("CLAUDE_REPORT_SECONDS", 600))
 
 
 class Problem(Exception):
@@ -108,23 +109,47 @@ def scrub(text):
     return text
 
 
-def run(command, code):
+def prepare_console():
+    """Windows only: no sleep during a job, and a click in the window cannot pause it."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
+    kernel.SetThreadExecutionState(0x80000001)  # CONTINUOUS | SYSTEM_REQUIRED, until this exits
+    kernel.GetStdHandle.restype = wintypes.HANDLE
+    kernel.GetStdHandle.argtypes = [wintypes.DWORD]
+    kernel.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    stdin, mode = kernel.GetStdHandle(0xFFFFFFF6), wintypes.DWORD()
+    if kernel.GetConsoleMode(stdin, ctypes.byref(mode)):
+        # Extended flags on, quick edit off.
+        kernel.SetConsoleMode(stdin, (mode.value | 0x80) & ~0x40)
+
+
+def run(command, code, report):
+    """report(output so far) is called every REPORT_SECONDS while the job prints."""
     env = {**os.environ, "PYTHONPATH": str(code), "PYTHONUTF8": "1",
            "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     process = subprocess.Popen([sys.executable, str(code / command[0]), *command[1:]], cwd=ROOT,
                                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     chunks = []
+    last = time.monotonic()
     try:
         while chunk := os.read(process.stdout.fileno(), 65536):
             chunks.append(chunk)
             print(chunk.decode("utf-8", "replace"), end="", flush=True)
+            if time.monotonic() - last > REPORT_SECONDS:
+                report(b"".join(chunks).decode("utf-8", "replace"))
+                last = time.monotonic()
         exit_code = process.wait()
     except KeyboardInterrupt:
         process.kill()
         process.wait()
         chunks.append(b"\n[stopped by user]\n")
         exit_code = -1
-    return exit_code, b"".join(chunks).decode("utf-8", "replace").replace("\r\n", "\n")
+    return exit_code, b"".join(chunks).decode("utf-8", "replace")
 
 
 def send(path, content, message):
@@ -164,10 +189,21 @@ def main():
     code = unpack(sha)
     print(f"Job {job['id']}: {job['about']}\n", flush=True)
     start = time.monotonic()
-    exit_code, output = run(job["command"], code)
+
+    def render(status, exit_code, output):
+        return scrub(f"status: {status}\nexit code: {exit_code}\ncode: {sha}\n"
+                     f"seconds: {time.monotonic() - start:.0f}\n\n{output.replace(chr(13), '')}")
+
+    def report(output):
+        try:
+            send(path, render("running", "", output), f"Progress of {job['id']}")
+        except Problem:
+            pass  # the final send reports any real problem
+
+    prepare_console()
+    exit_code, output = run(job["command"], code, report)
     status = "ok" if exit_code == 0 else "failed"
-    text = scrub(f"status: {status}\nexit code: {exit_code}\ncode: {sha}\n"
-                 f"seconds: {time.monotonic() - start:.0f}\n\n{output}")
+    text = render(status, exit_code, output)
     log = WORK / f"{job['id']}.txt"
     log.write_text(text, encoding="utf-8")
     print("\nJob finished." if exit_code == 0 else "\nThe job hit an error. Claude will get the details.")

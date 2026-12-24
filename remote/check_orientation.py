@@ -75,6 +75,7 @@ def places():
 
 
 def verdict(name, inward, raw_dot, fix_dot):
+    """Print the evidence. True only when the orientation is clearly correct."""
     raw_in = float((inward > 0).mean())
     print(f"Roof points into the arena:       as stored {raw_in:7.1%} | with fix {1 - raw_in:7.1%}   (should be ~100%)")
     print(f"Nose vs travel direction (median): as stored {raw_dot:+.3f}" +
@@ -83,8 +84,10 @@ def verdict(name, inward, raw_dot, fix_dot):
         print(f"VERDICT for {name}: FLIPPED.")
     elif raw_in > .9 and raw_dot > .9:
         print(f"VERDICT for {name}: NOT FLIPPED.")
+        return True
     else:
         print(f"VERDICT for {name}: UNCLEAR.")
+    return False
 
 
 def unit(v):
@@ -139,7 +142,7 @@ def check_prepared(files):
             break
     if not parts:
         print("\nNo prepared replay observations to check.")
-        return
+        return False
     x = np.concatenate(parts)
     pos, vel, fwd, up = x[:, :3] * [4096, 6000, 2044], x[:, 3:6] * 2300, x[:, 9:12], x[:, 12:15]
     speed = np.linalg.norm(vel, axis=1)
@@ -150,8 +153,8 @@ def check_prepared(files):
           f"{climb.sum():,} climbing/descending")
     if wall.sum() < 100 or climb.sum() < 50:
         print("Too few wall samples for a verdict.")
-        return
-    verdict("the training data", (-np.sign(pos[:, 0]) * up[:, 0])[wall],
+        return False
+    return verdict("the training data", (-np.sign(pos[:, 0]) * up[:, 0])[wall],
             float(np.median(vel[climb, 0] / speed[climb])), None)
 
 

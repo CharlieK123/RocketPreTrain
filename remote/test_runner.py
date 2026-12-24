@@ -91,6 +91,20 @@ class TestLauncher(unittest.TestCase):
         self.assertTrue(self.result("t2").startswith("status: ok"))
         self.assertIn("local data", self.result("t1"))
 
+        # Long jobs send progress, and a job that was only running can be started again.
+        os.environ["CLAUDE_REPORT_SECONDS"] = "0"
+        self.addCleanup(os.environ.pop, "CLAUDE_REPORT_SECONDS")
+        self.queue("t4", "import time\nprint('step one', flush=True)\ntime.sleep(2)\nprint('step two')\n")
+        self.assertIn("SENT", self.click())
+        log = git(self.origin, "log", "--format=%s", RESULTS)
+        self.assertIn("Progress of t4", log)
+        first = git(self.origin, "log", "--format=%H", "--reverse", "--grep=Progress of t4", RESULTS).split()[0]
+        progress = git(self.origin, "show", f"{first}:results/t4.txt")
+        self.assertTrue(progress.startswith("status: running"))
+        self.assertIn("step one", progress)
+        self.assertIn("step two", self.result("t4"))
+        self.assertTrue(self.result("t4").startswith("status: ok"))
+
         git(self.pc, "remote", "set-url", "--push", "origin", str(self.origin) + "-missing")
         self.queue("t3", "print('kept locally')\n")
         self.assertIn("could not be sent", self.click())

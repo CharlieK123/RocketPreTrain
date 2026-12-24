@@ -1,0 +1,16 @@
+name: launcher
+on:
+  push:
+    paths: [run_claude.bat, .gitattributes, remote/runner.py, remote/test_runner.py, .github/workflows/launcher.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python remote/test_runner.py

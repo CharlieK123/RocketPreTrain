@@ -1,8 +1,8 @@
 """Is car pitch/roll flipped in the raw v2-15hz replay shards? Read-only, CPU only.
 
 Run from the RocketPreTrain folder, in its venv:
-    python check_orientation.py
-    python check_orientation.py path/to/shard_00003.zst
+    python remote/check_orientation.py
+    python remote/check_orientation.py path/to/shard_00003.zst
 Needs only numpy and zstandard.
 """
 import json

@@ -47,6 +47,12 @@ cd C:\Users\charl\rocket_league_BC\RocketBC
 Existing `play_pretrain.py` loads old 279 checkpoints strictly, defaults CPU and sampling, --temperature, --greedy and --headless/--steps. --orange-epoch 7 selects V2 checkpoint_7.pt; --orange-checkpoint for arbitrary checkpoint. Exact 90 viewer lives in Nexto script and should not use this old parser.
 Legacy `view_expert_rollout.py` plays IDM labels in RocketSim and RLViser; inspect flags and paths, `idm_io.py` for source state mapping, verify V4 prefix and table if using. Do not assume legacy open-loop is a perfect trajectory reproduction.
 
+### Jobs on the PC by double-click
+Charlie double-clicks `run_claude.bat`. It fetches the newest `remote/runner.py` and `remote/job.json` from the queue branch, runs the job and pushes its output to `results/` on the branch `claude/pc-results`, at the latest every 10 minutes. `"beside"` in the job file opens a second window with a job of its own, for example matches while the viewer is open. A job must be able to go on after a stop, because the next double-click starts it again. Queue only what Charlie has said yes to.
+
+- `remote/all_improvements.py`: prepares the ten shards, trains the bot with all improvements on 39M rows, opens the viewer. Beside it `--scores --workers 6` waits for the training and plays the matches.
+- `remote/all_improvements.py --all`: the same recipe on every shard that is there but number 10, six passes, about 8 hours and 31 GB. Beside it `--all --scores --workers 6` plays each pass's bot. Not queued yet.
+
 ### Data/cloud auth and Git
 - B2 credentials via env vars or interactive prompts; see DATASET. Never store in repository or print values, no credentials in handover. Use least-privilege key (read-only for training, write-limited prefixes only if exporting). Rotate key if leaked.
 - HF authentication for metadata/replays in large collection, authenticated token user supplies via local env or Colab Secrets. Prior unauthenticated 429 from pagination, retries and 404 on nonexistent rank/duels. Probe rank paths at fixed revision; avoid assuming requested ranks available. Respect rate limits, cached verified downloads, bounded retry.

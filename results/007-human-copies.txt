@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 5151
+seconds: 5773
 
 
 === Checks before anything is written
@@ -240,3 +240,22 @@ Epoch 1 | Step 5,500 | Loss: 3.5285 | Acc: 24.73% | 31,204 samples/s
 Epoch 1 | Step 6,000 | Loss: 3.5181 | Acc: 24.88% | 31,207 samples/s
 Epoch 1 | Step 6,500 | Loss: 3.5088 | Acc: 25.02% | 31,212 samples/s
 Epoch 1 | Step 7,000 | Loss: 3.5002 | Acc: 25.15% | 31,211 samples/s
+Epoch 1 | Step 7,500 | Loss: 3.4923 | Acc: 25.27% | 31,213 samples/s
+Epoch 1 | Step 8,000 | Loss: 3.4850 | Acc: 25.38% | 31,217 samples/s
+Epoch 1 | Step 8,500 | Loss: 3.4780 | Acc: 25.49% | 31,209 samples/s
+Epoch 1 | Step 9,000 | Loss: 3.4718 | Acc: 25.58% | 31,215 samples/s
+Epoch 1 | Step 9,500 | Loss: 3.4656 | Acc: 25.68% | 31,215 samples/s
+Epoch 1 | Step 10,000 | Loss: 3.4599 | Acc: 25.77% | 31,216 samples/s
+Epoch 1 | Step 10,500 | Loss: 3.4547 | Acc: 25.85% | 31,219 samples/s
+Epoch 1 | Step 11,000 | Loss: 3.4498 | Acc: 25.92% | 31,221 samples/s
+Epoch 1 | Step 11,500 | Loss: 3.4450 | Acc: 26.00% | 31,219 samples/s
+Epoch 1 | Step 12,000 | Loss: 3.4404 | Acc: 26.07% | 31,224 samples/s
+Epoch 1 | Step 12,500 | Loss: 3.4360 | Acc: 26.14% | 31,223 samples/s
+Epoch 1 | Step 13,000 | Loss: 3.4320 | Acc: 26.20% | 31,222 samples/s
+Epoch 1 | Step 13,500 | Loss: 3.4281 | Acc: 26.26% | 31,226 samples/s
+Epoch 1 | Step 14,000 | Loss: 3.4242 | Acc: 26.32% | 31,225 samples/s
+Epoch 1 | Step 14,500 | Loss: 3.4205 | Acc: 26.38% | 31,228 samples/s
+Epoch 1 | Step 15,000 | Loss: 3.4169 | Acc: 26.43% | 31,227 samples/s
+Epoch 1 | Step 15,500 | Loss: 3.4136 | Acc: 26.49% | 31,227 samples/s
+Epoch 1 | Step 16,000 | Loss: 3.4104 | Acc: 26.54% | 31,229 samples/s
+Epoch 1 | Step 16,500 | Loss: 3.4073 | Acc: 26.59% | 31,228 samples/s

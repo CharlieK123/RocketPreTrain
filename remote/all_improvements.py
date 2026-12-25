@@ -99,6 +99,7 @@ def try_out(train, plays, muon, steps):
 
     batches = list(itertools.islice(plays(0), steps))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        train(1, lambda epoch: batches[:5], f"{tmp}/first", muon)  # the first steps on a graphics card take longer
         start = time.perf_counter()
         train(1, lambda epoch: batches, f"{tmp}/try", muon, log_every=20)
         took = time.perf_counter() - start
@@ -215,7 +216,7 @@ def main():
     paths = [Path(f"{prefix}_{n}.pt") for n in range(1, PIECES + 1)]
     new = f"{NAME} {args.lessons * BATCH / 1e6:.0f}M rows"
     files[new] = paths[-1]
-    matches = [(nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS), (before + C.COOL, new + C.COOL), (nexto + C.COOL, before + C.COOL)]
+    matches = [(nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS), (before + C.COOL, new + C.COOL)]  # before v nexto: job 018
     alive = home / "all_improvements.alive"
 
     if args.scores:
@@ -231,7 +232,7 @@ def main():
     if not paths[-1].exists():
         train(args, data, prefix, paths)
     C.stage("The viewer")
-    pairs = [*matches[:3], (nexto + C.STEADY, new + C.STEADY)]
+    pairs = [*matches, (nexto + C.STEADY, new + C.STEADY)]
     first = [x for theirs, ours in pairs for x in ("--first", ours, str(files[C.plain(ours)]), theirs, str(files[C.plain(theirs)]), "")]
     subprocess.run([sys.executable, str(HERE / "watch.py"), "--steps", str(args.steps), *first], check=True)
 

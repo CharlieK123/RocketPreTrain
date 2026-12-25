@@ -188,7 +188,7 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn("The training runs in the other window", scored)
             summary = scored.split("=== Summary")[1].split("===")[0].strip().splitlines()
             self.assertEqual([tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in summary],
-                             [(NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS), (NEW + COOL, BEFORE + COOL), (BEFORE + COOL, NEXTO + COOL)])
+                             [(NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS), (NEW + COOL, BEFORE + COOL)])
             self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
             self.assertIn(f"1  {NEW + COOL} (blue) vs {NEXTO + COOL} (orange)\n", out)
             self.assertEqual([q.exists() for q in quarter], [False, False, False, True])

@@ -1,16 +1,16 @@
 {
-  "id": "019-watch-fair",
-  "about": "Watch the 155M bot play the Nexto bot, with the same rules on both sides",
+  "id": "020-all-improvements",
+  "about": "One bot with every improvement so far, on the same 39M rows as the last one (about 35 minutes), then watch it play the Nexto bot. Please leave both windows open",
   "command": [
-    "remote/watch_flicks.py"
+    "remote/all_improvements.py"
   ],
   "repeat": true,
   "beside": {
-    "id": "018-fair-scores",
-    "about": "Score the 155M bot against the Nexto bot, first with the same rules on both sides, then by the network alone (about 18 minutes). You can watch meanwhile",
+    "id": "021-all-improvements-scores",
+    "about": "Waits for that training, then plays the new bot's matches, about 10 minutes. You can watch meanwhile",
     "command": [
-      "remote/train_on.py",
-      "--alone",
+      "remote/all_improvements.py",
+      "--scores",
       "--workers",
       "6"
     ]

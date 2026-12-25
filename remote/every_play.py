@@ -93,11 +93,11 @@ def tell(x, tank, span, good=0):
 
 
 class Plays:
-    """The training batches of some shards' plays, for Optimise. best: only the best quarter, and it isn't told that.
-    plans: whether it is told both plans."""
+    """The training batches of some shards' plays, for Optimise. best: only the best quarter.
+    plans: whether it is told both plans. graded: whether it is told how good each play was."""
 
-    def __init__(self, folders, best=False, plans=True, size=2048, device="cuda", seed=67):
-        self.best, self.plans, self.size, self.device, self.seed = best, plans, size, device, seed
+    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67):
+        self.best, self.plans, self.graded, self.size, self.device, self.seed = best, plans, graded, size, device, seed
         self.shards, self.rows, self.parts = len(folders), 0, []
         for folder in folders:
             about = json.loads((folder / "manifest.json").read_text())
@@ -127,6 +127,6 @@ class Plays:
     def batch(self, inputs, moves, odds, tank, span, good):
         if not self.plans:
             tank, span = torch.full_like(tank, -1), torch.full_like(span, -1)
-        x = tell(unfold(inputs.float()), tank, span, 0 if self.best else good.float())
+        x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0)
         moves = moves.long()
         return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)

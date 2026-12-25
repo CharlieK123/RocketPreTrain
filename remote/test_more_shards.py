@@ -114,7 +114,8 @@ class TestMoreShards(unittest.TestCase):
         from model.mirror import Mirror
         from bc_loader import PAD_XY, load_action_table
 
-        every, best, plain = (Plays([folder / full.path.name], *how, device="cpu") for how in ((False,), (True,), (True, False)))
+        every, best, plain, ungraded = (Plays([folder / full.path.name], *how, device="cpu") for how in (
+            (False, True, True), (True,), (True, False), (False,)))
         (x, y), (_, labels) = rows_of(full), rows_of(picked)
         inputs, moves, odds, tank, span, good = (np.concatenate(v) for v in zip(*(every.read(*part) for part in every.parts)))
         same = unfold(torch_rows(inputs)).numpy()
@@ -139,13 +140,13 @@ class TestMoreShards(unittest.TestCase):
         self.assertLess(abs(best.rows - len(wanted)), 41)
 
         # Of all rows some have a pick-up or a touch ahead. The batches say so in place of clock, score and, with the
-        # wheels down, the bot's own turning. All plays also say how good they were. The mirror leaves that and the
-        # touches alone.
+        # wheels down, the bot's own turning. All plays also say how good they were, if they should. The mirror leaves
+        # that and the touches alone.
         self.assertTrue(.01 < (tank >= 0).mean() < .2 and .002 < (span >= 0).mean() < .6)
         mirror, places = Mirror(load_action_table(), PAD_XY), [tuple(v) for v in inputs[:, :6].tolist()]
         times = Counter(places)  # two kick-offs can begin alike, those rows are left out
         where = {v: k for k, v in enumerate(places) if times[v] == 1}
-        for plays in every, best, plain:
+        for plays in every, best, plain, ungraded:
             batches = list(plays(1))
             self.assertEqual(sum(len(b.top1) for b in batches), plays.rows)
             z = np.concatenate([np.concatenate(b.objects, 1) for b in batches])
@@ -217,15 +218,18 @@ class TestMoreShards(unittest.TestCase):
                 more_shards.keep_plays(pool, Value.load(), data, full, 0, Path(tmp) / "kept", 1, "cpu")
             self.check_plays(Path(tmp) / "kept", full, picked)
 
-            # Without keys: four bots on the ten shards.
+            # Without keys: five bots on the ten shards.
             out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
             self.assertEqual(out.count("did not accept the keys (ValueError)"), 3)
             for text in ("No new shards", "0 new shards are too few", "main.Model is +0.00 goals per game ahead", "no bot is taught by it"):
                 self.assertIn(text, out)
             trained = "Training: (.*?), ([0-9,]+) rows, ([0-9]) passes"
             names = [name for name, _, _ in re.findall(trained, out)]
-            self.assertEqual(names, ["both plans", "no plan", "both plans all plays", "both plans usual network"])
-            self.assertIn(f"Training: both plans all plays, {full.rows:,} rows, 2 passes", out)
+            steps = "both plans in two steps"
+            self.assertEqual(names, ["both plans", "no plan", "both plans all plays", steps + " first step", steps, "both plans usual network"])
+            for text in (f"both plans all plays, {full.rows:,} rows, 2 passes", f"{steps} first step, {full.rows:,} rows, 2 passes"):
+                self.assertIn("Training: " + text, out)
+            self.assertLess(int(re.search(f"Training: {steps}, ([0-9,]+) rows, 1 passes", out)[1].replace(",", "")), full.rows / 3)
             self.count_matches(out, names)
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
@@ -233,7 +237,8 @@ class TestMoreShards(unittest.TestCase):
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})
             self.assertEqual(sorted(p.name for p in added if "processed" not in p.parts),
                              [f"checkpoint_v4_{name}_1-lead1-mean_{passes}.pt" for name, passes in (
-                                 ("both-plans-all-plays", 1), ("both-plans-all-plays", 2), ("both-plans-usual-network", 1),
+                                 ("both-plans-all-plays", 1), ("both-plans-all-plays", 2), ("both-plans-in-two-steps-first-step", 1),
+                                 ("both-plans-in-two-steps-first-step", 2), ("both-plans-in-two-steps", 1), ("both-plans-usual-network", 1),
                                  ("both-plans", 1), ("no-plan", 1))])
 
             # Nexto's own play comes with other numbers for the same moves.
@@ -246,14 +251,14 @@ class TestMoreShards(unittest.TestCase):
             before = hashes(root)
 
             # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
-            out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", "--both", "--all-plays", keys=("wrong id", "wrong key", *KEYS))
+            out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", "--both", "--kind", steps, keys=("wrong id", "wrong key", *KEYS))
             for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
                          "Going on without shards [3]", "2/3 new shards"):
                 self.assertIn(text, out)
             new = [name for name, _, _ in re.findall(trained, out)]
-            self.assertEqual(new, ["Nexto bot light", *("both plans all plays" + size for size in (
-                " more games", " usual network", " usual network more games", " more games wide"))])
-            self.count_matches(out, [*names[:3], *new])
+            self.assertEqual(new, ["Nexto bot light", *(steps + size + step for size in (
+                " more games", " usual network", " usual network more games", " more games wide") for step in (" first step", ""))])
+            self.count_matches(out, [*names[:5], *new])
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))
             before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
@@ -262,7 +267,7 @@ class TestMoreShards(unittest.TestCase):
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})
             self.assertFalse([p for p in added if "gc" in p.parts and "processed" not in p.parts])  # the downloads are gone
             # Running it again reuses the finished work, without asking for keys.
-            again = self.run_job(root, "--shards", "3", "--both", "--all-plays", keys=())
+            again = self.run_job(root, "--shards", "3", "--both", "--kind", steps, keys=())
             self.assertNotIn("Paste", again)
             self.assertNotIn("Training: ", again)
             self.assertEqual(hashes(root), after)

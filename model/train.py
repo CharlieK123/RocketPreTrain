@@ -17,7 +17,8 @@ def Optimise(
     checkpoint_prefix="checkpoint",
     label_version="v2",
     average=0.0,
-    mirror=False
+    mirror=False,
+    lr=3e-4
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -49,7 +50,7 @@ def Optimise(
 
     optim = torch.optim.AdamW(
         model.parameters(),
-        lr=3e-4,
+        lr=lr,
         eps=1e-5,
         weight_decay=0.01,
         fused=using_cuda

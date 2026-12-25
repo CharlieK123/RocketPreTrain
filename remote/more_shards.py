@@ -13,9 +13,11 @@ raises the odds to the power of 1.4 instead of squaring them, which small bots w
   no plan                  the same, told nothing, so nothing in it comes from the future
   both plans all plays     all plays of the ten shards, told how good each one was (every_play.py). In matches it
                            always plays the good kind
+  both plans in two steps  first all plays, not told how good they were, then half as many passes over the best
+                           quarter at a tenth of the learning rate, as AlphaStar did with its strongest players
   Nexto bot light          only to measure against: the same network, taught as long by the play of Nexto itself
                            that the Nexto bot learned from
-Then come up to SHARDS shards, and whichever of the first and the third won goes on:
+Then come up to SHARDS shards, and whichever kind won goes on, "no plan" left aside:
   ... more games           small bots gain most when the games and the training grow together: PASSES passes, or 4
                            if it learns from all plays
   ... usual network        main.Model, ten shards
@@ -53,6 +55,7 @@ GB = {"on the way": 3.3, "kept": 1, "Nexto's play": 3}  # per shard: download an
 NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
 BOTH, NONE, TAUGHT = "both plans", "no plan", "Nexto bot light"
 EVERY = BOTH + " all plays"
+STEPS, FIRST = BOTH + " in two steps", " first step"
 MORE, WIDE, USUAL = " more games", " more games wide", " usual network"
 
 
@@ -94,10 +97,14 @@ MATCHES = ((TRAINED + C.STEADY, "no spin on time" + C.STEADY),  # the same netwo
            (BOTH + C.STEADY, EVERY + C.STEADY),
            (BOTH + C.SHARP, EVERY + C.SHARP),
            (NEXTO + C.KICKS, EVERY + C.KICKS),
+           (BOTH + C.STEADY, STEPS + C.STEADY),
+           (BOTH + C.SHARP, STEPS + C.SHARP),
+           (EVERY + C.STEADY, STEPS + C.STEADY),
            (NEXTO + C.STEADY, TAUGHT + C.STEADY),
            (TAUGHT + C.KICKS, BOTH + C.KICKS),
            (TAUGHT + C.KICKS, EVERY + C.KICKS),
-           *bigger(BOTH), *bigger(EVERY))
+           (TAUGHT + C.KICKS, STEPS + C.KICKS),
+           *bigger(BOTH), *bigger(EVERY), *bigger(STEPS))
 
 
 def paste(what):
@@ -280,6 +287,14 @@ def light(batches, unseen=(), width=1024):
     return Light(width, unseen=unseen).scale_to(rows)
 
 
+def going_on(path, make, batches):
+    """The network that another training ended with."""
+    import torch
+    model = make(batches)
+    model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True)["average"])
+    return model
+
+
 def files_of(data, i):
     """Everything that downloading and preparing a shard writes."""
     from bc_loader import Shard
@@ -352,7 +367,7 @@ def main():
     p.add_argument("--delete-repaired-rows", action="store_true",
                    help="Delete what job 007 made for three of its bots (cleaned-*, 31 GB). It can make it again in half an hour")
     p.add_argument("--both", action="store_true", help="Train the biggest bot of both networks, not only of the better one")
-    p.add_argument("--all-plays", action="store_true", help="The bigger bots learn from all plays, even if the best quarter won")
+    p.add_argument("--kind", choices=(BOTH, EVERY, STEPS), help="The bigger bots are of this kind, even if another one won")
     p.add_argument("--later", type=int, default=0, help="Take every label from this many rows later instead of on time")
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
@@ -427,9 +442,10 @@ def main():
     matches, summary, means = list(MATCHES), [], {}
 
     def plays(indices, kind):
-        return Plays([folder / f"shard_{i:05d}" for i in indices], kind != EVERY, kind != NONE, device=args.device)
+        """What a bot of this kind learns from, in two steps the plays of the first one."""
+        return Plays([folder / f"shard_{i:05d}" for i in indices], kind in (BOTH, NONE), kind != NONE, kind == EVERY, device=args.device)
 
-    def train(name, batches, passes, make):
+    def train(name, batches, passes, make, lr=3e-4):
         """One more bot, and its matches against the bots that are there."""
         path = home / f"checkpoint_v4_{name.replace(' ', '-')}_{batches.shards}-lead{lead}-mean_{passes}.pt"
         if not path.exists():
@@ -440,9 +456,11 @@ def main():
             torch.manual_seed(67)
             start = time.monotonic()
             Optimise(epochs=passes, minibatch_size=2048, shards=batches, model=make(batches), device=args.device, log_every=2000,
-                     checkpoint_prefix=str(path).removesuffix(f"_{passes}.pt"), label_version="v2", average=C.AVERAGE, mirror=True)
+                     checkpoint_prefix=str(path).removesuffix(f"_{passes}.pt"), label_version="v2", average=C.AVERAGE, mirror=True, lr=lr)
             print(f"Took {C.minutes(start)}. Saved next to the data folder.", flush=True)
         bots[name] = path
+        if name.endswith(FIRST):
+            return
 
         C.stage("Matches")
         torch.cuda.empty_cache()  # the processes that play need the room
@@ -452,6 +470,14 @@ def main():
         C.stage("Summary")
         print("\n".join(summary), flush=True)
 
+    def grow(kind, size, indices, passes, make):
+        """One more bot of a kind, in one step or in two."""
+        name = kind + size
+        if kind != STEPS:
+            return train(name, plays(indices, kind), passes, make)
+        train(name + FIRST, plays(indices, kind), passes, make)
+        train(name, plays(indices, BOTH), max(1, round(passes / 2)), partial(going_on, bots[name + FIRST], make), lr=3e-5)
+
     def ahead(a, b):
         """Goals per game of bot b more than bot a, the mean of two matches."""
         return sum(means[a + how, b + how] for how in (C.STEADY, C.SHARP)) / 2
@@ -459,9 +485,10 @@ def main():
     def usual(_):
         return Model()
 
-    train(BOTH, plays(ten, BOTH), args.ten_passes, light)
-    train(NONE, plays(ten, NONE), args.ten_passes, light)
-    train(EVERY, plays(ten, EVERY), args.passes, light)
+    grow(BOTH, "", ten, args.ten_passes, light)
+    grow(NONE, "", ten, args.ten_passes, light)
+    grow(EVERY, "", ten, args.passes, light)
+    grow(STEPS, "", ten, args.passes, light)
     nexto_rows = nexto_play(folder.parent.with_name("nexto-play"))
     if nexto_rows:
         as_often = max(1, round(plays(ten, BOTH).rows / nexto_rows.rows))  # so a pass is as long as with people's best plays
@@ -470,9 +497,10 @@ def main():
     else:
         print("No finished collection of Nexto's own play here, so no bot is taught by it.")
 
-    kind = EVERY if ahead(BOTH, EVERY) > 0 or args.all_plays else BOTH
-    print(f"\nAll plays are {ahead(BOTH, EVERY):+.2f} goals per game ahead of the best quarter, "
-          f"so the next bots learn from {'all plays' if kind == EVERY else 'the best quarter'}.", flush=True)
+    gain = {BOTH: 0, EVERY: ahead(BOTH, EVERY), STEPS: ahead(BOTH, STEPS)}
+    kind = args.kind or max(gain, key=gain.get)
+    print(f"\nGoals per game ahead of the best quarter alone: {gain[EVERY]:+.2f} for all plays, told how good each one was, "
+          f"{gain[STEPS]:+.2f} for two steps. The next bots: {kind}.", flush=True)
     as_long = 1 if kind == BOTH else 4  # main.Model takes three hours for 7 passes over the best plays, or for 2 over all
     if missing:
         C.stage("Adding shards")
@@ -481,19 +509,18 @@ def main():
         add_shards(b2, data, missing[:fits], folder, lead, args)
     every = ten + ready(added)
     enough = len(every) >= args.fewest
-    more = plays(every, kind)
-    passes = max(1, min(args.passes, int(MOST / more.rows)))
+    passes = max(1, min(args.passes, int(MOST / plays(every, kind).rows)))
     if enough:
-        train(kind + MORE, more, passes, light)
+        grow(kind, MORE, every, passes, light)
     else:
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
-    train(kind + USUAL, plays(ten, kind), max(1, round(args.ten_passes / as_long)), usual)
+    grow(kind, USUAL, ten, max(1, round(args.ten_passes / as_long)), usual)
     better = ahead(kind, kind + USUAL)
     print(f"\nOn the same plays main.Model is {better:+.2f} goals per game ahead of the light network.", flush=True)
     if enough and (better > 0 or args.both):
-        train(kind + USUAL + MORE, more, max(1, round(args.passes / as_long)), usual)
+        grow(kind, USUAL + MORE, every, max(1, round(args.passes / as_long)), usual)
     if enough and (better <= 0 or args.both):
-        train(kind + WIDE, more, passes, partial(light, width=2048))
+        grow(kind, WIDE, every, passes, partial(light, width=2048))
 
 
 if __name__ == "__main__":

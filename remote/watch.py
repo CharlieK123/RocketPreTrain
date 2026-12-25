@@ -66,7 +66,7 @@ def find_files(home):
     from retrain_v4 import find_bots
 
     kinds = [kind + size for size in (" usual network more games", " more games wide", " more games", " usual network", "")
-             for kind in ("both plans all plays", "both plans")]
+             for kind in ("both plans in two steps", "both plans all plays", "both plans")]
     files = {}
     for name in (*kinds, "no spin longer", "no spin on time", "no spin", "best plays", "V2 labels", "shifted", "cleaned"):
         passes = {int(p.stem.rsplit("_", 1)[1]): p for p in home.glob(f"checkpoint_v4_{name.replace(' ', '-')}_*-mean_*.pt")}

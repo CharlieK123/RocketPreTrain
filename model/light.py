@@ -66,6 +66,9 @@ class Light(nn.Module):
 
 def network_of(weights):
     """An untrained network of the kind that these weights belong to."""
+    if "join.weight" in weights:
+        from model.history import like
+        return like(weights)
     if "net.0.weight" in weights:
         return Light(len(weights["net.0.weight"]), len(weights["net.9.weight"]))
     from main import Model

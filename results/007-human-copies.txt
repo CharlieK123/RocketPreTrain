@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 13911
+seconds: 14641
 
 
 === Checks before anything is written
@@ -778,3 +778,67 @@ Goal difference per game: +4.75 (95% interval +4.40 to +5.11)
   (3.0 minutes)
 
 no spin on time sharp vs no spin on time last sharp: 256 games, won 153, drew 33, lost 70
+Goal difference per game: +1.15 (95% interval +0.80 to +1.50)
+                                    no spin on time last sharpno spin on time sharp
+  goals per game                                3.59            4.75
+    within 6 s of a kick-off                    0.10            0.07
+  ball touches per minute                       26.5            30.5
+  flips per minute                               6.8             5.4
+  clean landings                               90.7%           91.8%
+  time with wheels down                        74.8%           79.9%
+  time driving on walls                         6.3%            6.8%
+  time stuck on roof or side                    0.5%            0.3%
+  average speed (uu/s)                          1353            1354
+  average speed towards ball                     595             605
+  average boost                                   28              34
+  (3.0 minutes)
+
+today's V4 sharp vs Nexto bot: 256 games, won 53, drew 47, lost 156
+Goal difference per game: -1.33 (95% interval -1.62 to -1.05)
+                                           Nexto bottoday's V4 sharp
+  goals per game                                3.64            2.31
+    within 6 s of a kick-off                    0.55            0.18
+  ball touches per minute                       22.4            18.1
+  flips per minute                              10.7             2.3
+  clean landings                               89.8%           86.3%
+  time with wheels down                        73.0%           91.2%
+  time driving on walls                         4.1%            6.3%
+  time stuck on roof or side                    0.5%            0.5%
+  average speed (uu/s)                          1349            1243
+  average speed towards ball                     354             372
+  average boost                                   26              35
+  (3.0 minutes)
+
+best plays sharp vs Nexto bot: 256 games, won 190, drew 32, lost 34
+Goal difference per game: +2.14 (95% interval +1.86 to +2.43)
+                                           Nexto botbest plays sharp
+  goals per game                                2.48            4.62
+    within 6 s of a kick-off                    0.48            0.09
+  ball touches per minute                       15.8            49.8
+  flips per minute                              12.6             3.9
+  clean landings                               91.2%           90.6%
+  time with wheels down                        67.4%           74.5%
+  time driving on walls                         4.4%            5.6%
+  time stuck on roof or side                    0.5%            0.4%
+  average speed (uu/s)                          1375            1336
+  average speed towards ball                     373             620
+  average boost                                   22              27
+  (3.0 minutes)
+
+no spin sharp vs Nexto bot: 256 games, won 175, drew 32, lost 49
+Goal difference per game: +1.72 (95% interval +1.41 to +2.04)
+                                           Nexto bot   no spin sharp
+  goals per game                                2.57            4.30
+    within 6 s of a kick-off                    0.34            0.14
+  ball touches per minute                       16.1            49.8
+  flips per minute                              12.5             4.2
+  clean landings                               91.3%           85.7%
+  time with wheels down                        67.6%           74.3%
+  time driving on walls                         4.4%            6.0%
+  time stuck on roof or side                    0.5%            0.6%
+  average speed (uu/s)                          1366            1320
+  average speed towards ball                     372             588
+  average boost                                   22              29
+  (3.1 minutes)
+
+no spin on time sharp vs Nexto bot: 256 games, won 241, drew 10, lost 5

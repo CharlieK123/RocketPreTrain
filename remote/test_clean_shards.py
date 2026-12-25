@@ -41,7 +41,7 @@ def make_pc(root):
 class Habit:
     """A bot that always has the same odds: mostly one move, sometimes full throttle and boost."""
     device = "cpu"
-    fetches = False
+    told = False
 
     def __init__(self, move):
         import torch

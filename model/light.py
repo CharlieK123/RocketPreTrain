@@ -5,8 +5,9 @@ get every place and speed magnified 4, 16 and 64 times (with tanh, so far things
 the opponent and the ball as directions and log distance. Small bots of the light kind lose by 1.6 goals per 5
 minutes without them.
 
-Light is three wide layers on one row. A row costs it a twelfth of what it costs main.Model. It never sees the
-clock and the score: in a long training they would tell it which game a row comes from.
+Light is three wide layers on one row. A row costs it a twelfth of what it costs main.Model. What it isn't meant to
+see, usually clock and score, is saved with its weights: in a long training they would tell it which game a row
+comes from.
 """
 import math
 
@@ -34,9 +35,12 @@ def direction(place):
 
 
 class Light(nn.Module):
-    def __init__(self, width=1024, action_space=279):
+    def __init__(self, width=1024, action_space=279, unseen=UNSEEN):
+        """unseen: the inputs that it gets zeros for, in training and in play."""
         super().__init__()
         size = 234 + 3 * len(GEOMETRY) + 3 * len(DIRECTIONS)
+        self.register_buffer("seen", torch.ones(234))
+        self.seen[list(unseen)] = 0
         self.register_buffer("mu", torch.zeros(size))
         self.register_buffer("sd", torch.ones(size))
         layers = []
@@ -44,10 +48,8 @@ class Light(nn.Module):
             layers += [nn.Linear(width if i else size, width), nn.LayerNorm(width), nn.GELU()]
         self.net = nn.Sequential(*layers, nn.Linear(width, action_space))
 
-    @staticmethod
-    def features(x):
-        x = x.clone()
-        x[:, UNSEEN] = 0
+    def features(self, x):
+        x = x * self.seen
         return torch.cat([x, magnified(x[:, GEOMETRY]), *(direction(x[:, a:a + 3]) for a in DIRECTIONS)], 1)
 
     @torch.no_grad()

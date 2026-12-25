@@ -5,18 +5,22 @@ hidden, and half of the plays seen in the mirror. "Light" is the kind of network
 have (model/light.py). A play costs it a twelfth of what it costs main.Model, and it sees distances at
 several scales.
 
-  light network                   ten shards. Is also told when the person is on the way to a full tank,
-                                  and to which (errand.py). In matches a small network guesses when a
-                                  person would go
-  no spin light network           the same without the full tanks
-  Nexto bot light                 only to measure against: the same network, taught as long by the play
-                                  of Nexto itself that the Nexto bot learned from
-  light network more games        up to SHARDS shards. Small bots gain most when the games and the
-                                  training grow together: about PASSES passes over the best plays
-  light network more games wide   twice as wide
-  fetches boost                   main.Model on the plays of "light network", with the same view
-  more games                      main.Model on all plays. Takes three hours, so only if "fetches boost"
-                                  beats "light network"
+People follow plans that a row doesn't show. A bot with "both plans" is told two of them in training: the way
+to the full tank that the person picks up within 3 seconds (errand.py), and when the person is the next to
+touch the ball (touch.py). In matches two small networks guess what a person would do. "Steady but softer"
+raises the odds to the power of 1.4 instead of squaring them, which small bots with both plans liked better.
+
+  both plans                    light network, ten shards
+  boost plan                    the same, only told about the full tanks
+  no plan                       the same, told nothing, so nothing in it comes from the future
+  Nexto bot light               only to measure against: the same network, taught as long by the play of
+                                Nexto itself that the Nexto bot learned from
+  both plans more games         up to SHARDS shards. Small bots gain most when the games and the training
+                                grow together: about PASSES passes over the best plays
+  both plans more games wide    twice as wide
+  both plans usual network      main.Model on the plays of "both plans", with the same view
+  both plans usual network more games   main.Model on all plays. Takes three hours, so only if the one
+                                before beats "both plans"
 
 First it asks for Backblaze's two keys. Without them it only trains on the ten shards. Each new shard is
 downloaded and prepared, its best plays are kept (0.6 GB instead of 3 GB), and what this job wrote on the
@@ -44,22 +48,29 @@ PASSES = 7  # over the best plays
 AT_ONCE = 2  # shards that are downloaded and prepared together
 GB = {"on the way": 3.3, "best plays": .62, "Nexto's play": 3}  # per shard: download and prepared rows, and what stays
 NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
-ALL, WIDE = C.LIGHT + " more games", C.LIGHT + " more games wide"
-SPINLESS, TAUGHT = "no spin " + C.LIGHT, "Nexto bot light"
-MATCHES = (("no spin on time" + C.STEADY, C.LIGHT + C.STEADY),
-           ("no spin on time" + C.SHARP, C.LIGHT + C.SHARP),
-           ("today's V4" + C.STEADY, C.LIGHT + C.STEADY),
-           (NEXTO + C.SHARP, C.LIGHT + C.SHARP),
-           (NEXTO + C.STEADY, C.LIGHT + C.KICKS),
-           (NEXTO + C.KICKS, C.LIGHT + C.KICKS),
-           (TRAINED + C.KICKS, C.LIGHT + C.KICKS),
-           (SPINLESS + C.STEADY, C.LIGHT + C.STEADY),
-           (SPINLESS + C.SHARP, C.LIGHT + C.SHARP),
+BOTH, BOOST, NONE, TAUGHT = "both plans", "boost plan", "no plan", "Nexto bot light"
+ALL, WIDE = BOTH + " more games", BOTH + " more games wide"
+USUAL, MORE = BOTH + " usual network", BOTH + " usual network more games"
+MATCHES = (("no spin on time" + C.STEADY, BOTH + C.STEADY),
+           ("no spin on time" + C.SHARP, BOTH + C.SHARP),
+           ("today's V4" + C.STEADY, BOTH + C.STEADY),
+           (NEXTO + C.SHARP, BOTH + C.SHARP),
+           (NEXTO + C.STEADY, BOTH + C.STEADY),
+           (NEXTO + C.STEADY, BOTH + C.SOFTER),
+           (BOTH + C.STEADY, BOTH + C.SOFTER),
+           (NEXTO + C.STEADY, BOTH + C.KICKS),
+           (NEXTO + C.KICKS, BOTH + C.KICKS),
+           (TRAINED + C.KICKS, BOTH + C.KICKS),
+           (BOOST + C.STEADY, BOTH + C.STEADY),
+           (BOOST + C.SHARP, BOTH + C.SHARP),
+           (NONE + C.STEADY, BOOST + C.STEADY),
+           (NONE + C.SHARP, BOOST + C.SHARP),
+           (NEXTO + C.SHARP, NONE + C.SHARP),
            (NEXTO + C.STEADY, TAUGHT + C.STEADY),
-           (TAUGHT + C.STEADY, C.LIGHT + C.KICKS),
-           (TAUGHT + C.KICKS, C.LIGHT + C.KICKS),
-           (C.LIGHT + C.STEADY, ALL + C.STEADY),
-           (C.LIGHT + C.SHARP, ALL + C.SHARP),
+           (TAUGHT + C.STEADY, BOTH + C.KICKS),
+           (TAUGHT + C.KICKS, BOTH + C.KICKS),
+           (BOTH + C.STEADY, ALL + C.STEADY),
+           (BOTH + C.SHARP, ALL + C.SHARP),
            (NEXTO + C.KICKS, ALL + C.KICKS),
            (TAUGHT + C.KICKS, ALL + C.KICKS),
            (ALL + C.STEADY, WIDE + C.STEADY),
@@ -67,12 +78,12 @@ MATCHES = (("no spin on time" + C.STEADY, C.LIGHT + C.STEADY),
            (NEXTO + C.KICKS, WIDE + C.KICKS),
            (TRAINED + C.KICKS, WIDE + C.KICKS),
            (TAUGHT + C.KICKS, WIDE + C.KICKS),
-           (C.LIGHT + C.STEADY, C.FETCH + C.STEADY),
-           (C.LIGHT + C.SHARP, C.FETCH + C.SHARP),
-           (NEXTO + C.KICKS, C.FETCH + C.KICKS),
-           (ALL + C.STEADY, C.MORE + C.STEADY),
-           (ALL + C.SHARP, C.MORE + C.SHARP),
-           (NEXTO + C.KICKS, C.MORE + C.KICKS))
+           (BOTH + C.STEADY, USUAL + C.STEADY),
+           (BOTH + C.SHARP, USUAL + C.SHARP),
+           (NEXTO + C.KICKS, USUAL + C.KICKS),
+           (ALL + C.STEADY, MORE + C.STEADY),
+           (ALL + C.SHARP, MORE + C.SHARP),
+           (NEXTO + C.KICKS, MORE + C.KICKS))
 
 
 def paste(what):
@@ -149,33 +160,43 @@ def early_rows(job):
     return back
 
 
-def errands(shard):
-    """The full tank that the player of each prepared row is on the way to. Only all rows of a shard show the pick-ups."""
-    from errand import BOOST, labels
+def plans(shard):
+    """What the player of each prepared row was about to do [n, 2]: the full tank that they were on the way to, and the
+    rows until their next touch, -1 = none. Only all rows of a shard show the pick-ups and the touches."""
+    import errand
+    import touch
     from pick_plays import blocks_of
 
-    parts = [(np.array(x[:, :2]), np.array(x[:, BOOST]), np.array(t["row"]), np.array(t["perspective"])) for x, t in blocks_of(shard)]
-    pads = labels(*(np.concatenate(q) for q in zip(*parts)))
-    print(f"  {shard.path.name}: {np.mean(pads >= 0):.1%} of the rows are on the way to a full tank", flush=True)
-    return pads
+    parts = [(np.array(x[:, :2]), np.array(x[:, errand.BOOST]), touch.facts(x), np.array(t["row"]), np.array(t["perspective"]))
+             for x, t in blocks_of(shard)]
+    xy, boost, facts, row, view = (np.concatenate(q) for q in zip(*parts))
+    out = np.stack([errand.labels(xy, boost, row, view), touch.labels(facts, row, view)], 1)
+    tank, ball = (out >= 0).mean(0)
+    print(f"  {shard.path.name}: in {tank:.1%} of the rows the player is on the way to a full tank, "
+          f"in {ball:.1%} they touch the ball next", flush=True)
+    return out
 
 
-def with_errands(base, picked, output, lead):
-    """The picked rows of a shard once more, with the errands that all its rows show."""
+def with_plans(base, picked, output, lead):
+    """The picked rows of a shard once more, with the plans that all its rows show."""
     from pick_plays import blocks_of, write
 
     if output.exists():
         return
     def key(shard):
         return np.concatenate([t["row"].astype(np.int64) * 2 + t["perspective"] for _, t in blocks_of(shard)])
-    pads, every, some = errands(base), key(base), key(picked)
+    told, every, some = plans(base), key(base), key(picked)
     order = every.argsort()
     at = order[np.searchsorted(every, some, sorter=order)]
-    write(picked, np.ones(len(some), bool), output, {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "errands": True}, pads=pads[at])
+    write(picked, np.ones(len(some), bool), output, about(lead), plans=told[at])
+
+
+def about(lead):
+    return {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "plans": True}
 
 
 def best_plays(pool, judge, data, shard, i, folder, lead, device):
-    """The best quarter of a prepared shard's plays, with V2's labels on time and the errands."""
+    """The best quarter of a prepared shard's plays, with V2's labels on time and both plans."""
     from loader import _manifest
     from pick_plays import choose, gains, score, write
 
@@ -187,8 +208,7 @@ def best_plays(pool, judge, data, shard, i, folder, lead, device):
     labels, _ = C.move_labels(labels, np.full_like(back, 1 - lead))
     value, row, view = score(shard, judge, device)
     mask = choose([value], [gains(value, row, view)], 1 / C.PASSES)["best"][0]
-    about = {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "errands": True}
-    return write(shard, mask, folder / shard.path.name, about, labels, errands(shard))
+    return write(shard, mask, folder / shard.path.name, about(lead), labels, plans(shard))
 
 
 def nexto_play(folder, collections=Path("data")):
@@ -229,14 +249,14 @@ def nexto_play(folder, collections=Path("data")):
     return PreparedShard(folder, _manifest(folder)["rows"])
 
 
-def light(rows, width=1024):
-    """The light network, its inputs scaled to some of the training rows."""
+def light(rows, unseen=(), width=1024):
+    """The light network, its inputs scaled to some of the training rows. Plans it isn't to be told are among the unseen."""
     import torch
     from model.light import Light
     from pick_plays import blocks_of
 
     firsts = [next(blocks_of(shard))[0] for shard in rows]
-    return Light(width).scale_to(torch.from_numpy(np.concatenate([x[::max(1, len(x) // 2048)] for x in firsts])))
+    return Light(width, unseen=unseen).scale_to(torch.from_numpy(np.concatenate([x[::max(1, len(x) // 2048)] for x in firsts])))
 
 
 def files_of(data, i):
@@ -316,15 +336,17 @@ def main():
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--ten", type=int, default=C.SHARDS, help="Shards that clean_shards.py used, for testing only")
     p.add_argument("--ten-passes", type=int, default=C.PASSES * C.LONGER, help="Over the best plays of these, for testing only")
-    p.add_argument("--errands", type=float, default=.1, help="Stop if fewer of the rows are on the way to a full tank. In public games it's .19")
+    p.add_argument("--plans", type=float, default=.1,
+                   help="Stop if fewer of the rows have a full tank ahead, or a touch. In public games it's .19 and .36")
     p.add_argument("--patience", type=int, default=60, help="Seconds before a failed shard is tried again")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
 
     import torch
     import compare_bots
+    from errand import FREE
     from loader import BackblazeLoader, PreparedShard, _manifest, open_prepared
-    from model.light import magnified_model
+    from model.light import UNSEEN, magnified_model
     from model.train import Optimise
     from retrain_v4 import find_data, smoke_test
 
@@ -339,14 +361,14 @@ def main():
     if len(source) != 1 or not all((short, nexto)):
         C.stop("this needs the finished job 007-human-copies.")
     source, lead = source[0], int(source[0].parent.name[-1])
-    folder = source.parent.with_name(f"fetch-plays-v2-lead{lead}") / "gc"
+    folder = source.parent.with_name(f"plans-v2-lead{lead}") / "gc"
     bots = {"today's V4": home / "checkpoint_v4_orientfix_1.pt", "no spin on time": short, NEXTO: nexto / "epoch_001.pt"}
     if max(nexto.glob("epoch_*.pt")) != bots[NEXTO]:
         bots[TRAINED] = max(nexto.glob("epoch_*.pt"))
         print(f"{TRAINED}: {bots[TRAINED].name}")
 
-    if np.mean(errands(open_prepared("gc", 0, data)) >= 0) < args.errands:
-        C.stop("the rows hardly show any full tanks picked up.")
+    if (plans(open_prepared("gc", 0, data)) >= 0).mean(0).min() < args.plans:
+        C.stop("the rows hardly show any full tanks picked up, or any touches.")
 
     def opened(path):
         return PreparedShard(path, _manifest(path)["rows"])
@@ -373,11 +395,11 @@ def main():
     if free() < args.reserve + (len(ten) - len(ready(ten))) * GB["best plays"] + GB["Nexto's play"]:
         C.stop(f"only {free():.0f} GB of the disk are free.")
 
-    C.stage("Who is on the way to a full tank, in the ten shards")
+    C.stage("What the players in the ten shards were about to do")
     for i in ten:
         picked = source / f"shard_{i:05d}"
-        with_errands(open_prepared("gc", i, data), C.with_labels(opened(picked), picked.with_name(picked.name + ".on-time")),
-                     folder / picked.name, lead)
+        with_plans(open_prepared("gc", i, data), C.with_labels(opened(picked), picked.with_name(picked.name + ".on-time")),
+                   folder / picked.name, lead)
 
     matches, summary, means = list(MATCHES), [], {}
 
@@ -393,10 +415,8 @@ def main():
             for epoch in range(1, passes):  # left by a run that was stopped halfway
                 path.with_name(path.name.replace(f"_{passes}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
             torch.manual_seed(67)
-            model, start = make(rows), time.monotonic()
-            if name == SPINLESS:
-                C.hide_spin(model)  # and with it the way to the full tanks
-            Optimise(epochs=passes, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=2000,
+            start = time.monotonic()
+            Optimise(epochs=passes, minibatch_size=2048, shards=rows, model=make(rows), device=args.device, log_every=2000,
                      checkpoint_prefix=str(path).removesuffix(f"_{passes}.pt"), label_version="v2", average=C.AVERAGE, mirror=True)
             print(f"Took {C.minutes(start)}. Saved next to the data folder.", flush=True)
         bots[name] = path
@@ -409,12 +429,14 @@ def main():
         C.stage("Summary")
         print("\n".join(summary), flush=True)
 
-    train(C.LIGHT, plays(ten), args.ten_passes, light)
-    train(SPINLESS, plays(ten), args.ten_passes, light)
+    clueless = partial(light, unseen=UNSEEN)
+    train(BOTH, plays(ten), args.ten_passes, light)
+    train(BOOST, plays(ten), args.ten_passes, clueless)
+    train(NONE, plays(ten), args.ten_passes, partial(light, unseen=[*FREE, *UNSEEN]))
     nexto_rows = nexto_play(folder.parent.with_name("nexto-play"))
     if nexto_rows:
-        as_often = max(1, round(sum(s.rows for s in plays(ten)) / nexto_rows.rows))  # so a pass is as long as the light network's
-        train(TAUGHT, [nexto_rows] * as_often, args.ten_passes, light)
+        as_often = max(1, round(sum(s.rows for s in plays(ten)) / nexto_rows.rows))  # so a pass is as long as with people's plays
+        train(TAUGHT, [nexto_rows] * as_often, args.ten_passes, clueless)
         delete([nexto_rows.path])
     else:
         print("No finished collection of Nexto's own play here, so no bot is taught by it.")
@@ -430,11 +452,11 @@ def main():
         train(WIDE, plays(every), args.passes, partial(light, width=2048))
     else:
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
-    train(C.FETCH, plays(ten), args.ten_passes, lambda rows: C.hide_clock(magnified_model()))
-    ahead = sum(means[C.LIGHT + how, C.FETCH + how] for how in (C.STEADY, C.SHARP)) / 2
+    train(USUAL, plays(ten), args.ten_passes, lambda rows: magnified_model())
+    ahead = sum(means[BOTH + how, USUAL + how] for how in (C.STEADY, C.SHARP)) / 2
     print(f"\nOn the same plays main.Model is {ahead:+.2f} goals per game ahead of the light network.", flush=True)
     if enough and (ahead > 0 or args.both):
-        train(C.MORE, plays(every), args.passes, lambda rows: C.hide_clock(magnified_model()))
+        train(MORE, plays(every), args.passes, lambda rows: magnified_model())
 
 
 if __name__ == "__main__":

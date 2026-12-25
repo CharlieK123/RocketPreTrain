@@ -48,8 +48,10 @@ CALM = " calm"  # steers by the average of its odds and presses a button once it
 SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
 KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball has been hit it drives a run-up of a person (kick_offs.py)
+SOFTER = " steady but softer"  # steady, with less sharpened odds
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
-FETCH, MORE, LIGHT = "fetches boost", "more games", "light network"  # more_shards.py. All are told when to go for which full tank (errand.py)
+WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, EARLY
+POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4}
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted last calm"),
@@ -402,32 +404,18 @@ def hide_spin(model):
     return model
 
 
-def hide_clock(model):
-    """The model gets zeros for the clock, the score and the kick-off. In a long training they would tell it
-    which game a row comes from."""
-    def hide(_, inputs):
-        env = torch.zeros_like(inputs[3])
-        env[..., 2] = inputs[3][..., 2]  # the ball has been hit
-        return *inputs[:3], env, *inputs[4:]
-    import torch
-    model.register_forward_pre_hook(hide)
-    return model
-
-
 def open_bot(name, path, device):
     import compare_bots
     bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
-    if name.startswith((FETCH, MORE)):  # the light network never sees the clock
-        hide_clock(bot.model)
-    bot.fetches = name.startswith((FETCH, MORE, LIGHT))
+    bot.told = "plan" in name  # more_shards.py. What such a bot isn't meant to know, its network doesn't see
     return bot
 
 
 def plain(name):
     """A bot's name without the way it plays."""
-    how = next((h for h in (KICKS, CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
+    how = next((h for h in WAYS if name.endswith(h)), "")
     return name.removesuffix(how).removesuffix(LAST)
 
 
@@ -439,27 +427,32 @@ def picking(bot, how, seed, wait):
     like someone who fakes the kick-off, and after long training they brake as those do.
     """
     import torch
+    import errand
+    import touch
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
     from compare_bots import DIMS
-    from errand import Errands, tell
     from kick_offs import KickOffs
 
     class Player:
         pick, rng, kick_off = Calm(bot.table, seed=seed), np.random.default_rng(seed), KickOffs(seed)
-        errands = Errands(device=bot.device) if bot.fetches else None
+        if bot.told:
+            errands, touches = errand.Errands(device=bot.device), touch.Touches(device=bot.device)
         not_yet = pick.jumps | (bot.table[:, 0] < .99)
 
         @torch.inference_mode()
         def act(self, obs):
-            seen = tell(obs, self.errands(obs, restarted(obs))) if self.errands else obs
+            seen, new = obs, restarted(obs)
+            if bot.told:
+                seen = touch.tell(errand.tell(obs, self.errands(obs, new)), self.touches(obs, new))
             odds = bot.model(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
-            if how in (STEADY, KICKS):
-                odds = odds ** 2 / (odds ** 2).sum(1, keepdims=True)
-            controls = self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
+            if how in POWER:
+                odds = odds ** POWER[how]
+                odds /= odds.sum(1, keepdims=True)
+            controls = self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, new)
             return self.kick_off(controls, obs) if how == KICKS else controls
     return Player()
 
@@ -476,7 +469,7 @@ def play_part(job):
     names, files, device, games, seed, steps = job
     players = []
     for k, name in enumerate(names):
-        how = next((h for h in (CALM, SHARP, STEADY, EARLY, KICKS) if name.endswith(h)), "")
+        how = next((h for h in WAYS if name.endswith(h)), "")
         bot = name.removesuffix(how)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)

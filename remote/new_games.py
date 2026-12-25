@@ -30,7 +30,7 @@ def plays_of(data, i, games, tools, judge):
         judge(room, n, count)
         return view(room, n)[0][:count].copy()
 
-    kept, _ = best_plays(raw[:n], replays, {name: v[:n] for name, v in y.items()}, tools, view(room, n)[1], value_of)
+    kept, _ = best_plays(raw[:n], replays, {name: v[:n] for name, v in y.items()}, tools, view(room, n)[1], value_of, as_before=True)
     return [kept[name] for name in ("inputs", "moves", "odds")]
 
 

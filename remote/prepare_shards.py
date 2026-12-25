@@ -1,11 +1,10 @@
 """Turn downloaded shards into rows that a bot learns from, several shards at once.
 
-For every shard in data/gc/states that has its labels in data/gc/labels: the best quarter of the plays, with V2's labels
-on time, jump and boost labels moved back where a player's inputs were recorded early (timing_repair.py), both plans, and
-how good each play was. Rows, order and numbers are the ones that more_shards.keep_plays keeps, but worked out many games
-at once (fast_rows.py), for an eighth of the processor time. They take 0.27 GB a shard, in the form of every_play.py:
+For every shard in data/gc/states that has its labels in data/gc/labels: the best quarter of the plays, with V2's labels,
+every jump and flip pressed where the car's body shows it (on_time.py), both plans, and how good each play was. All of it
+is worked out many games at once (fast_rows.py). The rows take 0.27 GB a shard, in the form of every_play.py:
 
-    Plays(sorted(Path("data/processed/best-quarter-v2-lead1/gc").glob("shard_*")), best=True)
+    Plays(sorted(Path("data/processed/best-quarter-v2-on-time/gc").glob("shard_*")), best=True)
 
 Every process has a shard of its own, so the time goes down with the number of processes. Which plays are good is up to
 a small network (plays_value.pt). It runs once, in this process, for all of them, on the graphics card if there is one.
@@ -26,7 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
-FOLDER = "processed/best-quarter-v2-lead1/gc"
+FOLDER = "processed/best-quarter-v2-on-time/gc"
+BEFORE = "processed/best-quarter-v2-lead1/gc"  # with the labels of jobs 007 to 014
 WORKERS = 6
 GB, MEMORY, RESERVE = .28, 2., 5  # of disk per shard, of memory per process, and of the disk that stay free
 
@@ -185,6 +185,7 @@ def run(data, missing, workers, device):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workers", type=int, default=WORKERS, help="Processes at most")
+    p.add_argument("--only", type=int, nargs="*", help="The numbers of the shards that are wanted, instead of all")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
     import torch
@@ -194,6 +195,10 @@ def main():
     device = args.device if torch.cuda.is_available() else "cpu"
     names = sorted(p.stem for p in (data / "gc/states").glob("shard_*.zst"))
     there = [int(name[6:]) for name in names if name[6:].isdigit() and all(f.is_file() for f in files_of(data, int(name[6:])))]
+    if args.only is not None:
+        if lost := set(args.only) - set(there):
+            sys.exit(f"STOPPED: shards {sorted(lost)} or their labels aren't here.")
+        there = args.only
     missing = [i for i in there if not (data / FOLDER / f"shard_{i:05d}").exists()]
     print(f"\n=== {len(there)} shards with labels are here, {len(missing)} of them still have to be prepared", flush=True)
     if not missing:

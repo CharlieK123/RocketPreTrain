@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 8249
+seconds: 8866
 
 
 === Checks before anything is written
@@ -350,3 +350,28 @@ Epoch 4 | Step 2,500 | Loss: 3.3138 | Acc: 27.54% | 33,168 samples/s
 Epoch 4 | Step 3,000 | Loss: 3.3130 | Acc: 27.56% | 33,168 samples/s
 Epoch 4 | Step 3,500 | Loss: 3.3116 | Acc: 27.59% | 33,166 samples/s
 Epoch 4 | Step 4,000 | Loss: 3.3110 | Acc: 27.60% | 33,164 samples/s
+Epoch 4 | Step 4,500 | Loss: 3.3100 | Acc: 27.62% | 33,163 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin_5d25-lead21-mean_4.pt
+Took 19.5 minutes. Saved next to the data folder.
+
+=== Training: no spin on time, 4 passes
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 1 | Step 500 | Loss: 3.8644 | Acc: 19.11% | 32,934 samples/s
+Epoch 1 | Step 1,000 | Loss: 3.7374 | Acc: 20.94% | 33,015 samples/s
+Epoch 1 | Step 1,500 | Loss: 3.6726 | Acc: 21.88% | 33,025 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.6290 | Acc: 22.54% | 33,052 samples/s
+Epoch 1 | Step 2,500 | Loss: 3.5961 | Acc: 23.02% | 33,062 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.5704 | Acc: 23.41% | 33,065 samples/s
+Epoch 1 | Step 3,500 | Loss: 3.5498 | Acc: 23.73% | 33,066 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.5318 | Acc: 24.01% | 33,075 samples/s
+Epoch 1 | Step 4,500 | Loss: 3.5161 | Acc: 24.25% | 33,074 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+Epoch 2 | Step 500 | Loss: 3.3732 | Acc: 26.45% | 33,070 samples/s
+Epoch 2 | Step 1,000 | Loss: 3.3670 | Acc: 26.60% | 33,126 samples/s
+Epoch 2 | Step 1,500 | Loss: 3.3624 | Acc: 26.69% | 33,142 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.3572 | Acc: 26.76% | 33,152 samples/s
+Epoch 2 | Step 2,500 | Loss: 3.3523 | Acc: 26.85% | 33,159 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.3474 | Acc: 26.93% | 33,162 samples/s
+Epoch 2 | Step 3,500 | Loss: 3.3440 | Acc: 26.99% | 33,164 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.3404 | Acc: 27.05% | 33,162 samples/s
+Epoch 2 | Step 4,500 | Loss: 3.3373 | Acc: 27.11% | 33,164 samples/s

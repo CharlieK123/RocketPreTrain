@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 16126
+seconds: 16270
 
 
 === Checks before anything is written
@@ -970,3 +970,72 @@ Goal difference per game: -0.52 (95% interval -0.79 to -0.24)
   (3.1 minutes)
 
 no spin on time steady vs Nexto bot steady: 256 games, won 186, drew 24, lost 46
+Goal difference per game: +1.84 (95% interval +1.56 to +2.12)
+                                    Nexto bot steadyno spin on time steady
+  goals per game                                2.11            3.95
+    within 6 s of a kick-off                    0.13            0.12
+  ball touches per minute                       23.4            91.6
+  flips per minute                              10.2             2.4
+  clean landings                               93.0%           93.3%
+  time with wheels down                        74.4%           91.2%
+  time driving on walls                         3.8%            7.7%
+  time stuck on roof or side                    0.3%            0.1%
+  average speed (uu/s)                          1361            1309
+  average speed towards ball                     354             563
+  average boost                                   40              54
+  (3.1 minutes)
+
+no spin on time last steady vs Nexto bot steady: 256 games, won 162, drew 37, lost 57
+Goal difference per game: +1.40 (95% interval +1.10 to +1.70)
+                                    Nexto bot steadyno spin on time last steady
+  goals per game                                2.56            3.96
+    within 6 s of a kick-off                    0.18            0.29
+  ball touches per minute                       24.4            73.3
+  flips per minute                               9.9             3.0
+  clean landings                               92.4%           94.2%
+  time with wheels down                        75.1%           88.8%
+  time driving on walls                         3.8%            7.8%
+  time stuck on roof or side                    0.3%            0.1%
+  average speed (uu/s)                          1362            1313
+  average speed towards ball                     367             555
+  average boost                                   38              46
+  (2.3 minutes)
+
+=== Summary
+today's V4 calm  v today's V4       won 246, drew   8, lost   2, goals per game +5.19 (SE 0.19), +0.44 of it within 6 s of a kick-off
+shifted last calm v today's V4 calm  won  27, drew  28, lost 201, goals per game -2.41 (SE 0.15), -0.05 of it within 6 s of a kick-off
+cleaned calm     v shifted calm     won  32, drew  51, lost 173, goals per game -1.54 (SE 0.12), +0.04 of it within 6 s of a kick-off
+V2 labels calm   v shifted calm     won 207, drew  22, lost  27, goals per game +2.40 (SE 0.15), -0.05 of it within 6 s of a kick-off
+best plays calm  v V2 labels calm   won 150, drew  31, lost  75, goals per game +1.29 (SE 0.18), -0.23 of it within 6 s of a kick-off
+no spin calm     v best plays calm  won  79, drew  45, lost 132, goals per game -0.79 (SE 0.17), +0.18 of it within 6 s of a kick-off
+no spin calm     v today's V4 calm  won 154, drew  40, lost  62, goals per game +1.18 (SE 0.15), -0.12 of it within 6 s of a kick-off
+no spin calm     v no spin early jumps won 134, drew  39, lost  83, goals per game +0.80 (SE 0.18), +0.36 of it within 6 s of a kick-off
+today's V4 calm  v Nexto bot        won 182, drew  30, lost  44, goals per game +1.82 (SE 0.16), -0.22 of it within 6 s of a kick-off
+shifted calm     v Nexto bot        won  94, drew  63, lost  99, goals per game -0.03 (SE 0.12), -0.19 of it within 6 s of a kick-off
+cleaned calm     v Nexto bot        won  41, drew  45, lost 170, goals per game -1.46 (SE 0.12), -0.09 of it within 6 s of a kick-off
+V2 labels calm   v Nexto bot        won 208, drew  24, lost  24, goals per game +2.53 (SE 0.14), -0.18 of it within 6 s of a kick-off
+best plays calm  v Nexto bot        won 221, drew  17, lost  18, goals per game +3.07 (SE 0.15), -0.25 of it within 6 s of a kick-off
+no spin calm     v Nexto bot        won 220, drew  14, lost  22, goals per game +2.98 (SE 0.16), +0.05 of it within 6 s of a kick-off
+no spin calm     v Nexto bot calm   won 173, drew  36, lost  47, goals per game +1.70 (SE 0.16), +0.29 of it within 6 s of a kick-off
+today's V4 sharp v today's V4 calm  won  24, drew  23, lost 209, goals per game -3.39 (SE 0.21), -0.04 of it within 6 s of a kick-off
+no spin sharp    v no spin calm     won 113, drew  38, lost 105, goals per game -0.00 (SE 0.17), -0.09 of it within 6 s of a kick-off
+shifted last sharp v today's V4 sharp won 164, drew  37, lost  55, goals per game +1.53 (SE 0.17), -0.09 of it within 6 s of a kick-off
+shifted sharp    v shifted last sharp won 121, drew  40, lost  95, goals per game +0.28 (SE 0.14), -0.02 of it within 6 s of a kick-off
+best plays sharp v V2 labels sharp  won 124, drew  35, lost  97, goals per game +0.41 (SE 0.15), -0.02 of it within 6 s of a kick-off
+no spin sharp    v best plays sharp won 103, drew  37, lost 116, goals per game -0.30 (SE 0.17), +0.05 of it within 6 s of a kick-off
+no spin sharp    v today's V4 sharp won 218, drew  16, lost  22, goals per game +4.30 (SE 0.22), +0.04 of it within 6 s of a kick-off
+no spin on time sharp v no spin sharp    won 233, drew   8, lost  15, goals per game +4.75 (SE 0.18), +0.23 of it within 6 s of a kick-off
+no spin on time sharp v no spin on time last sharp won 153, drew  33, lost  70, goals per game +1.15 (SE 0.18), -0.03 of it within 6 s of a kick-off
+today's V4 sharp v Nexto bot        won  53, drew  47, lost 156, goals per game -1.33 (SE 0.15), -0.36 of it within 6 s of a kick-off
+best plays sharp v Nexto bot        won 190, drew  32, lost  34, goals per game +2.14 (SE 0.15), -0.39 of it within 6 s of a kick-off
+no spin sharp    v Nexto bot        won 175, drew  32, lost  49, goals per game +1.72 (SE 0.16), -0.20 of it within 6 s of a kick-off
+no spin on time sharp v Nexto bot        won 241, drew  10, lost   5, goals per game +5.02 (SE 0.18), -0.27 of it within 6 s of a kick-off
+no spin on time steady v today's V4 steady won 236, drew  14, lost   6, goals per game +6.20 (SE 0.27), -0.05 of it within 6 s of a kick-off
+no spin on time steady v best plays steady won 216, drew  24, lost  16, goals per game +3.29 (SE 0.17), +0.73 of it within 6 s of a kick-off
+no spin on time steady v no spin steady   won 221, drew  21, lost  14, goals per game +3.98 (SE 0.19), +0.70 of it within 6 s of a kick-off
+no spin on time steady v no spin on time last steady won 142, drew  36, lost  78, goals per game +0.82 (SE 0.16), -0.02 of it within 6 s of a kick-off
+today's V4 steady v Nexto bot steady won  58, drew  35, lost 163, goals per game -1.32 (SE 0.16), -0.32 of it within 6 s of a kick-off
+best plays steady v Nexto bot steady won  94, drew  46, lost 116, goals per game -0.40 (SE 0.14), -0.71 of it within 6 s of a kick-off
+no spin steady   v Nexto bot steady won  73, drew  58, lost 125, goals per game -0.52 (SE 0.14), -0.26 of it within 6 s of a kick-off
+no spin on time steady v Nexto bot steady won 186, drew  24, lost  46, goals per game +1.84 (SE 0.14), -0.01 of it within 6 s of a kick-off
+no spin on time last steady v Nexto bot steady won 162, drew  37, lost  57, goals per game +1.40 (SE 0.15), +0.10 of it within 6 s of a kick-off

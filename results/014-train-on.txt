@@ -1,0 +1,23 @@
+status: running
+exit code: 
+code: 78b12adf772ff3f94ec62db99af3e906665b19ce
+seconds: 605
+
+
+##### Job 1 of 2: remote/train_on.py
+
+=== Checks before anything is written
+It has made 4 of 16 passes over 9,701,422 rows. The rest takes about 63 minutes, the matches 10. Then the viewer opens.
+To stop, close the window. The next double-click goes on after the last whole pass.
+
+=== Training: passes 5 to 16
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 5 | Step 1,000 | Loss: 3.3042 | Acc: 26.81% | 30,976 samples/s
+Epoch 5 | Step 2,000 | Loss: 3.3012 | Acc: 26.83% | 30,707 samples/s
+Epoch 5 | Step 3,000 | Loss: 3.2982 | Acc: 26.87% | 30,200 samples/s
+Epoch 5 | Step 4,000 | Loss: 3.2966 | Acc: 26.90% | 29,951 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+Epoch 6 | Step 1,000 | Loss: 3.2747 | Acc: 27.23% | 29,998 samples/s
+Epoch 6 | Step 2,000 | Loss: 3.2745 | Acc: 27.24% | 29,868 samples/s
+Epoch 6 | Step 3,000 | Loss: 3.2725 | Acc: 27.28% | 29,693 samples/s
+Epoch 6 | Step 4,000 | Loss: 3.2709 | Acc: 27.32% | 29,622 samples/s

@@ -1,20 +1,21 @@
-"""The best way to copy people from ten shards, on as many shards as the disk holds.
+"""Three bots that copy people, each with one thing more than the one before. The first builds on
+"no spin on time" of clean_shards.py: the best plays of ten shards, labels on time, own turning hidden.
 
-"no spin more games" learns like "no spin longer" of clean_shards.py, from the best plays of up to
-SHARDS shards. Small bots gain most when the games and the training grow together: about PASSES
-passes over the best plays, half of them seen in the mirror.
+  no spin longer   trained four times as long, with half of the plays seen in the mirror
+  fetches boost    is also told when the person is on the way to a full tank, and to which (errand.py).
+                   In matches a small network guesses when a person would go
+  more games       the same with the best plays of up to SHARDS shards. Small bots gain most when the
+                   games and the training grow together: about PASSES passes over the best plays
 
-First it asks for Backblaze's two keys. Without them it only finishes the ten-shard bots, which it
-does next anyway, so that the two can be compared. Each new shard is downloaded and prepared, its best
-plays are kept (0.6 GB instead of 3 GB), and what this job wrote on the way is deleted again. What was
-there before is only read, except with --delete-repaired-rows. Safe to run again: finished shards and
-checkpoints are reused.
+First it asks for Backblaze's two keys. Without them it only trains on the ten shards. Each new shard is
+downloaded and prepared, its best plays are kept (0.6 GB instead of 3 GB), and what this job wrote on the
+way is deleted again. What was there before is only read, except with --delete-repaired-rows. Safe to run
+again: finished shards and checkpoints are reused.
 """
 import argparse
 import multiprocessing
 import os
 import shutil
-import subprocess
 import sys
 import time
 import traceback
@@ -29,9 +30,19 @@ SHARDS, FEWEST = 50, 20  # in all, the ten of clean_shards.py included. With few
 PASSES = 7  # over the best plays
 AT_ONCE = 2  # shards that are downloaded and prepared together
 GB = {"on the way": 3.3, "best plays": .62}  # per shard: download and prepared rows, and what stays
-NEW = "no spin more games"
-MATCHES = (*((other + how, NEW + how) for how in (C.STEADY, C.SHARP) for other in ("Nexto bot", C.LONG, "no spin on time", "today's V4")),
-           ("Nexto bot" + C.STEADY, NEW + C.KICKS), ("Nexto bot" + C.KICKS, NEW + C.KICKS), (NEW + C.LAST + C.STEADY, NEW + C.STEADY))
+NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
+MATCHES = ((C.FETCH + C.STEADY, C.MORE + C.STEADY),
+           (C.FETCH + C.SHARP, C.MORE + C.SHARP),
+           ("today's V4" + C.STEADY, C.MORE + C.STEADY),
+           (NEXTO + C.SHARP, C.MORE + C.SHARP),
+           (NEXTO + C.STEADY, C.MORE + C.KICKS),
+           (NEXTO + C.KICKS, C.MORE + C.KICKS),
+           (TRAINED + C.KICKS, C.MORE + C.KICKS),
+           (C.LONG + C.STEADY, C.FETCH + C.STEADY),
+           (C.LONG + C.SHARP, C.FETCH + C.SHARP),
+           (NEXTO + C.SHARP, C.FETCH + C.SHARP),
+           (NEXTO + C.KICKS, C.FETCH + C.KICKS),
+           *(pair for pair in C.MATCHES if C.plain(pair[1]) == C.LONG))
 
 
 def paste(what):
@@ -108,8 +119,33 @@ def early_rows(job):
     return back
 
 
+def errands(shard):
+    """The full tank that the player of each prepared row is on the way to. Only all rows of a shard show the pick-ups."""
+    from errand import BOOST, labels
+    from pick_plays import blocks_of
+
+    parts = [(np.array(x[:, :2]), np.array(x[:, BOOST]), np.array(t["row"]), np.array(t["perspective"])) for x, t in blocks_of(shard)]
+    pads = labels(*(np.concatenate(q) for q in zip(*parts)))
+    print(f"  {shard.path.name}: {np.mean(pads >= 0):.1%} of the rows are on the way to a full tank", flush=True)
+    return pads
+
+
+def with_errands(base, picked, output, lead):
+    """The picked rows of a shard once more, with the errands that all its rows show."""
+    from pick_plays import blocks_of, write
+
+    if output.exists():
+        return
+    def key(shard):
+        return np.concatenate([t["row"].astype(np.int64) * 2 + t["perspective"] for _, t in blocks_of(shard)])
+    pads, every, some = errands(base), key(base), key(picked)
+    order = every.argsort()
+    at = order[np.searchsorted(every, some, sorter=order)]
+    write(picked, np.ones(len(some), bool), output, {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "errands": True}, pads=pads[at])
+
+
 def best_plays(pool, judge, data, shard, i, folder, lead, device):
-    """The best quarter of a prepared shard's plays, with V2's labels on time."""
+    """The best quarter of a prepared shard's plays, with V2's labels on time and the errands."""
     from loader import _manifest
     from pick_plays import choose, gains, score, write
 
@@ -121,7 +157,8 @@ def best_plays(pool, judge, data, shard, i, folder, lead, device):
     labels, _ = C.move_labels(labels, np.full_like(back, 1 - lead))
     value, row, view = score(shard, judge, device)
     mask = choose([value], [gains(value, row, view)], 1 / C.PASSES)["best"][0]
-    return write(shard, mask, folder / shard.path.name, {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1}, labels)
+    about = {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "errands": True}
+    return write(shard, mask, folder / shard.path.name, about, labels, errands(shard))
 
 
 def files_of(data, i):
@@ -190,7 +227,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--shards", type=int, default=SHARDS)
     p.add_argument("--fewest", type=int, default=FEWEST)
-    p.add_argument("--passes", type=int, default=PASSES, help="Over the best plays")
+    p.add_argument("--passes", type=int, default=PASSES, help="Over the best plays of all shards")
     p.add_argument("--reserve", type=float, default=10, help="GB of the disk that stay free")
     p.add_argument("--hours", type=float, default=3, help="Stop adding shards after this long")
     p.add_argument("--delete-repaired-rows", action="store_true",
@@ -199,13 +236,15 @@ def main():
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--ten", type=int, default=C.SHARDS, help="Shards that clean_shards.py used, for testing only")
+    p.add_argument("--ten-passes", type=int, default=C.PASSES * C.LONGER, help="Over the best plays of these, for testing only")
+    p.add_argument("--errands", type=float, default=.1, help="Stop if fewer of the rows are on the way to a full tank. In public games it's .19")
     p.add_argument("--patience", type=int, default=60, help="Seconds before a failed shard is tried again")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
 
     import torch
     import compare_bots
-    from loader import BackblazeLoader, PreparedShard, _manifest
+    from loader import BackblazeLoader, PreparedShard, _manifest, open_prepared
     from main import Model
     from model.train import Optimise
     from retrain_v4 import find_data, smoke_test
@@ -214,82 +253,92 @@ def main():
     if args.device == "cuda" and not torch.cuda.is_available():
         C.stop("PyTorch cannot see the GPU.")
     data = find_data()
-    home, ten = data.parent, range(args.ten)
-
-    def trained(name, passes):
-        return max(home.glob(f"checkpoint_v4_{name.replace(' ', '-')}_*-mean_{passes}.pt"), default=None)
-
+    home, ten = data.parent, list(range(args.ten))
     source = sorted((data / "processed").glob("best-plays-v2-lead*/gc"))
-    bots = {"no spin on time": trained("no spin on time", C.PASSES), "today's V4": home / "checkpoint_v4_orientfix_1.pt",
-            "Nexto bot": next((r / "checkpoints/nexto_exact/epoch_001.pt" for r in (Path.cwd(), home)
-                               if (r / "checkpoints/nexto_exact/epoch_001.pt").is_file()), None)}
-    if len(source) != 1 or None in bots.values():
+    short = max(home.glob(f"checkpoint_v4_no-spin-on-time_*-mean_{C.PASSES}.pt"), default=None)
+    nexto = next((r / "checkpoints/nexto_exact" for r in (Path.cwd(), home) if (r / "checkpoints/nexto_exact/epoch_001.pt").is_file()), None)
+    if len(source) != 1 or not all((short, nexto)):
         C.stop("this needs the finished job 007-human-copies.")
     source, lead = source[0], int(source[0].parent.name[-1])
-    folder = source.parent.with_name(f"more-plays-v2-lead{lead}") / "gc"
+    folder = source.parent.with_name(f"fetch-plays-v2-lead{lead}") / "gc"
+    bots = {"today's V4": home / "checkpoint_v4_orientfix_1.pt", "no spin on time": short, NEXTO: nexto / "epoch_001.pt"}
+    if max(nexto.glob("epoch_*.pt")) != bots[NEXTO]:
+        bots[TRAINED] = max(nexto.glob("epoch_*.pt"))
+        print(f"{TRAINED}: {bots[TRAINED].name}")
 
-    def there(i):
-        return (folder / f"shard_{i:05d}").exists()
+    if np.mean(errands(open_prepared("gc", 0, data)) >= 0) < args.errands:
+        C.stop("the rows hardly show any full tanks picked up.")
 
-    def room():
-        """How many new shards fit on the disk."""
-        free = shutil.disk_usage(data).free / 1e9
-        fits = max(0, int((free - args.reserve - AT_ONCE * GB["on the way"]) / GB["best plays"]))
-        print(f"Free disk space: {free:.0f} GB, enough for {fits} new shards.", flush=True)
-        return fits
+    def opened(path):
+        return PreparedShard(path, _manifest(path)["rows"])
 
-    missing, b2 = [i for i in range(args.ten, args.shards) if not there(i)], BackblazeLoader(data)
+    def ready(indices):
+        return [i for i in indices if (folder / f"shard_{i:05d}").exists()]
+
+    def free():
+        return shutil.disk_usage(data).free / 1e9
+
+    added = range(args.ten, args.shards)
+    missing, b2 = [i for i in added if i not in ready(added)], BackblazeLoader(data)
     if missing:
         print("The new shards come from your Backblaze bucket. To leave them out, press Enter without a key.")
         bucket = sign_in(b2)
         missing = look_up(bucket, missing) if bucket else []
         print("All set. Nothing more to type, the PC can be left alone." if bucket else "No new shards.", flush=True)
+    if missing and args.delete_repaired_rows:
+        old = sorted((data / "processed").glob("cleaned-*"))
+        print("Deleting " + ", ".join(path.name for path in old), flush=True)
+        delete(old)
+    for leftover in folder.glob("*.partial-*"):  # only one job runs at a time
+        shutil.rmtree(leftover, ignore_errors=True)
+    if free() < args.reserve + (len(ten) - len(ready(ten))) * GB["best plays"]:
+        C.stop(f"only {free():.0f} GB of the disk are free.")
 
-    if not trained(C.LONG, C.PASSES * C.LONGER):  # as a program of its own, without the keys
-        code = subprocess.run([sys.executable, str(Path(C.__file__)), "--matches", "longer", "kick-offs", "--device", args.device],
-                              env={k: v for k, v in os.environ.items() if not k.startswith("B2_")}).returncode
-        C.stage(f"The ten-shard bots are done (exit code {code})")
-    if trained(C.LONG, C.PASSES * C.LONGER):
-        bots[C.LONG] = trained(C.LONG, C.PASSES * C.LONGER)
-    if not missing and not any(map(there, range(args.ten, args.shards))):
-        return
+    C.stage("Who is on the way to a full tank, in the ten shards")
+    for i in ten:
+        picked = source / f"shard_{i:05d}"
+        with_errands(open_prepared("gc", i, data), C.with_labels(opened(picked), picked.with_name(picked.name + ".on-time")),
+                     folder / picked.name, lead)
 
     if missing:
         C.stage("Adding shards")
-        if args.delete_repaired_rows:
-            old = sorted((data / "processed").glob("cleaned-*"))
-            print("Deleting " + ", ".join(path.name for path in old), flush=True)
-            delete(old)
-        for leftover in folder.glob("*.partial-*"):  # only one job runs at a time
-            shutil.rmtree(leftover, ignore_errors=True)
-        add_shards(b2, data, missing[:room()], folder, lead, args)
-    new = [i for i in range(args.ten, args.shards) if there(i)]
-    if args.ten + len(new) < args.fewest:
-        C.stop(f"{len(new)} new shards are too few to train on. They are kept, so the job can be started again.")
+        fits = max(0, int((free() - args.reserve - AT_ONCE * GB["on the way"]) / GB["best plays"]))
+        print(f"Free disk space: {free():.0f} GB, enough for {fits} new shards.", flush=True)
+        add_shards(b2, data, missing[:fits], folder, lead, args)
 
-    def opened(path):
-        return PreparedShard(path, _manifest(path)["rows"])
+    plan = {C.FETCH: (ten, args.ten_passes), C.LONG: (ten, args.ten_passes)}
+    if len(ten + ready(added)) >= args.fewest:
+        plan = {C.MORE: (ten + ready(added), args.passes), **plan}  # the best one first, in case the job is stopped early
+    else:
+        print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
+    matches, summary = list(MATCHES), []
+    for name, (indices, passes) in plan.items():
+        rows, stem = [opened(folder / f"shard_{i:05d}") for i in indices], f"checkpoint_v4_{name.replace(' ', '-')}_"
+        path = home / f"{stem}{len(rows)}-lead{lead}-mean_{passes}.pt"
+        if name == C.LONG:  # clean_shards.py may have trained it already
+            path = max(home.glob(f"{stem}*-mean_{passes}.pt"), default=path)
+        if not path.exists():
+            C.stage(f"Training: {name}, {len(rows)} shards, {sum(s.rows for s in rows):,} best plays, {passes} passes")
+            smoke_test(rows[-1], args.device, C.AVERAGE, mirror=True)
+            for epoch in range(1, passes):  # left by a run that was stopped halfway
+                path.with_name(path.name.replace(f"_{passes}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
+            torch.manual_seed(67)
+            model, start = Model(), time.monotonic()
+            if name == C.LONG:
+                C.hide_spin(model)  # and with it the errands
+            Optimise(epochs=passes, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=2000,
+                     checkpoint_prefix=str(path).removesuffix(f"_{passes}.pt"), label_version="v2", average=C.AVERAGE, mirror=True)
+            del model
+            print(f"Took {C.minutes(start)}. Saved next to the data folder.", flush=True)
+        bots[name] = path
 
-    rows = [C.with_labels(opened(source / f"shard_{i:05d}"), source / f"shard_{i:05d}.on-time") for i in ten]
-    rows += [opened(folder / f"shard_{i:05d}") for i in new]
-    bots[NEW] = home / f"checkpoint_v4_{NEW.replace(' ', '-')}_{len(rows)}-lead{lead}-mean_{args.passes}.pt"
-    if not bots[NEW].exists():
-        C.stage(f"Training: {NEW}, {len(rows)} shards, {sum(s.rows for s in rows):,} best plays, {args.passes} passes")
-        smoke_test(rows[-1], args.device, C.AVERAGE, mirror=True)
-        for epoch in range(1, args.passes):  # left by a run that was stopped halfway
-            bots[NEW].with_name(bots[NEW].name.replace(f"_{args.passes}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
-        torch.manual_seed(67)
-        start = time.monotonic()
-        Optimise(epochs=args.passes, minibatch_size=2048, shards=rows, model=C.hide_spin(Model()), device=args.device, log_every=2000,
-                 checkpoint_prefix=str(bots[NEW]).removesuffix(f"_{args.passes}.pt"), label_version="v2", average=C.AVERAGE, mirror=True)
-        print(f"Took {C.minutes(start)}. Saved next to the data folder.", flush=True)
-
-    C.stage("Matches")
-    torch.cuda.empty_cache()  # the processes that play need the room
-    matches = [pair for pair in MATCHES if all(any(name.startswith(bot) for bot in bots) for name in pair)]
-    summary = C.play_all(matches, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
-    C.stage("Summary")
-    print("\n".join(summary))
+        C.stage("Matches")
+        torch.cuda.empty_cache()  # the processes that play need the room
+        now = [pair for pair in matches if all(C.plain(bot) in bots for bot in pair)]
+        matches = [pair for pair in matches if pair not in now]
+        summary += C.play_all(now, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+        C.stage("Summary")
+        print("\n".join(summary), flush=True)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,18 @@ def viewer_running():
 
 class TestWatch(unittest.TestCase):
     def test_menu_and_matches(self):
+        self.watch((), "9\n3g\nq\n", ("type a number from 1 to 4", "BLUE = new V4    ORANGE = new V4",
+                                      "BLUE = new V4    ORANGE = Nexto BC"))
+
+    def test_copies_of_people(self):
+        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "more-games_50-lead1-mean_6", "more-games_50-lead1-mean_7"), "9\n3\nq\n",
+                   ("type a number from 1 to 8", "BLUE = more games    ORANGE = Nexto BC", "2  no spin on time (blue) vs Nexto BC",
+                    "BLUE = more games    ORANGE = more games", "drive a person's run-up"))
+
+    def watch(self, copies, typed, texts):
+        """Play the first match and what is typed into the menu, with these copies of people next to the older bots."""
         import torch
+        from bc_loader import load_action_table
         from main import Model
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root, env = Path(tmp) / "RocketPreTrain", {**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"}
@@ -41,7 +52,9 @@ class TestWatch(unittest.TestCase):
             (inner / "data/gc/states/shard_00000.zst").touch()
             for name in ("checkpoint_v4_1", "checkpoint_v4_orientfix_1"):
                 torch.save({"model": Model().state_dict()}, inner / f"{name}.pt")
-            table = torch.zeros(90, 8)
+            for name in copies:
+                torch.save({"model": Model().state_dict()}, inner / f"checkpoint_v4_{name}.pt")
+            table = torch.from_numpy(load_action_table()[:90])
             torch.save({"model": Model(action_space=90).state_dict(), "action_table": table}, nexto / "epoch_001.pt")
             if os.name != "nt":
                 viewer = Path(tmp) / "rocket_league_BC/RocketBC"
@@ -64,11 +77,10 @@ class TestWatch(unittest.TestCase):
                 threading.Thread(target=look, daemon=True).start()
             # Reading to the end proves that the viewer does not keep the output open.
             start = time.monotonic()
-            out = process.communicate("9\n3g\nq\n", timeout=180)[0]
+            out = process.communicate(typed, timeout=180)[0]
             print(out, f"\n{time.monotonic() - start:.0f}s")
             self.assertEqual(process.returncode, 0)
-            for text in ("type a number from 1 to 4", "BLUE = new V4    ORANGE = new V4",
-                         "BLUE = new V4    ORANGE = Nexto BC"):
+            for text in texts:
                 self.assertIn(text, out)
             self.assertEqual(out.count("STOPPED"), 2)
             self.assertNotIn("noise", out)

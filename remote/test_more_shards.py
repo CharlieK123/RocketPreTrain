@@ -69,7 +69,7 @@ def finish_first_job(data):
     v2 = C.with_labels(base, cleaned / "shard_00000.v2-labels")
     best = C.best_plays([v2], data / "processed/best-plays-v2-lead21/gc", "cpu")[0]
     weights = Model().state_dict()
-    for name in ("on-time_cccc-lead21-mean_4", "longer_cccc-lead21-mean_16"):
+    for name in ("on-time_cccc-lead21-mean_4", "longer_cccc-lead21-mean_1"):
         torch.save({"epoch": 1, "model": weights, "average": weights, "idm_version": "v4"},
                    data.parent / f"checkpoint_v4_no-spin-{name}.pt")
     return base, C.a_row_earlier(best, v2, 1)
@@ -85,7 +85,8 @@ class TestMoreShards(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if not k.startswith("B2_")}
         env |= {"PYTHONPATH": os.pathsep.join((str(REPO), str(root.parent / "sdk"))), "PYTHONUTF8": "1",
                 "FAKE_B2": str(root.parent / "b2")}
-        small = "--ten 1 --fewest 2 --passes 2 --games 64 --steps 6 --workers 2 --patience 0 --reserve 0 --device cpu".split()
+        small = ("--ten 1 --ten-passes 1 --fewest 2 --passes 2 --errands .02 --games 64 --steps 6 "
+                 "--workers 2 --patience 0 --reserve 0 --device cpu").split()
         r = subprocess.run([sys.executable, str(REPO / "remote/more_shards.py"), *small, *args], cwd=root, env=env, input="\n".join(keys) + "\n",
                            text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
         print(r.stdout)
@@ -95,7 +96,9 @@ class TestMoreShards(unittest.TestCase):
         return r.stdout
 
     def test_whole_job(self):
+        import errand
         import more_shards
+        from loader import PreparedShard
         from pick_plays import Value
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -113,32 +116,53 @@ class TestMoreShards(unittest.TestCase):
 
             self.assertIn("needs the finished job 007", self.run_job(root, "--shards", "3", code=1))
             full, picked = finish_first_job(data)
-            # The first job and this one pick the same plays of a shard and give them the same labels.
+            shutil.copyfile(root / "checkpoints/nexto_exact/epoch_001.pt", root / "checkpoints/nexto_exact/epoch_002.pt")
+            before = hashes(root)
+            self.assertIn("hardly show any full tanks", self.run_job(root, "--shards", "3", "--errands", ".5", code=1))
+            self.assertEqual(hashes(root), before)
+
+            # The first job and this one pick the same plays of a shard, give them the same labels, and tell the same errands.
             with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
                 again = more_shards.best_plays(pool, Value.load(), data, full, 0, Path(tmp) / "again", 1, "cpu")
-            (x, labels), (y, others) = rows_of(picked), rows_of(again)
-            self.assertTrue(np.array_equal(x, y))
+            more_shards.with_errands(full, picked, Path(tmp) / "told", 1)
+            (x, labels), (y, others), (z, same) = map(rows_of, (picked, again, PreparedShard(Path(tmp) / "told", picked.rows)))
+            self.assertTrue(np.array_equal(np.delete(x, errand.FREE, 1), np.delete(y, errand.FREE, 1)))
+            self.assertTrue(np.array_equal(y, z) and np.array_equal(labels, same))
             later = labels["row"] % FRAMES > 0  # the first job gives a game's first row the second one's label
             self.assertGreater(later.mean(), .95)
             self.assertTrue(np.array_equal(labels[later], others[later]))
+            # Of all rows of a shard some have a pick-up ahead. The picked ones say so in place of their own turning.
+            told = (z[:, errand.FREE] != 0).any(1)
+            self.assertTrue(.01 < told.mean() < .2)
+            self.assertTrue((z[:, 8] == 0).all() and (np.hypot(*z[:, 6:8].T.astype(float)) <= 1.001).all())
 
-            before = hashes(root)
+            # Without keys: one more bot, on the ten shards.
             out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
             self.assertEqual(out.count("did not accept the keys (ValueError)"), 3)
-            self.assertIn("No new shards", self.run_job(root, "--shards", "3", keys=("",)))
-            self.assertEqual(hashes(root), before)
+            for text in ("No new shards", "0 new shards are too few", "Training: fetches boost, 1 shards"):
+                self.assertIn(text, out)
+            self.assertEqual(out.count("Training: "), 1)  # "no spin longer" is there
+            self.assertEqual(out.split("=== Summary")[-1].count("goals per game"), len(more_shards.MATCHES) - 7)
+            after = hashes(root)
+            self.assertEqual({k: after[k] for k in before}, before)
+            added = after.keys() - before.keys()
+            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"fetch-plays-v2-lead1"})
+            self.assertEqual([p.name for p in added if "processed" not in p.parts], ["checkpoint_v4_fetches-boost_1-lead1-mean_1.pt"])
+            before = after
+
             # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
             out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", keys=("wrong id", "wrong key", *KEYS))
             for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
-                         "Going on without shards [3]", "2/3 new shards", "3 shards, "):
+                         "Going on without shards [3]", "2/3 new shards", "Training: more games, 3 shards"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), len(more_shards.MATCHES))
+            self.assertEqual(out.count("Training: "), 1)
+            self.assertEqual(out.split("=== Summary")[-1].count("goals per game"), len(more_shards.MATCHES))
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))
             before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
             self.assertEqual({k: after[k] for k in before}, before)  # nothing else that was there has changed
             added = after.keys() - before.keys()
-            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"more-plays-v2-lead1"})
+            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"fetch-plays-v2-lead1"})
             self.assertFalse([p for p in added if "gc" in p.parts and "processed" not in p.parts])  # the downloads are gone
             # Running it again reuses the finished work, without asking for keys.
             again = self.run_job(root, "--shards", "3", keys=())

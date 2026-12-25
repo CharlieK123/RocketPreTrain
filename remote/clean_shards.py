@@ -49,6 +49,7 @@ SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
 KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball has been hit it drives a run-up of a person (kick_offs.py)
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
+FETCH, MORE = "fetches boost", "more games"  # bots of more_shards.py. Both are told when to go for which full tank (errand.py)
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted last calm"),
@@ -406,7 +407,14 @@ def open_bot(name, path, device):
     bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
+    bot.fetches = name.startswith((FETCH, MORE))
     return bot
+
+
+def plain(name):
+    """A bot's name without the way it plays."""
+    how = next((h for h in (KICKS, CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
+    return name.removesuffix(how).removesuffix(LAST)
 
 
 def picking(bot, how, seed, wait):
@@ -419,15 +427,18 @@ def picking(bot, how, seed, wait):
     import torch
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
     from compare_bots import DIMS
+    from errand import Errands, tell
     from kick_offs import KickOffs
 
     class Player:
         pick, rng, kick_off = Calm(bot.table, seed=seed), np.random.default_rng(seed), KickOffs(seed)
+        errands = Errands(device=bot.device) if bot.fetches else None
         not_yet = pick.jumps | (bot.table[:, 0] < .99)
 
         @torch.inference_mode()
         def act(self, obs):
-            odds = bot.model(*torch.from_numpy(obs).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
+            seen = tell(obs, self.errands(obs, restarted(obs))) if self.errands else obs
+            odds = bot.model(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
             if how == SHARP:
@@ -455,7 +466,7 @@ def play_part(job):
         bot = name.removesuffix(how)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
-        wait = how != EARLY and bot != "Nexto bot"
+        wait = how != EARLY and not bot.startswith("Nexto bot")
         players.append(picking(_bots[bot], how, 2 * seed + k, wait) if how else _bots[bot])
     return compare_bots.play(*players, games, seed, steps)
 

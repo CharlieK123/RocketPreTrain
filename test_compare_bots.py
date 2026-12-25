@@ -53,8 +53,8 @@ class TestScoring(unittest.TestCase):
     def test_landings_and_stuck_time(self):
         from types import SimpleNamespace as N
 
-        def car(ground, z, up):
-            return N(is_demoed=False, on_ground=ground, ball_touches=0, boost_amount=0, is_flipping=False,
+        def car(ground, z, up, boost=0):
+            return N(is_demoed=False, on_ground=ground, ball_touches=0, boost_amount=boost, is_flipping=False,
                      physics=N(position=np.array([0, 0, z]), up=np.array([0, 0, up]), linear_velocity=np.zeros(3)))
         s = cb.Stats()
         frames = ([car(True, 17, 1)] + [car(False, 300, 1)] * 10 + [car(True, 17, 1)]  # clean
@@ -63,6 +63,9 @@ class TestScoring(unittest.TestCase):
         for f in frames:
             s.update(f, np.zeros(3))
         self.assertEqual((s.t["landings"], s.t["clean"], s.t["stuck"]), (2, 1, 5))
+        for boost in (33, 45, 100, 100, 90, 100, 50, 33, 100):  # a small pad, full, too full to tell, full after a kick-off
+            s.update(car(True, 17, 1, boost), np.zeros(3))
+        self.assertEqual(s.t["tanks"], 2)
 
 
 if __name__ == "__main__":

@@ -45,9 +45,10 @@ class Bot:
 class Stats:
     """Running totals for one bot in one game."""
     def __init__(self):
-        self.t = dict.fromkeys(("touches", "wheels", "wall", "stuck", "speed", "toward", "boost",
+        self.t = dict.fromkeys(("touches", "wheels", "wall", "stuck", "speed", "toward", "boost", "tanks",
                                 "flips", "landings", "clean", "kickoff_goals"), 0.0)
         self.live = self.air = 0
+        self.fuel = 100
         self.flipping = self.bad = False
 
     def update(self, car, ball):
@@ -68,6 +69,8 @@ class Stats:
         t["speed"] += float(np.linalg.norm(p.linear_velocity))
         t["toward"] += float(p.linear_velocity @ to_ball / max(np.linalg.norm(to_ball), 1.0))
         t["boost"] += car.boost_amount
+        t["tanks"] += car.boost_amount > 98.5 and car.boost_amount - self.fuel > 13  # a small pad gives 12
+        self.fuel = car.boost_amount
         t["flips"] += bool(car.is_flipping) and not self.flipping
         self.flipping = bool(car.is_flipping)
         if ground:
@@ -130,13 +133,16 @@ def report(names, goals, stats, seed=0):
     def total(key):
         return [sum(s[k].t[key] for s in stats) for k in range(2)]
 
-    def line(label, values, form):
-        print(f"  {label:34s}" + "".join(f"{format(v, form):>16s}" for v in values))
+    wide = max(16, *(len(n) + 2 for n in names))
 
-    print(f"  {'':34s}" + "".join(f"{n:>16s}" for n in names))
+    def line(label, values, form):
+        print(f"  {label:34s}" + "".join(f"{format(v, form):>{wide}s}" for v in values))
+
+    print(f"  {'':34s}" + "".join(f"{n:>{wide}s}" for n in names))
     line("goals per game", goals.mean(0), ".2f")
     line(f"  within {KICKOFF // FPS} s of a kick-off", [v / games for v in total("kickoff_goals")], ".2f")
-    for label, key in (("ball touches per minute", "touches"), ("flips per minute", "flips")):
+    for label, key in (("ball touches per minute", "touches"), ("flips per minute", "flips"),
+                       ("full boost tanks per minute", "tanks")):
         line(label, [v / m for v, m in zip(total(key), minutes)], ".1f")
     line("clean landings", [c / max(n, 1) for c, n in zip(total("clean"), total("landings"))], ".1%")
     frames = [m * 60 * FPS for m in minutes]

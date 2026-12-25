@@ -124,8 +124,12 @@ def choose(values, gain, share, seed=0):
     return {"best": best, "random": control}
 
 
-def write(shard, mask, output, about, labels=None):
-    """A new prepared shard with the chosen rows of one shard. labels: other ones than its own, per block."""
+def write(shard, mask, output, about, labels=None, pads=None):
+    """A new prepared shard with the chosen rows of one shard.
+
+    labels: other ones than its own, per block. pads: the full tank that each row's player is on the way to (errand.py).
+    """
+    from errand import tell
     from loader import BLOCK_ROWS, PreparedShard, _manifest
 
     if output.exists():
@@ -151,8 +155,11 @@ def write(shard, mask, output, about, labels=None):
     try:
         for k, (obs, targets) in enumerate(blocks_of(shard)):
             m = mask[at:at + len(obs)]
+            x = np.array(obs[m])
+            if pads is not None:
+                x = tell(x, pads[at:at + len(obs)][m])
             at += len(obs)
-            waiting.append((np.array(obs[m]), np.array((labels[k] if labels else targets)[m])))
+            waiting.append((x, np.array((labels[k] if labels else targets)[m])))
             flush(BLOCK_ROWS)
         flush(1)
         rows = sum(b["rows"] for b in blocks)

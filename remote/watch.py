@@ -1,9 +1,11 @@
 """Watch trained bots play in RocketBC's RLViser.
 
-Opens with the new V4 playing itself, then offers other matches from a small menu.
+Opens with the best copy of people against the Nexto bot, then offers other matches from a small
+menu. Without copies from clean_shards.py and more_shards.py it opens with the new V4 playing itself.
 
-Both bots see the same live observations and choose actions by the same rule:
-sampled at temperature 1, as RocketBC's play_pretrain.py did by default, or each
+Both bots see the same live observations and choose actions by the same rule. In matches with a copy
+of people that is the strongest one: steady, with a person's run-up at kick-offs (clean_shards.picking).
+The others are sampled at temperature 1, as RocketBC's play_pretrain.py did by default, or play each
 bot's most likely action with "g". Everything runs on the CPU in real time.
 """
 import argparse
@@ -54,16 +56,35 @@ def key_pressed():
     return pressed
 
 
+def find_copies(folder):
+    """Copies of people from clean_shards.py and more_shards.py, the best kind first."""
+    copies = {}
+    for name in ("more games", "fetches boost", "no spin longer", "no spin on time"):
+        passes = {int(p.stem.rsplit("_", 1)[1]): p for p in folder.glob(f"checkpoint_v4_{name.replace(' ', '-')}_*-mean_*.pt")}
+        if passes:
+            copies[name] = passes[max(passes)]
+    return copies
+
+
+def open_bots(names, paths, greedy):
+    from clean_shards import KICKS, open_bot, picking
+    from compare_bots import Bot
+
+    if not any(name in find_copies(Path(path).parent) for name, path in zip(names, paths)):
+        return [Bot(path, "cpu", greedy) for path in paths]
+    return [picking(open_bot(name, path, "cpu"), KICKS, int(time.time()) + k, wait=name != "Nexto BC")
+            for k, (name, path) in enumerate(zip(names, paths))]
+
+
 def play(names, paths, greedy, steps):
     import numpy as np
     import torch
-    from compare_bots import Bot
     from nexto_bc import FPS, Match
     from rlgym.rocket_league.rlviser import RLViserRenderer
 
     torch.set_num_threads(1)
     torch.seed()  # PyTorch starts from the same seed every time otherwise
-    bots = [Bot(path, "cpu", greedy) for path in paths]
+    bots = open_bots(names, paths, greedy)
     match = Match()
     match.new_game()
     os.chdir(find_viewer())  # rlviser-py starts ./rlviser.exe
@@ -117,16 +138,20 @@ def main():
 
     from retrain_v4 import find_bots, find_data
     find_viewer()
-    bots = find_bots(find_data().parent)
+    home = find_data().parent
+    copies = find_copies(home)
+    best, bots = next(iter(copies), None), {**copies, **find_bots(home)}
     for name, path in bots.items():
         if not path.is_file():
             print(f"{name}: {path.name} not found, so its matches are left out.")
-    pairs = [(a, b) for a, b in (("new V4", "new V4"), ("new V4", "old V4"), ("new V4", "Nexto BC"),
-                                  ("old V4", "Nexto BC"))
+    pairs = [(a, b) for a, b in (*((name, "Nexto BC") for name in copies), (best, best), (best, "new V4"),
+                                  ("new V4", "new V4"), ("new V4", "old V4"), ("new V4", "Nexto BC"), ("old V4", "Nexto BC"))
              if all(n in bots and bots[n].is_file() for n in (a, b))]
     if not pairs:
         sys.exit("No two bots to play against each other.")
-    print("Both bots sample their moves, as in RocketBC.")
+    if copies:
+        print("In matches with a copy of people both bots play their steadiest and drive a person's run-up at kick-offs.")
+    print("In the others both bots sample their moves, as in RocketBC.")
     choice = "1"
     while choice != "q":
         number = choice.removesuffix("g").strip()
@@ -143,7 +168,7 @@ def main():
         print("\n=== Watch another match")
         for i, (a, b) in enumerate(pairs, 1):
             print(f"  {i}  {a} (blue) vs {b} (orange)")
-        print("Add g, such as 1g, to make both bots always play their most likely move instead.")
+        print(f"Add g, such as {len(pairs)}g, to make bots that sample always play their most likely move instead.")
         try:
             choice = input("Type a number and press Enter, or q to finish: ").strip().lower()
         except EOFError:

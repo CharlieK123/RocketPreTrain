@@ -241,7 +241,7 @@ def main():
     if not missing:
         return
     free, need = shutil.disk_usage(data).free / 1e9, len(missing) * GB
-    workers = max(1, min(args.workers, (os.cpu_count() or 2) - 1, int((free_memory() / 1e9 - .5) / MEMORY)))  # .5 for the helpers
+    workers = max(1, min(args.workers, (os.cpu_count() or 2) - 1, int((free_memory() / 1e9 - 1) / MEMORY)))  # 1 GB for the helpers
     print(f"They take {need:.0f} GB of the disk's {free:.0f} free GB. {workers} processes, {free_memory() / 1e9:.0f} GB of free memory, "
           f"values on the {'graphics card' if device != 'cpu' else 'processor'}. Nothing is deleted.", flush=True)
     if free < need + RESERVE:

@@ -5,7 +5,25 @@
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: recorded kick-offs and livelier picking (25 Dec 2026)
+## Latest result: 155M rows beat the Nexto bot with our rules, not without them (25 Dec 2026)
+Runs `014-train-on` (`78b12ad`), `016-new-games` (`2576116`) and `018-fair-scores` (`8b1c32a`), logs in `results/` on `claude/pc-results`. "no spin on time" went on from pass 4 (39M rows) to pass 16 (155M rows) on the same ten shards, now with half of the plays in the left-right mirror. All matches are against the exact Nexto BC bot after epoch 3 (15M rows), 256 games, both sides picking the same way:
+
+| Human copy | Picking on both sides | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off |
+|---|---|---|---|---|
+| 155M rows | our rules: lively with flicks, recorded kick-offs | 130-40-86 | +0.61 (0.19) | +0.02 |
+| 39M rows (job 012) | the same | 61-39-156 | -1.21 (0.16) | -0.01 |
+| 155M rows | network alone, temperature 0.5 | 48-32-176 | -2.14 (0.20) | -1.23 |
+| 78M rows | network alone, temperature 0.5 | 38-26-192 | -2.54 (0.19) | -1.23 |
+| 39M rows | network alone, temperature 0.5 | 25-20-211 | -3.49 (0.19) | -1.39 |
+
+- **The network alone is what counts.** Charlie doesn't want hand-written rules in the final bot, they are for finding weak points. So the human copy hasn't beaten the Nexto bot yet.
+- **The loss no longer tells who plays better.** On 160 games of shards it has never seen the loss was lowest after 39M rows (3.213) and rose to 3.278 at 155M, while the bot got 1.35 goals a game better. On games it learned from the loss fell on to 3.038. `remote/train_on.py --new-games` repeats this check.
+- The step up of the loss after pass 4 comes from the mirror, not from the restart. People are one-sided, and the bot can't see that a row is mirrored. In small trainings on one shard a plain restart left the loss as it was (3.580 to 3.574) and the mirror raised it (3.601). It costs no matches: small bots with the plain mirror win 1,321-1,153 against no mirror and 1,329-1,140 against bots that are told when a row is mirrored.
+- Limits: ten times as many rows as the Nexto bot. One training run. The mirror and the longer training weren't separated on the PC.
+
+Next is `020-all-improvements` (`remote/all_improvements.py`, queued 25 Dec 2026): one new bot with every change that won its matches with small bots, on the same ten shards and 39M rows. It has to beat -3.49 by its network alone. See EXPERIMENTS.
+
+## Earlier result: recorded kick-offs and livelier picking (25 Dec 2026)
 Runs `009-watch-longest` (`b68e3ea`) and `012-score-flicks` (`remote/kick_off_check.py`, `8192fb2`), logs in `results/` on `claude/pc-results`. "no spin on time" after 39M rows (`..._5d25-lead21-mean_4.pt`) against the exact Nexto BC bot after epoch 3 (15M rows), 256 games a match. The weights are the same in every line, only the way the moves are picked differs:
 
 | Human copy picks | Nexto bot picks | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off |

@@ -4,6 +4,7 @@ import torch
 import torch.nn.functional as F
 
 from loader import _publish, build_obs_loader
+from model.muon import Muon
 
 
 def Optimise(
@@ -20,7 +21,8 @@ def Optimise(
     mirror=False,
     lr=3e-4,
     go_on=None,
-    rate=None
+    rate=None,
+    muon=False
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -36,6 +38,9 @@ def Optimise(
     optimiser and running mean. `epochs` counts from the start of that training.
 
     rate: what the learning rate is multiplied by, a function of the rows seen so far. None keeps it steady.
+
+    muon: Muon for all weight matrices, AdamW only for biases and scales (model/muon.py). It wants a higher lr that
+    falls: small networks were best with one that starts at 1e-2 and ends at a fiftieth of that.
     """
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
@@ -58,7 +63,7 @@ def Optimise(
     if compile_model:
         model.compile(mode="default")
 
-    optim = torch.optim.AdamW(
+    optim = Muon(model.parameters(), lr=lr) if muon else torch.optim.AdamW(
         model.parameters(),
         lr=lr,
         eps=1e-5,
@@ -69,7 +74,7 @@ def Optimise(
     print(
         f"BF16: {use_bf16} | "
         f"Compiled: {compile_model} | "
-        f"Fused AdamW: {using_cuda}"
+        + ("Muon" if muon else f"Fused AdamW: {using_cuda}")
     )
 
     if mirror:
@@ -84,6 +89,7 @@ def Optimise(
         model.load_state_dict(saved["model"])
         optim.load_state_dict(saved["optimizer"])
         updates = int(saved["optimizer"]["state"][0]["step"])
+        rows = updates * minibatch_size
         mean = [saved["average"][name].to(device) for name, _ in model.named_parameters()] if average else []
 
     for epoch in range(first, epochs):

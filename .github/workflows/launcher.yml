@@ -36,6 +36,7 @@ jobs:
           python-version: "3.12"
       - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: python remote/test_clean_shards.py
+      - run: python remote/test_muon.py
   more:
     runs-on: windows-latest
     timeout-minutes: 40

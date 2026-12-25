@@ -3,6 +3,7 @@
 A touch is decided by a few units, and inputs divided by 5,120 hardly show those. So the network also gets
 every place and speed magnified 4, 16 and 64 times (with tanh, so far things don't grow), and the goals, the
 opponent and the ball as directions and log distance. One row costs a twelfth of what it costs main.Model.
+It never sees the clock and the score: in a long training they would tell it which game a row comes from.
 """
 import math
 
@@ -11,6 +12,7 @@ import torch.nn as nn
 
 GEOMETRY = [*range(0, 9), *range(20, 35), *range(48, 57)]  # of the 234 inputs: places, speeds, turn rates
 DIRECTIONS = 20, 23, 26, 48  # own goal, their goal, opponent, ball: ahead, right, up as seen from the car
+UNSEEN = [57, 58, 60, 61, 62, 63]  # clock, overtime, scores, kick-off
 
 
 class Light(nn.Module):
@@ -26,6 +28,8 @@ class Light(nn.Module):
 
     @staticmethod
     def features(x):
+        x = x.clone()
+        x[:, UNSEEN] = 0
         g = x[:, GEOMETRY]
         parts = [x, torch.tanh(4 * g), torch.tanh(16 * g), torch.tanh(64 * g)]
         for a in DIRECTIONS:

@@ -402,11 +402,25 @@ def hide_spin(model):
     return model
 
 
+def hide_clock(model):
+    """The model gets zeros for the clock, the score and the kick-off. In a long training they would tell it
+    which game a row comes from."""
+    def hide(_, inputs):
+        env = torch.zeros_like(inputs[3])
+        env[..., 2] = inputs[3][..., 2]  # the ball has been hit
+        return *inputs[:3], env, *inputs[4:]
+    import torch
+    model.register_forward_pre_hook(hide)
+    return model
+
+
 def open_bot(name, path, device):
     import compare_bots
     bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
+    if name.startswith((FETCH, MORE)):  # the light network never sees the clock
+        hide_clock(bot.model)
     bot.fetches = name.startswith((FETCH, MORE, LIGHT))
     return bot
 

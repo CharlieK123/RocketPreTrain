@@ -1,8 +1,8 @@
 """Bots that copy people from ten shards and then from up to SHARDS, with a light and with the usual network.
 
-Every bot learns from the best quarter of the plays, with labels on time, its own turning hidden and half of
-the plays seen in the mirror. "Light" is the kind of network that all the small test bots have
-(model/light.py). A play costs it a twelfth of what it costs main.Model.
+Every bot learns from the best quarter of the plays, with labels on time, its own turning, clock and score
+hidden, and half of the plays seen in the mirror. "Light" is the kind of network that all the small test bots
+have (model/light.py). A play costs it a twelfth of what it costs main.Model.
 
   light network                   ten shards. Is also told when the person is on the way to a full tank,
                                   and to which (errand.py). In matches a small network guesses when a
@@ -375,11 +375,11 @@ def main():
         train(WIDE, every, args.passes, partial(light, width=2048))
     else:
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
-    train(C.FETCH, ten, args.ten_passes, lambda rows: Model())
+    train(C.FETCH, ten, args.ten_passes, lambda rows: C.hide_clock(Model()))
     ahead = sum(means[C.LIGHT + how, C.FETCH + how] for how in (C.STEADY, C.SHARP)) / 2
     print(f"\nOn the same plays main.Model is {ahead:+.2f} goals per game ahead of the light network.", flush=True)
     if enough and (ahead > 0 or args.both):
-        train(C.MORE, every, args.passes, lambda rows: Model())
+        train(C.MORE, every, args.passes, lambda rows: C.hide_clock(Model()))
 
 
 if __name__ == "__main__":

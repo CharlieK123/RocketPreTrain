@@ -26,6 +26,8 @@ RESULTS_REF = "refs/claude/results"
 RESULTS_BRANCH = "claude/pc-results"
 MAX_LOG = 1_000_000
 REPORT_SECONDS = float(os.environ.get("CLAUDE_REPORT_SECONDS", 600))
+# Backblaze application keys, key IDs and login tokens. A job may ask for them, so they need not be in the environment.
+B2_SECRETS = r"\bK00\d[\w+/]{27}(?![\w+/])|\b[34]_00\d[0-9a-f]{12}\S+|\b00\d[0-9a-f]{12}\d{10}\b"
 
 
 class Problem(Exception):
@@ -105,6 +107,7 @@ def scrub(text):
     for name, value in os.environ.items():
         if re.search(r"KEY|TOKEN|SECRET|PASS", name, re.I) and len(value) >= 8:
             text = text.replace(value, "[hidden]")
+    text = re.sub(B2_SECRETS, "[hidden]", text)
     home = str(Path.home())
     for p in (home, home.replace("\\", "/"), home.replace("\\", "\\\\")):
         text = re.sub(re.escape(p), "~", text, flags=re.I)

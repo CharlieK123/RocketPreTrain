@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f069c76e91e9bfdf3be59e6303cc73eebce715d0
-seconds: 1248
+seconds: 1924
 
 
 === Rows the older bots learned from, repeats included
@@ -71,3 +71,16 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_1.p
 BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.2074 | Acc: 28.17% | 25,547 samples/s
 Epoch 2 | Step 2,000 | Loss: 3.1897 | Acc: 28.57% | 25,706 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.1755 | Acc: 28.87% | 25,748 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.1613 | Acc: 29.18% | 25,783 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_2.pt
+2 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 3.8322, its likeliest move is the person's 26.0% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.0637 | Acc: 31.10% | 25,559 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.0546 | Acc: 31.31% | 25,686 samples/s
+Epoch 3 | Step 3,000 | Loss: 3.0464 | Acc: 31.48% | 25,738 samples/s
+Epoch 3 | Step 4,000 | Loss: 3.0366 | Acc: 31.68% | 25,776 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_3.pt
+3 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 4.1430, its likeliest move is the person's 26.6% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 2.9617 | Acc: 33.03% | 26,556 samples/s

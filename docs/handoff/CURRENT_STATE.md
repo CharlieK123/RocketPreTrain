@@ -47,12 +47,26 @@ What each change gave, new bot against the one without it:
 | Own turn rates hidden, labels one row later | calm, 79-45-132; sharp, 103-37-116 | **-0.79** (0.17); -0.30 (0.17) |
 
 Limits:
-- **Not equal training.** The Nexto bot had read 5M rows, the human copies 39M. Run `008-equal-training` compares them after about as many rows each.
+- **Not equal training.** The Nexto bot had read 5M rows, the human copies 39M. After about as many rows the Nexto bot is far ahead, see the next section.
 - The order depends on how the bots pick. "no spin" wins 173-36-47 when both are calm and loses 73-58-125 when both are steady, so quote a result only together with its picking rule.
 - One training run per bot. The standard errors cover the games, not another seed.
 - Copies of people may not jump on their way to a kick-off ball, a rule outside the network. It was worth +0.80 (0.18) to "no spin", calm. The Nexto bot plays without it.
 - The matches where the Nexto bot draws its moves and the other bot doesn't (up to 241-10-5) are in the log. They aren't a fair measure.
 - Hidden turn rates with labels on time were never played against visible turn rates with labels on time, so how much of the best bot's strength comes from hiding them is unknown on the PC.
+
+## After as many rows the Nexto bot is about 5 goals ahead (25 Dec 2026)
+Run `008-equal-training` (`remote/equal_training.py`, code `2312288`). The longest trained Nexto bot on the PC is epoch 3, 15.1M rows. The pass of "no spin on time" that comes closest has seen 19.4M. Same network, batches and picking. 256 games, seen from the copy of people:
+
+| Match | Won-drawn-lost | Goals per game (95% interval) |
+|---|---|---|
+| 19M rows against Nexto 15M, both calm | 1-13-242 | -4.64 (-4.95 to -4.34) |
+| the same, both steady | 2-7-247 | -5.45 (-5.82 to -5.10) |
+| the same with its last weights and no kick-off rule, both calm | 3-4-249 | -6.39 (-6.75 to -6.02) |
+| 10M rows against Nexto 10M, both steady, 128 games | 4-5-119 | not in the log yet |
+
+So the win over epoch 1 in run 007 came from eight times the training. Of the 5.45 goals 1.1 fall in the first 6 seconds after a kick-off. The copy of people pushes the ball along instead of flipping into it: calm / steady it touches the ball 73 / 91 times a minute and flips 4.0 / 2.4 times, the Nexto bot 34 / 32 and 9.8 / 10.0. People in public top-rank games flip 12 times (8 of 10 people: 10 to 15, `remote/people_style.json`). Small bots had put the gap at about 2.4 goals after as much training, so they are too kind to copies of people here too. One training run per bot.
+
+Charlie watched both on 25 Dec: the Nexto bot is clearly better, the copy of people a huge improvement on the earlier ones. Small misses can be left to PPO later. What counts now is how the bot plays.
 
 ## Earlier result: V4 retrained with the orientation fix (24 Dec 2026)
 Run `003-v4-orientfix-epoch1` (code `84a57a2`, log in `results/` on branch `claude/pc-results`). Same ten shards, 38,805,676 rows, row order, V4 labels, model and optimiser as the old V4 run; only the observations differ. New cache signature `4724b301bccf53c49342`, new checkpoint `checkpoint_v4_orientfix_1.pt` in the nested folder next to the old ones. Final logged training CE 3.0037, top-1 agreement 35.42% (step 18,800). Of the old training rows, 69.0% had at least one clearly wrong feature and 40.3% had the ball direction off by more than 15 degrees.

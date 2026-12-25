@@ -239,7 +239,7 @@ class TestMoreShards(unittest.TestCase):
                              [f"checkpoint_v4_{name}_1-lead1-mean_{passes}.pt" for name, passes in (
                                  ("both-plans-all-plays", 1), ("both-plans-all-plays", 2), ("both-plans-in-two-steps-first-step", 1),
                                  ("both-plans-in-two-steps-first-step", 2), ("both-plans-in-two-steps", 1), ("both-plans-usual-network", 1),
-                                 ("both-plans", 1), ("no-plan", 1))])
+                                 ("both-plans", 1), ("no-plan", 1))] + ["more_shards-lead1.json"])
 
             # Nexto's own play comes with other numbers for the same moves.
             x, table = collect_nexto(root / "data", full)
@@ -261,7 +261,7 @@ class TestMoreShards(unittest.TestCase):
             self.count_matches(out, [*names[:5], *new])
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))
-            before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
+            before = {k: v for k, v in before.items() if k.name != "more_shards-lead1.json" and not any(part.startswith("cleaned-") for part in k.parts)}
             self.assertEqual({k: after[k] for k in before}, before)  # nothing else that was there has changed
             added = after.keys() - before.keys()
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})

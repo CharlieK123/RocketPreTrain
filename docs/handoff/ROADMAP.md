@@ -2,10 +2,14 @@
 
 Goal: establish why human replay BC is substantially worse than the strong exact Nexto baseline and whether pretraining accelerates PPO. This is a proposed experiment plan, not a claim tests have already run. Prioritise causal comparisons over bigger models.
 
-**Update 2026-12-25:** human copies from the ten shards now beat exact Nexto BC epoch 1 with the same picking on both sides (run `007-human-copies`, see CURRENT_STATE). Next, in this order:
-1. `008-equal-training` (`remote/equal_training.py`): the same comparison after about as many rows on both sides. Until it has run, the win may come from training eight times as long.
-2. More shards, plans as inputs and the light network (`remote/more_shards.py`, see EXPERIMENTS). Tested, waits for Charlie's go-ahead.
-3. No self-play until the supervised bots are settled (Charlie, 24 Dec).
+**Update 2026-12-25:** human copies from the ten shards now beat exact Nexto BC epoch 1 with the same picking on both sides (run `007-human-copies`), after eight times its training. After as many rows the Nexto bot is about 5 goals ahead (`008-equal-training`, both in CURRENT_STATE). Next, in this order:
+1. A Decision Transformer on the ten shards (Charlie, 25 Dec), on its own branch.
+2. `remote/train_on.py`: the best human copy trained on from 39M to 155M rows, then matches and the viewer (Charlie, 25 Dec).
+3. `remote/same_training.py`: which of eight ideas close the gap after as many rows as the Nexto bot. Not approved yet.
+4. More shards, plans as inputs and the light network (`remote/more_shards.py`, see EXPERIMENTS). Tested, waits for Charlie's go-ahead.
+5. No self-play until the supervised bots are settled (Charlie, 24 Dec).
+
+Judge a bot by how it plays as well as by goals: `remote/style.py` prints every bot beside people after each match.
 
 Settled by 007, don't repeat on the ten shards: labels from later rows and the timing repair (both hurt calm bots), V4 labels against V2 labels (V2 wins with both shifted; V4 labels on their own row lost to the Nexto bot, V2 labels on theirs beat it).
 

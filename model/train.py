@@ -19,7 +19,8 @@ def Optimise(
     average=0.0,
     mirror=False,
     lr=3e-4,
-    go_on=None
+    go_on=None,
+    rate=None
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -33,6 +34,8 @@ def Optimise(
 
     go_on: a checkpoint of an earlier training, which goes on after its last epoch with the same weights,
     optimiser and running mean. `epochs` counts from the start of that training.
+
+    rate: what the learning rate is multiplied by, a function of the rows seen so far. None keeps it steady.
     """
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
@@ -75,7 +78,7 @@ def Optimise(
         in_mirror = Mirror(load_action_table(), PAD_XY, device)
 
     weights = list(model.parameters())
-    mean, updates = [w.detach().clone() for w in weights] if average else [], 0
+    mean, updates, rows = [w.detach().clone() for w in weights] if average else [], 0, 0
 
     if go_on:
         model.load_state_dict(saved["model"])
@@ -112,6 +115,11 @@ def Optimise(
             if mirror:
                 objects, topk_ids, topk_probs = in_mirror(objects, topk_ids, topk_probs)
                 targets = topk_ids.gather(-1, topk_probs.argmax(-1, keepdim=True)).squeeze(-1)
+
+            if rate:
+                for group in optim.param_groups:
+                    group["lr"] = lr * rate(rows)
+            rows += len(targets)
 
             optim.zero_grad(set_to_none=True)
 

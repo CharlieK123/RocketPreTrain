@@ -26,8 +26,9 @@ Then come up to SHARDS shards, and whichever kind won goes on, "no plan" left as
 
 First it asks for Backblaze's two keys. Without them it only trains on the ten shards. Each new shard is
 downloaded and prepared, all its plays are kept in two fifths of the space (every_play.py), and what this job
-wrote on the way is deleted again. What was there before is only read, except with --delete-repaired-rows. Safe
-to run again: finished shards and checkpoints are reused. Needs the finished job 007 (clean_shards.py).
+wrote on the way is deleted again. What was there before is only read, except with --delete-repaired-rows. It can be
+stopped at any time: run again, it goes on after the last finished shard, bot or match. Needs the finished job 007
+(clean_shards.py). After every match stands how both bots play, beside people (style.py).
 """
 import argparse
 import itertools
@@ -440,6 +441,7 @@ def main():
     who_plays([folder / f"shard_{i:05d}" for i in ten])
 
     matches, summary, means = list(MATCHES), [], {}
+    book = C.Book(home / f"more_shards-lead{lead}.json", bots, args.device, args.steps or compare_bots.STEPS, args.workers)
 
     def plays(indices, kind):
         """What a bot of this kind learns from, in two steps the plays of the first one."""
@@ -462,11 +464,11 @@ def main():
         if name.endswith(FIRST):
             return
 
-        C.stage("Matches")
-        torch.cuda.empty_cache()  # the processes that play need the room
         now = [pair for pair in matches if all(C.plain(bot) in bots for bot in pair)]
         matches[:] = [pair for pair in matches if pair not in now]
-        summary.extend(C.play_all(now, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers, means))
+        results = book.play(now, args.games)
+        summary.extend(result["line"] for result in results)
+        means.update((pair, result["goals"]) for pair, result in zip(now, results))
         C.stage("Summary")
         print("\n".join(summary), flush=True)
 

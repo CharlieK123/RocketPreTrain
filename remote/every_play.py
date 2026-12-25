@@ -35,6 +35,7 @@ TOP = 12  # moves of a label that stay. They hold 96% of its odds
 KEPT = [*range(64), *range(65, 234, 5)]  # everything but the pads, and of each pad how long until it is back
 HOW_GOOD = touch.KICK_OFF  # the input for it. The mirror leaves it alone
 BEST = .5  # a play is among the best quarter from here on
+NEAR = 1000  # units from the ball
 PART, MIXED = 65536, 8  # rows that are read in one go, and how many such parts are shuffled together
 FILES = {"inputs": ("<f2", len(KEPT)), "moves": ("<i2", TOP), "odds": ("<f2", TOP)}
 
@@ -83,21 +84,29 @@ def unfold(x):
     return torch.cat([x[:, :64], pads.flatten(1)], 1)
 
 
-def tell(x, tank, span, good=0):
-    """A copy of rows [n, 234] as these bots see them. tank, span: both plans, as for errand.tell and touch.tell."""
+def tell(x, tank, span, good=0, yaw=False):
+    """A copy of rows [n, 234] as these bots see them. tank, span: both plans, as for errand.tell and touch.tell.
+    yaw: whether they also see how fast they turn to the side while their wheels are down."""
     y, up = touch.tell(errand.tell(x, tank), span), x[:, CONTACT] < .5
     y[:, HOW_GOOD] = good
     for i in errand.FREE:
         y[up, i] = x[up, i]
+    if yaw:  # the plans leave that input alone
+        y[:, errand.FREE[-1]] = x[:, errand.FREE[-1]]
     return y
 
 
 class Plays:
     """The training batches of some shards' plays, for Optimise. best: only the best quarter.
-    plans: whether it is told both plans. graded: whether it is told how good each play was."""
+    plans: whether it is told both plans, or a pair, whether it is told the way to a full tank and the next touch.
+    graded: whether it is told how good each play was.
+    near: how many times a pass shows the plays near the ball. The others come once, and `rows` counts all of them once.
+    yaw: as for tell. pieces: a pass takes this many epochs, for a checkpoint after each. `rows` are those of a whole pass."""
 
-    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67):
-        self.best, self.plans, self.graded, self.size, self.device, self.seed = best, plans, graded, size, device, seed
+    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, pieces=1):
+        self.best, self.graded, self.size, self.device, self.seed = best, graded, size, device, seed
+        self.plans = plans if isinstance(plans, tuple) else (plans, plans)
+        self.near, self.yaw, self.pieces = near, yaw, pieces
         self.shards, self.rows, self.parts = len(folders), 0, []
         for folder in folders:
             about = json.loads((folder / "manifest.json").read_text())
@@ -112,12 +121,16 @@ class Plays:
     def read(self, folder, a):
         inputs, moves, odds, plans, good = (np.load(folder / f"{name}.npy", mmap_mode="r")[a:a + PART]
                                             for name in (*FILES, "plans", "how_good"))
-        some = np.flatnonzero(good > BEST) if self.best else slice(None)
+        some = np.flatnonzero(good > BEST) if self.best else np.arange(len(good))
+        if self.near > 1:
+            close = np.linalg.norm(inputs[some, 48:51].astype(np.float32), axis=1) < NEAR / POS_SCALE
+            some = np.concatenate([some, np.repeat(some[close], self.near - 1)])
         return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
 
     def __call__(self, epoch):
-        rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
-        parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
+        whole, piece = divmod(epoch, self.pieces)
+        rng, count = np.random.default_rng([self.seed, whole]), MIXED * (4 if self.best else 1)
+        parts = [self.parts[k] for k in rng.permutation(len(self.parts))[piece::self.pieces]]
         for k in range(0, len(parts), count):
             together = zip(*(self.read(*part) for part in parts[k:k + count]))
             pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]
@@ -125,8 +138,7 @@ class Plays:
                 yield self.batch(*(v[n] for v in pool))
 
     def batch(self, inputs, moves, odds, tank, span, good):
-        if not self.plans:
-            tank, span = torch.full_like(tank, -1), torch.full_like(span, -1)
-        x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0)
+        tank, span = (plan if told else torch.full_like(plan, -1) for told, plan in zip(self.plans, (tank, span)))
+        x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0, self.yaw)
         moves = moves.long()
         return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)

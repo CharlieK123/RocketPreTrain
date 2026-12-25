@@ -397,11 +397,13 @@ def a_row_earlier(picked, shard, lead):
     return with_labels(picked, folder)
 
 
-def hide_spin(model):
+def hide_spin(model, only_in_the_air=False):
     """The model gets zeros for its own turn rates, in training and in play."""
+    from calm import CONTACT
+
     def hide(_, inputs):
         own = inputs[0].clone()
-        own[..., SPIN] = 0
+        own[..., SPIN] *= only_in_the_air and own[..., [CONTACT]] > .5
         return own, *inputs[1:]
     model.register_forward_pre_hook(hide)
     return model
@@ -412,10 +414,13 @@ def open_bot(name, path, device):
     bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
-    decision = name.startswith("decision")  # decision_transformer.py: told the plans and how good each play was
-    bot.told = "plan" in name or decision  # more_shards.py: it sees rows as every_play.tell makes them
-    bot.plans = "plans" in name or decision
+    mix, decision = "mix" in name, name.startswith("decision")  # same_training.py, decision_transformer.py
+    if mix and "air" not in name:
+        hide_spin(bot.model, only_in_the_air=True)
+    bot.told = "plan" in name or mix or decision  # also more_shards.py: it sees rows as every_play.tell makes them
+    bot.plans = ["plans" in name or plan in name or decision for plan in ("boost plan", "touch plan")]
     bot.good = .75 if "all plays" in name or decision else 0  # it learned from good and bad plays, and always plays the good kind
+    bot.yaw = mix and "wheels" in name
     return bot
 
 
@@ -452,8 +457,8 @@ def picking(bot, how, seed, wait, drive=True):
         def act(self, obs):
             seen, new = obs, restarted(obs)
             if bot.told:
-                tank, span = (plan(obs, new) if bot.plans else np.full(len(obs), -1) for plan in self.plans)
-                seen = tell(obs, tank, span, bot.good)
+                tank, span = (plan(obs, new) if told else np.full(len(obs), -1) for told, plan in zip(bot.plans, self.plans))
+                seen = tell(obs, tank, span, bot.good, bot.yaw)
             odds = self.look(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
@@ -486,19 +491,21 @@ def play_part(job):
     """Worker: some games of one match."""
     import torch
     import compare_bots
+    import style
 
     torch.set_num_threads(1)
     names, files, device, games, seed, steps = job
-    players = [player(name, files, device, 2 * seed + k) for k, name in enumerate(names)]
-    return compare_bots.play(*players, games, seed, steps)
+    players, watch = [player(name, files, device, 2 * seed + k) for k, name in enumerate(names)], style.Watch()
+    return *compare_bots.play(*players, games, seed, steps, watch), watch.sums
 
 
-def play_all(matches, files, device, games, steps, workers, means=None):
+def play_all(matches, files, device, games, steps, workers, keep=None):
     """All matches, with the games of each split over several processes. Returns a line for each.
 
-    means: a dict that gets the second bot's mean goal difference of every match.
+    keep: called after every match with the two bots, the line, the second bot's mean goal difference and how both play (style.numbers).
     """
     import compare_bots
+    import style
 
     left, summary = list(matches), []
     for at_once in (min(8, workers), 3, 1):
@@ -509,15 +516,16 @@ def play_all(matches, files, device, games, steps, workers, means=None):
                            for seed in range(parts)] for pair in left}
             for a, b in list(left):
                 start = time.monotonic()
-                done = [job.result() for job in jobs[a, b]]
-                goals, stats = np.concatenate([g for g, _ in done]), [game for _, part in done for game in part]
+                goals, stats, sums = zip(*(job.result() for job in jobs[a, b]))
+                goals, stats, plays = np.concatenate(goals), [game for part in stats for game in part], style.numbers(*map(sum, zip(*sums)))
                 compare_bots.report([a, b], goals, stats)
+                print("\n" + style.table({a: plays[0], b: plays[1]}))
                 d, quick = goals[:, 1] - goals[:, 0], np.mean([y.t["kickoff_goals"] - x.t["kickoff_goals"] for x, y in stats])
                 summary.append(f"{b:16s} v {a:16s} won {(d > 0).sum():3d}, drew {(d == 0).sum():3d}, lost {(d < 0).sum():3d}, "
                                f"goals per game {d.mean():+.2f} (SE {d.std(ddof=1) / len(d) ** .5:.2f}), "
-                               f"{quick:+.2f} of it within 6 s of a kick-off")
-                if means is not None:
-                    means[a, b] = d.mean()
+                               f"{quick:+.2f} of it within 6 s of a kick-off, unlike people {style.unlike(plays[1]):.2f} v {style.unlike(plays[0]):.2f}")
+                if keep:
+                    keep((a, b), summary[-1], d.mean(), plays)
                 left.remove((a, b))
                 print(f"  ({minutes(start)})", flush=True)
             return summary
@@ -528,6 +536,32 @@ def play_all(matches, files, device, games, steps, workers, means=None):
             print("Trying the matches that are left again, with fewer at once.", flush=True)
         finally:
             pool.shutdown(cancel_futures=True)
+
+
+class Book:
+    """The matches of a job, in a file. A job that was stopped goes on without playing them again."""
+
+    def __init__(self, path, files, device, steps, workers):
+        self.path, self.files, self.device, self.steps, self.workers = path, files, device, steps, workers
+        self.played = json.loads(path.read_text()) if path.exists() else {}
+
+    def key(self, pair, games):
+        return " | ".join([*(self.files[plain(bot)].name + bot.removeprefix(plain(bot)) for bot in pair), str(games), str(self.steps)])
+
+    def play(self, matches, games):
+        """For each match its line for the summary, the second bot's mean goal difference, and how both play."""
+        import torch
+
+        def keep(pair, line, goals, plays):
+            self.played[self.key(pair, games)] = {"line": line, "goals": float(goals), "plays": plays.tolist()}
+            self.path.write_text(json.dumps(self.played, indent=1))
+
+        new = [pair for pair in matches if self.key(pair, games) not in self.played]
+        if new:
+            stage("Matches")
+            torch.cuda.empty_cache()  # the processes that play need the room
+            play_all(new, self.files, self.device, games, self.steps, self.workers, keep)
+        return [self.played[self.key(pair, games)] for pair in matches]
 
 
 def steering_habit(bot, obs):

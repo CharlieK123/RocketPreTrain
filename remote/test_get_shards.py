@@ -43,7 +43,7 @@ class Stand(ThreadingHTTPServer):
         self.files, self.delay, self.each, self.all, self.trouble = files, delay, each, all, dict(trouble)
         self.listed, self.lock, self.free, self.asked, self.token = listed, threading.Lock(), 0., Counter(), "token-1"
         self.now = self.most = 0
-        self.url = f"{'https' if context else 'http'}://localhost:{self.server_port}"
+        self.url = f"{'https' if context else 'http'}://127.0.0.1:{self.server_port}"
         if context:
             self.socket = context.wrap_socket(self.socket, server_side=True)
 
@@ -184,7 +184,7 @@ SMALL = {".zst": 700_000, ".json": 500, ".events.bin": 3000, ".idm.npz.zst": 1_1
 
 class GetShards(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))  # Windows keeps a file that the stand-in is still sending
         self.data = self.folder / "RocketPreTrain/data"
         (self.data / "gc/states").mkdir(parents=True)
         (self.data / "gc/states/shard_00000.zst").write_bytes(b"old")
@@ -330,8 +330,8 @@ def certificate(folder):
     """(for the server, file with it for the other side)"""
     import ssl
     import subprocess
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost", "-addext",
-                    "subjectAltName=DNS:localhost", "-keyout", folder / "key.pem", "-out", folder / "cert.pem"], check=True, capture_output=True)
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=here", "-addext",
+                    "subjectAltName=IP:127.0.0.1", "-keyout", folder / "key.pem", "-out", folder / "cert.pem"], check=True, capture_output=True)
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     context.load_cert_chain(folder / "cert.pem", folder / "key.pem")
     return context, folder / "cert.pem"

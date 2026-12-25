@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 8b1c32ab211a2b55990684f0327c0c92c64c2c8c
-seconds: 688
+seconds: 1092
 
 
 === Checks before anything is written
@@ -47,3 +47,58 @@ Goal difference per game: +0.61 (95% interval +0.24 to +0.99)
   (8.8 minutes)
 
 no spin on time 155M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 48, drew 32, lost 176
+Goal difference per game: -2.14 (95% interval -2.53 to -1.77)
+                                             Nexto bot 15M rows network alone at temperature 0.5  no spin on time 155M rows network alone at temperature 0.5
+  goals per game                                                                            5.60                                                        3.45
+    within 6 s of a kick-off                                                                1.47                                                        0.24
+  ball touches per minute                                                                   29.0                                                        42.2
+  flips per minute                                                                          10.2                                                         5.7
+  full boost tanks per minute                                                                2.8                                                         2.6
+  clean landings                                                                           89.7%                                                       87.1%
+  time with wheels down                                                                    73.6%                                                       77.4%
+  time driving on walls                                                                     3.4%                                                        5.3%
+  time stuck on roof or side                                                                0.4%                                                        0.6%
+  average speed (uu/s)                                                                      1433                                                        1374
+  average speed towards ball                                                                 397                                                         643
+  average boost                                                                               36                                                          40
+  (2.6 minutes)
+
+no spin on time 78M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 38, drew 26, lost 192
+Goal difference per game: -2.54 (95% interval -2.91 to -2.18)
+                                            Nexto bot 15M rows network alone at temperature 0.5  no spin on time 78M rows network alone at temperature 0.5
+  goals per game                                                                           6.04                                                       3.50
+    within 6 s of a kick-off                                                               1.56                                                       0.33
+  ball touches per minute                                                                  27.8                                                       42.5
+  flips per minute                                                                         10.3                                                        5.7
+  full boost tanks per minute                                                               2.8                                                        2.5
+  clean landings                                                                          90.1%                                                      86.3%
+  time with wheels down                                                                   73.5%                                                      78.1%
+  time driving on walls                                                                    3.6%                                                       5.4%
+  time stuck on roof or side                                                               0.4%                                                       0.5%
+  average speed (uu/s)                                                                     1435                                                       1378
+  average speed towards ball                                                                410                                                        643
+  average boost                                                                              35                                                         38
+  (2.6 minutes)
+
+no spin on time 39M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 25, drew 20, lost 211
+Goal difference per game: -3.49 (95% interval -3.88 to -3.11)
+                                            Nexto bot 15M rows network alone at temperature 0.5  no spin on time 39M rows network alone at temperature 0.5
+  goals per game                                                                           6.26                                                       2.77
+    within 6 s of a kick-off                                                               1.64                                                       0.25
+  ball touches per minute                                                                  28.4                                                       39.7
+  flips per minute                                                                         10.4                                                        5.7
+  full boost tanks per minute                                                               2.9                                                        2.4
+  clean landings                                                                          89.7%                                                      85.7%
+  time with wheels down                                                                   73.5%                                                      79.6%
+  time driving on walls                                                                    3.5%                                                       5.9%
+  time stuck on roof or side                                                               0.4%                                                       0.4%
+  average speed (uu/s)                                                                     1444                                                       1404
+  average speed towards ball                                                                405                                                        662
+  average boost                                                                              36                                                         35
+  (4.1 minutes)
+
+=== Summary
+no spin on time 155M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows lively with flicks and recorded kick-offs won 130, drew  40, lost  86, goals per game +0.61 (SE 0.19), +0.02 of it within 6 s of a kick-off
+no spin on time 155M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won  48, drew  32, lost 176, goals per game -2.14 (SE 0.20), -1.23 of it within 6 s of a kick-off
+no spin on time 78M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won  38, drew  26, lost 192, goals per game -2.54 (SE 0.19), -1.23 of it within 6 s of a kick-off
+no spin on time 39M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won  25, drew  20, lost 211, goals per game -3.49 (SE 0.19), -1.39 of it within 6 s of a kick-off

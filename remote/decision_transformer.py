@@ -159,7 +159,7 @@ def seconds_a_pass(batches, model, device, steps):
     def run(count):
         for batch in itertools.islice(table, count):
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device, dtype=torch.bfloat16):
+            with torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):  # not every processor can do it
                 logits = model(*batch.objects)
             (-(batch.soft_target_probs * logits.float().log_softmax(1).gather(1, batch.topk_ids)).sum(1).mean()).backward()
             optimizer.step()

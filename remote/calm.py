@@ -13,6 +13,8 @@ import numpy as np
 CONTACT, HAS_FLIP, JUMPING = 16, 17, 18  # of the 234 inputs
 BALL = slice(48, 54)  # ball position and speed relative to the car
 HIT = 59  # the ball has been hit since the kick-off
+HEIGHT, UP = 2, 14  # own height, and how upright the car stands
+FLICK = 19  # decisions in which a jump out of a carry may still turn into a flip
 
 
 class Calm:
@@ -23,6 +25,7 @@ class Calm:
         next decision. power: how much boost and slide odds are sharpened."""
         self.table = np.asarray(table, np.float32)
         self.jumps = self.table[:, 5] > .5
+        self.flips = self.jumps & (np.abs(self.table[:, 2:5]).max(1) > .45)
         self.fire, self.keep, self.power = fire, keep, power
         self.rng, self.rate, self.sum = np.random.default_rng(seed), {}, None
 
@@ -33,17 +36,21 @@ class Calm:
         self.rate[name] = a, b = a + odds.mean(), b + sharp.mean()
         return self.rng.random(len(odds)) < np.clip(sharp * a / max(b, 1e-9), 0, .98)
 
-    def __call__(self, odds, contact, has_flip, jumping, restart, own=None):
+    def __call__(self, odds, contact, has_flip, jumping, restart, own=None, carry=None):
         """odds [n, moves], the car's flags [n] and whether each game has just restarted. Returns controls [n, 8].
 
         own: the bot's odds before they were sharpened. When given, boost, slide and jump keep the rate
         these ask for, and only the wheel, throttle, air stick and the way of a dodge are sharper.
+        carry: where the ball lies on the car, see carrying(). People flick from there at moments that vary,
+        so no single decision has high odds of a jump and the usual rule hardly ever presses it. When given,
+        the bot's own odds add up over the whole carry instead, and after the jump those of a flip.
         """
-        n, table, jumps = len(odds), self.table, self.jumps
+        n, table, jumps, flips = len(odds), self.table, self.jumps, self.flips
         odds = np.asarray(odds, np.float64)
         own = odds if own is None else np.asarray(own, np.float64)
         if self.sum is None or self.sum.shape[1] != n:
             self.sum, self.held, self.queued, self.way = np.zeros((2, n)), np.zeros(n, bool), np.zeros(n, bool), np.zeros((n, 3))
+            self.flick, self.left, self.carried = np.zeros(n), np.zeros(n, int), np.zeros(n, bool)
         self.sum[:, restart], self.held[restart] = 0, False
         self.queued[restart | contact] = False
 
@@ -66,12 +73,26 @@ class Calm:
         self.sum = (self.sum * self.keep - np.log(np.clip(1 - press, .01, 1))) * may
         take_off, dodge = self.sum >= self.fire
         self.sum[:, take_off | dodge] = 0
+        flick = np.zeros(n, bool)  # in the air after a jump out of a carry
+        if carry is not None:
+            self.left = np.where(restart | contact, 0, np.maximum(self.left - 1, 0))
+            carry, flick = carry & contact, (self.left > 0) & has_flip & ~contact
+            self.flick[restart | (carry != self.carried)] = 0
+            chance = np.where(contact, own[:, jumps].sum(1), own[:, flips].sum(1))
+            self.flick = np.where(carry | flick, self.flick - np.log(np.clip(1 - chance, .01, 1)), 0)
+            now = self.flick >= self.fire
+            take_off, dodge = np.where(carry, now, take_off), np.where(flick, now, dodge)
+            self.flick[now], self.left[carry & now], self.sum[:, carry | flick] = 0, FLICK, 0
+            self.carried = carry
         pick = (np.log(odds[:, jumps] + 1e-12) + self.rng.gumbel(size=(n, jumps.sum()))).argmax(1)
         way = table[jumps][pick, 2:5].astype(np.float64)
+        if (flick & dodge).any():
+            sure = np.log(odds[flick & dodge][:, flips] + 1e-12)
+            way[flick & dodge] = table[flips][(sure + self.rng.gumbel(size=sure.shape)).argmax(1), 2:5]
         air = has_flip & ~contact
         luck = self.rng.random((2, n))
-        early = (luck[0] < press) & air & jumping & (np.abs(way).max(1) > .45) & ~self.held
-        hold = (luck[1] < press) & jumping & self.held
+        early = (luck[0] < press) & air & jumping & (np.abs(way).max(1) > .45) & ~self.held & ~flick
+        hold = (luck[1] < np.where(flick, own[:, jumps & ~flips].sum(1), press)) & jumping & self.held
         due = self.queued & air
         way[due] = self.way[due]
         dodge = dodge | early | due
@@ -89,6 +110,13 @@ def restarted(obs):
     """A kick-off is about to start: own car and ball both still, ball in the middle."""
     still = (np.abs(obs[:, 3:6]).max(1) < 1e-3) & (np.abs(obs[:, 51:54]).max(1) < 1e-3)
     return still & (np.abs(obs[:, 0]) < .55) & (np.abs(obs[:, 1]) > .3)
+
+
+def carrying(obs):
+    """The ball lies on the roof: car flat on the floor, ball right above it and moving along with it."""
+    ball, speed = obs[:, BALL][:, :3] * 5120, np.linalg.norm(obs[:, BALL][:, 3:], axis=1) * 2300
+    flat = (obs[:, CONTACT] > .5) & (obs[:, HEIGHT] * 2044 < 40) & (obs[:, UP] > .95)
+    return flat & (ball[:, 2] > 100) & (ball[:, 2] < 210) & (np.linalg.norm(ball[:, :2], axis=1) < 150) & (speed < 500)
 
 
 def running_up(obs):

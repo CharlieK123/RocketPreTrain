@@ -1,5 +1,15 @@
 {
-  "id": "010-decision-transformer",
-  "about": "Train the Decision Transformer and play it (about 1.5 hours), then train the best shard bot on to 155M rows and open the viewer (about 1.5 hours more)",
-  "command": ["remote/in_turn.py", "remote/decision_transformer.py", "remote/train_on.py"]
+  "id": "015-network-alone",
+  "about": "Score the shard bot by its network alone, without our kick-off recordings and rules (about 13 minutes). If the training to 155M rows isn't done yet, that goes on first",
+  "command": [
+    "remote/train_on.py",
+    "--alone"
+  ],
+  "beside": {
+    "id": "013-100-shards",
+    "about": "Download 100 more shards (about 40 GB). It asks for the two Backblaze keys first",
+    "command": [
+      "remote/get_shards.py"
+    ]
+  }
 }

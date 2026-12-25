@@ -5,8 +5,9 @@ its weights, optimiser and running mean as they were, up to PASSES passes, 155M 
 mirror, so that it doesn't learn the games by heart. Every pass takes about 5 minutes and leaves a checkpoint. The job
 can be stopped at any time: run again, it goes on after the last whole pass.
 
-Then it plays the longest trained Nexto bot and its own former self, and the viewer opens with the first of these
-matches. Nothing is downloaded or deleted. Needs the finished job 007 (clean_shards.py).
+Then it plays the longest trained Nexto bot and its own former self, all as the bot plays best (recorded kick-offs and
+flicks). Those are rules of ours that the network hasn't learned, so then it plays by its network alone, which is what
+counts for the final bot. The viewer opens with the first of the matches. Nothing is downloaded or deleted. Needs the finished job 007 (clean_shards.py).
 """
 import argparse
 import os
@@ -31,6 +32,7 @@ def main():
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--device", default="cuda")
+    p.add_argument("--alone", action="store_true", help="If it is trained already, only play the matches by the network alone. No viewer")
     args = p.parse_args()
 
     import torch
@@ -52,7 +54,7 @@ def main():
     plays = [C.with_labels(C.open_cleaned(source[0], i), source[0] / f"shard_{i:05d}.on-time") for i in range(args.shards)]
     rows = sum(shard.rows for shard in plays)
     print(f"It has made {done} of {args.passes} passes over {rows:,} rows. The rest takes about "
-          f"{(args.passes - done) * rows / SPEED / 60:.0f} minutes, the matches 10. Then the viewer opens.\n"
+          f"{(args.passes - done) * rows / SPEED / 60:.0f} minutes, the matches 25. Then the viewer opens.\n"
           "To stop, close the window. The next double-click goes on after the last whole pass.", flush=True)
     if shutil.disk_usage(data).free < 5e9:
         C.stop("less than 5 GB of the disk are free.")
@@ -71,16 +73,23 @@ def main():
     files, _ = line_up()
     nexto, new = ([name for name in files if name.startswith(kind)][-1] for kind in ("Nexto bot", "no spin on time"))
     before = next(name for name, path in files.items() if path == old[0])
-    results = C.play_all([(nexto + C.CALM, new + C.CALM), (nexto + C.STEADY, new + C.STEADY), (before + C.STEADY, new + C.STEADY)], files,
-                         args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+    alone = [(nexto + how, bot + how) for bot in (new, before) for how in (C.COOL, "")]
+    if args.alone and done == args.passes:
+        results = C.play_all(alone, files, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+        C.stage("Summary")
+        return print("\n".join(results), flush=True)
+    others = nexto + C.STEADY, nexto + C.FLICKS, before + C.FLICKS  # in job 012 the former self scored -0.85 and -1.21 against the first two
+    results = C.play_all([*((other, new + C.FLICKS) for other in others), *alone], files, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
     C.stage("Summary")
     print("\n".join(results), flush=True)
+    if args.alone:
+        return
 
     C.stage("The viewer")
     first = []
-    for how, line in zip((C.CALM, C.STEADY), results):
+    for other, line in zip(others[:2], results):
         result = " ".join(line[line.index("won "):line.index(", goals")].split())
-        first += ["--first", new + how, str(files[new]), nexto + how, str(files[nexto]), result]
+        first += ["--first", new + C.FLICKS, str(files[new]), other, str(files[nexto]), result]
     subprocess.run([sys.executable, str(Path(__file__).with_name("watch.py")), "--steps", str(args.steps), *first], check=True)
 
 

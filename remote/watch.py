@@ -80,6 +80,7 @@ def find_files(home):
 def play(names, paths, greedy, steps):
     import numpy as np
     import torch
+    from calm import BALL, FLICK, carrying
     from clean_shards import plain, player
     from nexto_bc import FPS, Match
     from rlgym.rocket_league.rlviser import RLViserRenderer
@@ -110,13 +111,20 @@ def play(names, paths, greedy, steps):
           "Press any key in THIS window to stop the match.", flush=True)
     key_pressed()  # forget keys typed while loading
     try:
-        due, step = time.perf_counter(), 0
+        due, step, carried, flips = time.perf_counter(), 0, np.full(2, -1000), np.ones(2, bool)
         while not match.done and (not steps or step < steps):
             obs = match.observation()
             controls = [bot.act(obs[k:k + 1])[0] for k, bot in enumerate(bots)]
             before = sum(match.scores)
             match.step(np.stack(controls))
             step += 1
+            # A flick: the car starts a flip soon after the ball lay on its roof, and is still under it.
+            carried[carrying(obs)] = step
+            flipping = np.array([car.is_flipping for car in match.state.cars.values()])
+            near = np.linalg.norm(obs[:, BALL][:, :3], axis=1) * 5120 < 300
+            for k in np.flatnonzero(flipping & ~flips & near & (step - carried < FLICK)):
+                score(f"FLICK by {('blue', 'orange')[k]} ")
+            flips = flipping
             if sum(match.scores) > before:
                 score("GOAL ")
             if key_pressed():

@@ -4,6 +4,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -124,6 +125,53 @@ class TestCleanShards(unittest.TestCase):
         np.testing.assert_array_equal(lively[..., 5], plain[..., 5])
         self.assertAlmostEqual(lively[..., 6].mean(), plain[..., 6].mean(), delta=.02)
         np.testing.assert_array_equal(play(1, True), plain)
+
+    def test_network_alone(self):
+        """No rule of ours changes what the network asks for, such as a jump on the way to a kick-off ball."""
+        import clean_shards as C
+        from nexto_bc import Match
+
+        m = Match()
+        m.new_game()
+        with mock.patch.dict(C._bots, {"copy": Habit([1, 0, 0, 0, 0, 1, 0, 0])}):
+            for how, jumps in (C.COOL, True), (C.SHARP, False):
+                self.assertEqual((C.player("copy" + how, {}, "cpu", 0).act(m.observation())[:, 5] > .5).all(), jumps)
+        m.close()
+
+    def test_flicks(self):
+        """A jump with 4% odds on every decision only comes if the odds add up while the ball lies on the car. A flip follows."""
+        import torch
+        from calm import CONTACT, HAS_FLIP, HEIGHT, UP
+        from clean_shards import FLICKS, LIVELY, STEADY, picking
+
+        class Dribbler(Habit):
+            def model(self, own, *_):
+                flip = int(np.abs(self.table - [0, 0, -1, 0, 0, 1, 0, 0]).sum(1).argmin())
+                odds = torch.full((len(own), len(self.table)), 1e-9)
+                odds[:, self.odds.argmax()], odds[:, flip] = 1, torch.where(own[:, CONTACT] > .5, .04, 1.)
+                return odds.log()
+
+        bot = Dribbler([1, 0, 0, 0, 0, 0, 0, 0])
+        carry = np.zeros((1, 234), np.float32)
+        carry[0, [HEIGHT, UP, CONTACT, 50]] = 17 / 2044, 1, 1, 130 / 5120  # car flat on the floor, ball 130 above it, both still
+        air = carry.copy()
+        air[0, [CONTACT, HAS_FLIP]] = 0, 1
+        for how in STEADY, LIVELY, FLICKS:
+            player = picking(bot, how, 0, False)
+            jumps = [bool(player.act(carry)[0, 5] > .5) for _ in range(30)]
+            self.assertEqual(any(jumps), how == FLICKS)
+            if how == FLICKS:
+                self.assertEqual(jumps.index(True), 17)  # the odds of a jump within 18 decisions are over half
+                player = picking(bot, how, 0, False)
+                while player.act(carry)[0, 5] < .5:
+                    pass
+                presses = [player.act(air)[0] for _ in range(4)]
+                first = next(k for k, u in enumerate(presses) if u[5] > .5)
+                self.assertIn(first, (1, 2))  # the button comes up first
+                self.assertLess(presses[first][2], -.45)  # a flip, forwards
+        carry[0, 50] = 400 / 5120  # the ball is in the air above the car
+        player = picking(bot, FLICKS, 0, False)
+        self.assertFalse(any(player.act(carry)[0, 5] > .5 for _ in range(60)))
 
     def test_recorded_kick_offs(self):
         """From all five starting spots both cars drive a person's run-up to the ball. Then the bot takes over."""

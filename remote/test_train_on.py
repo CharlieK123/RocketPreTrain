@@ -67,10 +67,14 @@ class TestTrainOn(unittest.TestCase):
             elif not (Path.home() / "rocket_league_BC/RocketBC/rlviser.exe").is_file():
                 self.skipTest("RocketBC is not here")
 
-            def start(script, *args, code=0):
-                done = subprocess.run([sys.executable, str(REPO / "remote" / script), "--device", "cpu", "--workers", "2", "--games", "4",
-                                       "--steps", str(STEPS), *args], cwd=root, env=env, text=True, encoding="utf-8", input="q\n",
-                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+            def played(out):
+                summary = out.split("=== Summary")[1].split("=== The viewer")[0].strip().splitlines()
+                return [tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in summary]
+
+            def run(passes, *more, code=0):
+                done = subprocess.run([sys.executable, str(REPO / "remote/train_on.py"), "--device", "cpu", "--workers", "2", "--games", "4",
+                                       "--shards", "1", "--steps", str(STEPS), "--passes", str(passes), *more], cwd=root, env=env, text=True,
+                                      encoding="utf-8", input="q\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
                 print(done.stdout)
                 self.assertEqual(done.returncode, code)
                 return done.stdout
@@ -85,7 +89,7 @@ class TestTrainOn(unittest.TestCase):
 
             make_pc(root)
             inner, nexto = root / "RocketPreTrain", root / "checkpoints/nexto_exact"
-            self.assertIn("needs the finished job 007", run(5, 1))
+            self.assertIn("needs the finished job 007", run(5, code=1))
             _, plays = finish_first_job(inner / "data")
             prefix = inner / "checkpoint_v4_no-spin-on-time_cccc-lead21-mean"
             Path(f"{prefix}_4.pt").unlink()
@@ -112,10 +116,13 @@ class TestTrainOn(unittest.TestCase):
             out = run(5)
             self.assertIn("It has made 4 of 5 passes", out)
             self.assertIn("Training: passes 5 to 5", out)
-            self.assertEqual(played(out), [(NEW + " calm", NEXTO + " calm"), (NEW + " steady", NEXTO + " steady"), (NEW + " steady", FORMER + " steady")])
-            self.assertIn(f"BLUE = {NEW} calm    ORANGE = {NEXTO} calm", out)
-            for number, how in (1, "calm"), (2, "steady"):
-                self.assertRegex(out, rf" {number}  {NEW} {how} \(blue\) vs {NEXTO} {how} \(orange\). In 256 games blue won \d+, drew \d+, lost \d+\n")
+            flicks = " lively with flicks and recorded kick-offs"
+            alone = [(bot + how, NEXTO + how) for bot in (NEW, FORMER) for how in (" network alone at temperature 0.5", "")]
+            self.assertEqual(played(out),
+                             [(NEW + flicks, NEXTO + " steady"), (NEW + flicks, NEXTO + flicks), (NEW + flicks, FORMER + flicks), *alone])
+            self.assertIn(f"BLUE = {NEW}{flicks}    ORANGE = {NEXTO} steady", out)
+            for number, how in (1, " steady"), (2, flicks):
+                self.assertRegex(out, rf" {number}  {NEW}{flicks} \(blue\) vs {NEXTO}{how} \(orange\). In 256 games blue won \d+, drew \d+, lost \d+\n")
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
             self.assertEqual([p.name for p in after.keys() - before.keys()], [f"{prefix.name}_5.pt"])
@@ -129,18 +136,10 @@ class TestTrainOn(unittest.TestCase):
             steps = [int(torch.load(f"{prefix}_{k}.pt", weights_only=True)["optimizer"]["state"][0]["step"]) for k in (4, 5, 6)]
             self.assertEqual(steps[2] - steps[1], steps[1] - steps[0])
 
-            out = start("kick_off_check.py", "--count", "32")
-            for a, b in (NEW + " steady", NEXTO + " steady"), (NEW + KICKS, NEXTO + " steady"), (NEXTO + " steady", NEW + KICKS):
-                table = out.split(f"\n{a}, against {b}\n")[1].splitlines()[1:]
-                rows = [line.split("%")[0].split()[-2] for line in table[:next(i for i, line in enumerate(table) if "all" in line) + 1]]
-                self.assertEqual(int(rows[-1]), 32)
-                self.assertEqual(sum(map(int, rows[:-1])), 32)
-                if KICKS in a:
-                    self.assertRegex(table[len(rows) - 1], r"all +32 +\d+% +0% +- +100%")  # it never stops and always flips
-            lively = " lively and recorded kick-offs"
-            self.assertEqual(played(out), [(NEW + lively, NEXTO + lively), (NEW + KICKS, NEXTO + KICKS), (NEW + KICKS, NEXTO + " steady"),
-                                           (NEW + lively, NEW + KICKS)])
-            self.assertIn(f"BLUE = {NEW}{lively}    ORANGE = {NEXTO}{lively}", out)
+            out = run(6, "--alone")  # trained already: only the matches without our rules, and no viewer
+            self.assertNotIn("Training: ", out)
+            self.assertNotIn("=== The viewer", out)
+            self.assertEqual(played(out), alone)
             self.assertEqual(hashes(root), last)
 
 

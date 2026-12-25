@@ -1,0 +1,52 @@
+status: ok
+exit code: 0
+code: 2576116efce89c8186fb33dc139e8d681e34fb04
+seconds: 146
+
+
+=== Checks before anything is written
+
+=== Rows each bot learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Does it still get better on games it has never seen?
+First 40 games of shards [0, 1, 2, 3], which it learned from, and of shards [10, 11, 12, 13], which it has never seen. 329,268 and 334,899 good plays. A lower loss is better.
+
+                              its own games      new games
+                              loss    agreed    loss    agreed
+no spin on time 10M rows      3.3147  27.3%     3.3269  27.1%
+no spin on time 19M rows      3.2298  28.8%     3.2576  28.2%
+no spin on time 29M rows      3.1764  29.7%     3.2266  28.8%
+no spin on time 39M rows      3.1321  30.4%     3.2128  29.0%
+no spin on time 49M rows      3.1718  29.2%     3.2486  28.1%
+no spin on time 58M rows      3.1738  28.9%     3.2558  27.7%
+no spin on time 68M rows      3.1621  28.9%     3.2542  27.6%
+no spin on time 78M rows      3.1464  29.1%     3.2531  27.6%
+no spin on time 87M rows      3.1299  29.4%     3.2531  27.7%
+no spin on time 97M rows      3.1156  29.6%     3.2541  27.6%
+no spin on time 107M rows     3.1005  29.9%     3.2566  27.6%
+no spin on time 117M rows     3.0869  30.1%     3.2601  27.6%
+no spin on time 126M rows     3.0735  30.3%     3.2645  27.6%
+no spin on time 136M rows     3.0622  30.5%     3.2684  27.6%
+no spin on time 146M rows     3.0476  30.8%     3.2728  27.6%
+no spin on time 155M rows     3.0377  30.9%     3.2780  27.5%
+
+Lowest loss on new games: no spin on time 39M rows. (2.3 minutes)

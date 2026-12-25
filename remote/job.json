@@ -1,9 +1,8 @@
 {
-  "id": "015-network-alone",
-  "about": "The 39M, 78M and 155M bots by their network alone, without our kick-off recordings and rules (about 25 minutes)",
+  "id": "013-100-shards",
+  "about": "Download 100 more shards (done)",
   "command": [
-    "remote/train_on.py",
-    "--alone"
+    "remote/get_shards.py"
   ],
   "beside": {
     "id": "016-new-games",

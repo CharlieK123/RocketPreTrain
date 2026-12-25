@@ -5,7 +5,21 @@
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: copies of people from the ten shards (25 Dec 2026)
+## Latest result: recorded kick-offs and livelier picking (25 Dec 2026)
+Runs `009-watch-longest` (`b68e3ea`) and `012-score-flicks` (`remote/kick_off_check.py`, `8192fb2`), logs in `results/` on `claude/pc-results`. "no spin on time" after 39M rows (`..._5d25-lead21-mean_4.pt`) against the exact Nexto BC bot after epoch 3 (15M rows), 256 games a match. The weights are the same in every line, only the way the moves are picked differs:
+
+| Human copy picks | Nexto bot picks | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off |
+|---|---|---|---|---|
+| steady | steady | 12-14-230 | -3.89 (0.18) | -1.12 |
+| steady, recorded kick-offs | steady | 49-39-168 | -1.82 (0.18) | +0.19 |
+| lively with flicks, recorded kick-offs | steady | 89-35-132 | -0.85 (0.20) | +0.22 |
+| lively with flicks, recorded kick-offs | the same way | 61-39-156 | -1.21 (0.16) | -0.01 |
+
+- **Recorded kick-offs** (`remote/kick_offs.py`): until the ball has been hit the bot drives a recorded run-up of a person. Without them the bot stopped before the ball in 60% of the side, 39% of the off-centre and 1% of the centre kick-offs (512 kick-offs, slower than 500 after having been faster than 800). The old rule kept it from jumping and held full throttle only until 1,000 units before the ball.
+- **Lively** (`remote/calm.py`, `own`): wheel, throttle, air stick and flip direction come from squared odds, but boost, slide and jumps come as often as the bot's own odds ask for. **Flicks** (`carry`): while the ball lies on the roof the odds of a jump add up until it comes, then those of a flip.
+- Limits: the run-ups are replayed, not learned. How much lively and the flicks win separately wasn't measured on the PC. The human copy has read 2.6 times as many rows as the Nexto bot. One training run of each.
+
+## Copies of people from the ten shards (25 Dec 2026)
 Run `007-human-copies` (`remote/clean_shards.py`, code `fd1e3b1`, log in `results/` on branch `claude/pc-results`, 4.5 hours). Six new bots, each trained on the same ten shards (seed 67, 38.8M row reads, about 20 minutes) with corrected orientation. 256 headless five-minute games per match, sides swapped. The bots pick their moves in one of three ways: "calm" and "steady" press a button only when it is likely enough (`remote/calm.py`, steady works on squared odds), "sharp" draws at temperature 0.5. Checkpoints: `checkpoint_v4_<bot>_5d25-lead21-mean_<pass>.pt` in the nested folder. They hold the last weights (`model`) and their running mean (`average`), and matches use the mean unless a name says "last".
 
 **The best human copy, "no spin on time", beats the exact Nexto BC bot when both pick the same way.** It learns from the best quarter of the plays (four passes) with V2 labels on their own row, and doesn't see its own turn rates.

@@ -4,14 +4,5 @@
   "command": [
     "remote/all_improvements.py"
   ],
-  "repeat": true,
-  "beside": {
-    "id": "022-loss-check",
-    "about": "Did the new bot learn its games by heart? One minute, then the matches that are still missing, if any",
-    "command": [
-      "remote/in_turn.py",
-      "remote/first_touch.py",
-      "remote/all_improvements.py --scores --workers 6"
-    ]
-  }
+  "repeat": true
 }

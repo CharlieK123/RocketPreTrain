@@ -18,7 +18,15 @@ Jobs `020-all-improvements` and `021-all-improvements-scores` (code `f069c76`, `
 
 - **Most of the lead comes from the kick-offs**, which it learned. In open play the two are about even, and with recorded kick-offs on both sides it's a draw.
 - **Playing style** (network alone against the Nexto bot, in brackets what 8 of 10 people do): full boost tanks 3.7 a minute (3.2 to 5.3), shots on goal 2.9 (1.9 to 4.3). Still unlike people: within 250 units of the ball 17% of the time (6 to 12%), flips 7.7 a minute (10 to 15), touches off the ground 31% (49 to 71%), boost used 318 a minute (433 to 567). A touch speeds the ball towards the goal by 294, the Nexto bot's by 648. Charlie sees the same: it dribbles all the time, slows down towards the goal, and its flicks don't work.
-- **The loss on unseen games that the job prints rose** from quarter to quarter: 3.66, 3.83, 4.14, 4.76, while the training loss fell to 2.95. The likely cause is the check: it also counts the rows before the first touch, about 8%, where the bot learned other kick-offs than these replays have. Lab bots with this recipe show the same rise there and none after the first touch. `remote/first_touch.py` counts both apart. Not measured on the PC yet (job `022-loss-check`).
+- **It didn't learn its games by heart** (job `022-loss-check`, `remote/first_touch.py`, code `eebfa4f`). The loss on unseen games that job 020 printed rose from quarter to quarter, 3.66, 3.83, 4.14, 4.76. That number also counted the rows before the first touch, 8%, where the bot learned other kick-offs than these replays have. Counted apart, 377,000 rows after the first touch each from shard 0, which all three learned from, and shard 10, which none has seen:
+
+| Bot | Loss in shard 0 | Loss in shard 10 | Before the first touch, shard 10 |
+|---|---|---|---|
+| all improvements, 39M rows | 3.155 | 3.243 | 22.45 |
+| no spin on time, 39M rows | 3.189 | 3.267 | 3.34 |
+| no spin on time, 155M rows | 3.104 | 3.335 | 3.37 |
+
+  Compare the gap within a bot, not the bots with each other: only the new one is told of the next full tank, from later rows.
 - Limits: 2.6 times as many rows as the Nexto bot. One training run. The parts of the recipe weren't separated on the PC. The full tank that the bot is told of in training comes from later rows, in play a small network draws it.
 - In job 021 clean_shards.py warned "invalid value encountered in divide". The rule against jumps before a kick-off left a bot that was sure of a jump nothing to choose from. With recorded kick-offs that changes nothing, "steady" stopped jumping and boosting. Fixed in `45a3bb7`.
 

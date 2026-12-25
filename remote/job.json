@@ -1,8 +1,22 @@
 {
-  "id": "020-all-improvements",
-  "about": "Watch the bot with every improvement so far play the Nexto bot",
+  "id": "023-smooth",
+  "about": "Ten-shard trial: a bot that learns from steadier places of cars and ball (about 40 minutes), then watch it play. Please leave both windows open",
   "command": [
-    "remote/all_improvements.py"
+    "remote/all_improvements.py",
+    "--fix",
+    "smooth"
   ],
-  "repeat": true
+  "repeat": true,
+  "beside": {
+    "id": "024-smooth-scores",
+    "about": "Waits for that training, then plays the new bot's matches against the Nexto bot and last night's bot, about 20 minutes. You can watch meanwhile",
+    "command": [
+      "remote/all_improvements.py",
+      "--fix",
+      "smooth",
+      "--scores",
+      "--workers",
+      "6"
+    ]
+  }
 }

@@ -33,6 +33,7 @@ class Bot:
             raise ValueError(f"{path}: {actions} outputs but {len(self.table)} actions")
         self.model.load_state_dict(saved["model"] if last else saved.get("average", saved["model"]), strict=True)
         self.device, self.greedy = device, greedy
+        self.tanks = saved.get("tanks")  # the small network that goes with the bot, see remote/tanks.py
 
     @torch.inference_mode()
     def act(self, obs):

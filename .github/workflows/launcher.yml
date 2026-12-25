@@ -72,6 +72,24 @@ jobs:
           python-version: "3.12"
       - run: pip install "numpy<2" torch zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: python remote/test_prepare_shards.py
+  improvements:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1 rlviser-py
+      - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
+        shell: bash
+      - run: python remote/test_all_improvements.py
+      - if: "!cancelled()"
+        run: python remote/test_learned_kick_offs.py
+      - if: "!cancelled()"
+        run: python remote/test_flips.py
+      - if: "!cancelled()"
+        run: python remote/test_sight.py
   all:
     runs-on: windows-latest
     timeout-minutes: 30

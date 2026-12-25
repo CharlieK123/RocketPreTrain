@@ -84,13 +84,15 @@ def unfold(x):
     return torch.cat([x[:, :64], pads.flatten(1)], 1)
 
 
-def tell(x, tank, span, good=0, yaw=False):
+def tell(x, tank, span, good=0, yaw=False, air=True):
     """A copy of rows [n, 234] as these bots see them. tank, span: both plans, as for errand.tell and touch.tell.
+    air: whether they see how fast they turn while their wheels are up, instead of the way to a tank.
     yaw: whether they also see how fast they turn to the side while their wheels are down."""
     y, up = touch.tell(errand.tell(x, tank), span), x[:, CONTACT] < .5
     y[:, HOW_GOOD] = good
-    for i in errand.FREE:
-        y[up, i] = x[up, i]
+    if air:
+        for i in errand.FREE:
+            y[up, i] = x[up, i]
     if yaw:  # the plans leave that input alone
         y[:, errand.FREE[-1]] = x[:, errand.FREE[-1]]
     return y
@@ -101,12 +103,12 @@ class Plays:
     plans: whether it is told both plans, or a pair, whether it is told the way to a full tank and the next touch.
     graded: whether it is told how good each play was.
     near: how many times a pass shows the plays near the ball. The others come once, and `rows` counts all of them once.
-    yaw: as for tell. pieces: a pass takes this many epochs, for a checkpoint after each. `rows` are those of a whole pass."""
+    yaw, air: as for tell. pieces: a pass takes this many epochs, for a checkpoint after each. `rows` are those of a whole pass."""
 
-    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, pieces=1):
+    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, air=True, pieces=1):
         self.best, self.graded, self.size, self.device, self.seed = best, graded, size, device, seed
         self.plans = plans if isinstance(plans, tuple) else (plans, plans)
-        self.near, self.yaw, self.pieces = near, yaw, pieces
+        self.near, self.yaw, self.air, self.pieces = near, yaw, air, pieces
         self.shards, self.rows, self.parts = len(folders), 0, []
         for folder in folders:
             about = json.loads((folder / "manifest.json").read_text())
@@ -139,6 +141,6 @@ class Plays:
 
     def batch(self, inputs, moves, odds, tank, span, good):
         tank, span = (plan if told else torch.full_like(plan, -1) for told, plan in zip(self.plans, (tank, span)))
-        x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0, self.yaw)
+        x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0, self.yaw, self.air)
         moves = moves.long()
         return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)

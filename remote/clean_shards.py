@@ -421,6 +421,12 @@ def open_bot(name, path, device):
     bot.plans = ["plans" in name or plan in name or decision for plan in ("boost plan", "touch plan")]
     bot.good = .75 if "all plays" in name or decision else 0  # it learned from good and bad plays, and always plays the good kind
     bot.yaw = mix and "wheels" in name
+    bot.air = not bot.tanks
+    if bot.tanks:  # all_improvements.py: it is told of full tanks only, and never sees how fast it turns
+        from errand import ErrandNet
+        net = ErrandNet()
+        net.load_state_dict(bot.tanks)
+        bot.told, bot.plans, bot.tanks = True, [True, False], net.eval()
     return bot
 
 
@@ -445,11 +451,12 @@ def picking(bot, how, seed, wait, drive=True):
     from compare_bots import DIMS
     from every_play import tell
     from kick_offs import KickOffs
+    from tanks import Tanks
 
     class Player:
         pick, rng, kick_off = Calm(bot.table, seed=seed), np.random.default_rng(seed), KickOffs(seed)
         if bot.told:
-            plans = errand.Errands(device=bot.device), touch.Touches(device=bot.device)
+            plans = Tanks(bot.tanks, seed, bot.device) if bot.tanks else errand.Errands(device=bot.device), touch.Touches(device=bot.device)
         not_yet = pick.jumps | (drive & (bot.table[:, 0] < .99))
         look = bot.model.for_a_match() if hasattr(bot.model, "for_a_match") else bot.model  # one memory per match
 
@@ -458,7 +465,7 @@ def picking(bot, how, seed, wait, drive=True):
             seen, new = obs, restarted(obs)
             if bot.told:
                 tank, span = (plan(obs, new) if told else np.full(len(obs), -1) for told, plan in zip(bot.plans, self.plans))
-                seen = tell(obs, tank, span, bot.good, bot.yaw)
+                seen = tell(obs, tank, span, bot.good, bot.yaw, bot.air)
             odds = self.look(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0

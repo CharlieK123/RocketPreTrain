@@ -39,12 +39,13 @@ KINDS = "all shards no plan", "all shards both plans"
 def foresight(path, batches):
     """How well a bot foresees what people do: its loss, and how often its likeliest move is theirs."""
     import torch
-    from main import Model
+    from model.light import network_of
 
     batches = list(batches)
     device = batches[0].top1.device
-    model = Model()
-    model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True)["average"])
+    weights = torch.load(path, map_location="cpu", weights_only=True)["average"]
+    model = network_of(weights)
+    model.load_state_dict(weights)
     model.to(device).eval()
     loss = same = 0
     with torch.inference_mode():

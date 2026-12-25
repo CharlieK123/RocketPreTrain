@@ -103,9 +103,9 @@ class TestSameTraining(unittest.TestCase):
 
     def test_in_turn(self):
         """A job that fails doesn't keep the next one from running."""
-        def run(*jobs):
+        def run(*jobs, **env):
             r = subprocess.run([sys.executable, str(REPO / "remote/in_turn.py"), *jobs], text=True, encoding="utf-8", stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, env={**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"})
+                               stderr=subprocess.STDOUT, env={**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1", **env})
             return r.returncode, r.stdout
         good, bad = "remote/same_training.py --help", "remote/more_shards.py --shards many"
         code, out = run(bad, good)
@@ -113,6 +113,16 @@ class TestSameTraining(unittest.TestCase):
         self.assertLess(out.index("invalid int value"), out.index("--rounds"))
         self.assertIn(f"Failed: {bad}\n", out)
         self.assertEqual(run(good)[0], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:  # one that fails late is started again, one that fails at once isn't
+            job = Path(tmp) / "job.py"
+            for seconds, tries, end in ("0", 3, 0), ("600", 1, 1):
+                job.write_text("import sys\nfrom pathlib import Path\nf = Path(__file__).with_suffix('.txt')\n"
+                               "n = len(f.read_text()) if f.exists() else 0\nf.write_text('x' * (n + 1))\nsys.exit(3 * (n < 2))\n")
+                job.with_suffix(".txt").unlink(missing_ok=True)
+                code, out = run(str(job), CLAUDE_AGAIN_SECONDS=seconds)
+                self.assertEqual((code, len(job.with_suffix(".txt").read_text())), (end, tries))
+                self.assertEqual(out.count("It goes on from where it was"), tries - 1)
 
     def run_job(self, root, *args, code=0):
         small = f"--ten 1 --plans .002 --rows {ROWS} --games 64 --steps 6 --workers 2 --reserve -6 --device cpu".split()

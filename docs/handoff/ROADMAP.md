@@ -3,9 +3,9 @@
 Goal: establish why human replay BC is substantially worse than the strong exact Nexto baseline and whether pretraining accelerates PPO. This is a proposed experiment plan, not a claim tests have already run. Prioritise causal comparisons over bigger models.
 
 **Update 2026-12-25:** the plan since Charlie's direction of 24 Dec: copies of people from the shards, no Nexto labels, no self-play yet. The Nexto bot is the yardstick, and bots are scored by their network alone, without our picking rules (Charlie, 25 Dec). Next, in this order:
-1. `remote/all_improvements.py` (jobs 020 and 021): every change that won with small bots in one bot, on the ten shards and 39M rows. To beat: -3.49 goals a game against the Nexto bot after 15M rows.
-2. `remote/all_improvements.py --all`: the same recipe on 109 shards, six passes, one night. Charlie wants it on 26 Dec. Look at the scores of 1 first, and tell Charlie before it's queued.
-3. What Charlie saw and still wants better: flicks when it dribbles close to the goal, aerials, challenges. Learned, not as rules.
+1. Done: `remote/all_improvements.py` (jobs 020 and 021), every change that won with small bots in one bot, on the ten shards and 39M rows. It beats the Nexto bot after 15M rows by 0.79 goals a game, the bot before it lost by 3.49.
+2. The dribbling (Charlie, 25 Dec): it always dribbles, slows down towards the goal, and its flicks don't work. Learned, not as rules. The fix goes into the big run. Also anything else that loses performance.
+3. `remote/all_improvements.py --all`: the recipe on 109 shards, six passes, one night. Only after 2 and Charlie's go. The ten-shard bot didn't learn its games by heart (job 022), so passes, rate and network stay.
 4. No self-play until the supervised bots are settled (Charlie, 24 Dec).
 
 Dropped or replaced: the Decision Transformer (tested in the lab, worse), `remote/same_training.py` and `remote/more_shards.py` (not run, 2 has their best parts), a memory or past inputs, AlphaStar's plan input and hold times.

@@ -1,5 +1,6 @@
 """Run all_improvements.py on a small copy of the PC: rows, kick-offs, both networks, matches, the viewer, and a job that was stopped."""
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -173,9 +174,9 @@ class SmallPC:
             state["step"] = torch.tensor(float(rows // 2048))
         torch.save(saved, path)
 
-    def start(self, *more, quiet=False):
+    def start(self, *more, out=subprocess.PIPE):
         return subprocess.Popen([*self.command, *more], cwd=self.root, env=self.env, text=True, encoding="utf-8", stdin=subprocess.PIPE,
-                                stdout=subprocess.DEVNULL if quiet else subprocess.PIPE, stderr=subprocess.STDOUT)
+                                stdout=out, stderr=subprocess.STDOUT)
 
     def run(self, *more, code=0):
         job = self.start(*more)
@@ -187,20 +188,24 @@ class SmallPC:
 
     def stop_after(self, checkpoint, *more):
         """Start the job, and close its window as soon as this checkpoint is there."""
-        job, end = self.start(*more, quiet=True), time.monotonic() + 600
-        while not checkpoint.exists() and time.monotonic() < end and job.poll() is None:
-            time.sleep(.05)
-        job.kill()
-        job.wait()
-        if not checkpoint.exists():
-            raise AssertionError(f"{checkpoint.name} was never written")
+        with tempfile.TemporaryFile() as out:
+            job, end = self.start(*more, out=out), time.monotonic() + 600
+            while not checkpoint.exists() and time.monotonic() < end and job.poll() is None:
+                time.sleep(.05)
+            ended = job.poll()
+            job.kill()
+            job.wait()
+            if not checkpoint.exists():
+                out.seek(0)
+                print(out.read().decode("utf-8", "replace"))
+                raise AssertionError(f"{checkpoint.name} was never written, exit code {ended}, {platform.processor()}")
         time.sleep(1)
 
     def files(self):
         return {name: content for name, content in hashes(self.root).items() if name.suffix != ".alive"}
 
     def trained(self):
-        return sorted(p.name.removeprefix("checkpoint_v4_all-improvements_") for p in self.inner.glob("checkpoint_v4_all*"))
+        return sorted(p.name.removeprefix("checkpoint_v4_all-improvements")[1:] for p in self.inner.glob("checkpoint_v4_all*"))
 
 
 def played(out):
@@ -253,6 +258,22 @@ class TestAllImprovements(unittest.TestCase):
             self.assertNotIn("Training: ", out)
             self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
             self.assertNotIn("=== Matches", pc.run("--scores"))
+            self.assertEqual(pc.files(), after)
+
+            out = pc.run("--fix", "dribbles")  # a change on trial leaves the bot without it alone, and meets it
+            self.assertIn("4 of 4 quarters", out)
+            self.assertEqual(pc.trained(), ["2-mean_4.pt", "dribbles_2-mean_4.pt"])
+            fixed = NEW.replace(" improvements ", " improvements dribbles ")
+            self.assertIn(f"3  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
+            files = pc.files()
+            self.assertEqual({k: files[k] for k in after}, after)
+            after = files
+
+            check = subprocess.run([sys.executable, str(REPO / "remote/first_touch.py"), "--device", "cpu", "--shards", "2"], cwd=pc.root, env=pc.env,
+                                   text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+            print(check.stdout)
+            self.assertEqual(check.returncode, 0)
+            self.assertRegex(check.stdout, r"all improvements +never seen +loss +\d+\.\d+, agreed +\d+\.\d%   loss \d+\.\d+")
             self.assertEqual(pc.files(), after)
 
     def test_all_shards(self):

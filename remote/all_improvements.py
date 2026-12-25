@@ -103,24 +103,16 @@ def new_network(plays, device):
 
 
 def foresight(path, batches):
-    """How well a bot foresees what people do: its loss, and how often its likeliest move is theirs."""
+    """How well a bot foresees what people do, in rows before the first touch of a kick-off ball and in those after it."""
     import torch
+    from first_touch import losses
     from model.light import network_of
 
     batches = list(batches)
-    device = batches[0].top1.device
     weights = torch.load(path, map_location="cpu", weights_only=True)["average"]
     model = network_of(weights)
     model.load_state_dict(weights)
-    model.to(device).eval()
-    loss = same = 0
-    with torch.inference_mode():
-        for batch in batches:
-            odds = model(*batch.objects).float().log_softmax(-1)
-            loss -= float((batch.soft_target_probs * odds.gather(-1, batch.topk_ids)).sum())
-            same += int((odds.argmax(-1) == batch.top1).sum())
-    rows = sum(len(batch.top1) for batch in batches)
-    return loss / rows, same / rows
+    return losses(model.to(batches[0].top1.device).eval(), batches)
 
 
 def try_out(train, plays, muon, steps):
@@ -208,9 +200,10 @@ def train(args, data, prefix, paths):
     for n in range(done, len(paths)):
         start = time.monotonic()
         run(n + 1, lessons(plays, size, PIECES if args.all else 1), prefix, muon, go_on=paths[n - 1] if n else None)
-        loss, same = foresight(paths[n], itertools.islice(check(0), 64))
+        (kick_offs, *_), (loss, same, _) = foresight(paths[n], itertools.islice(check(0), 64))
         print(f"{n + 1} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
-              f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time.", flush=True)
+              f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time. On the way to a kick-off ball the loss is {kick_offs:.2f}. "
+              f"That one may rise, because it learns other kick-offs than these.", flush=True)
         if n and (not args.all or n % PIECES):
             paths[n - 1].unlink()
 
@@ -235,17 +228,18 @@ def wait_for(checkpoint, alive):
         time.sleep(2)
 
 
-def title(path):
+def title(path, name=NAME):
     """A bot of this file by a name that says what it learned from."""
     import torch
     shards = torch.load(path, map_location="cpu", weights_only=True).get("shards")
-    return f"{NAME}{f' {len(shards)} shards' if shards else ''} {rows_seen(path) / 1e6:.0f}M rows"
+    return f"{name}{f' {len(shards)} shards' if shards else ''} {rows_seen(path) / 1e6:.0f}M rows"
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--all", action="store_true", help="Learn from all shards but one, for a night, instead of from the first ten")
     p.add_argument("--scores", action="store_true", help="No training and no viewer: wait for the bot, then play its matches")
+    p.add_argument("--fix", default="", help="The name of a change on trial. The bot gets it too, and is compared with the ten-shard bot without the change")
     p.add_argument("--passes", type=int, default=PASSES, help="With --all: how many times it sees the best plays")
     p.add_argument("--fewest", type=int, default=FEWEST, help="With --all: how many shards it needs")
     p.add_argument("--shards", type=int, default=SHARDS, help="It learns from the shards before this one, or with --all from all others. This one checks it")
@@ -267,12 +261,13 @@ def main():
     if not before:
         C.stop("the bot that this one is compared with is missing (no spin on time after 4 passes, job 007).")
 
-    def checkpoints(what, count):
-        return [home / f"checkpoint_v4_{NAME.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
+    def checkpoints(name, what, count):
+        return [home / f"checkpoint_v4_{name.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
 
-    paths = checkpoints("all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
-    ten = checkpoints(args.shards, PIECES)[-1]
-    if args.all and ten.exists():
+    name = f"{NAME} {args.fix}".strip()
+    paths = checkpoints(name, "all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
+    ten = checkpoints(NAME, args.shards, PIECES)[-1]
+    if ten != paths[-1] and ten.exists():
         before = title(ten)
         files[before] = ten
     alive = home / "all_improvements.alive"
@@ -285,7 +280,7 @@ def main():
         results = []
         for path in paths[PIECES - 1::PIECES]:  # after each pass, and without --all only at the end
             wait_for(path, alive)
-            new = title(path)
+            new = title(path, name)
             files[new] = path
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
             results += [r["line"] for r in book.play(bouts(new)[:None if path == paths[-1] else 1], args.games)]
@@ -298,7 +293,7 @@ def main():
     if not paths[-1].exists():
         train(args, data, str(paths[-1]).removesuffix(f"_{len(paths)}.pt"), paths)
     C.stage("The viewer")
-    new = title(paths[-1])
+    new = title(paths[-1], name)
     files[new] = paths[-1]
     pairs = [*bouts(new), (nexto + C.STEADY, new + C.STEADY)]
     first = [x for theirs, ours in pairs for x in ("--first", ours, str(files[C.plain(ours)]), theirs, str(files[C.plain(theirs)]), "")]

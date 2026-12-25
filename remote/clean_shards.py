@@ -466,9 +466,10 @@ def picking(bot, how, seed, wait, drive=True):
             if bot.told:
                 tank, span = (plan(obs, new) if told else np.full(len(obs), -1) for told, plan in zip(bot.plans, self.plans))
                 seen = tell(obs, tank, span, bot.good, bot.yaw, bot.air)
-            odds = self.look(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
-            if wait:
-                odds[np.ix_(running_up(obs), self.not_yet)] = 0
+            logits = self.look(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float()
+            if wait:  # before the softmax: a bot that is quite sure of a jump would have no odds left for anything else
+                logits = logits.masked_fill(torch.from_numpy(np.outer(running_up(obs), self.not_yet)).to(logits.device), -torch.inf)
+            odds = logits.softmax(-1).cpu().numpy()
             if how in (SHARP, COOL):
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
             own = odds if how in (LIVELY, FLICKS) else None

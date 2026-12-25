@@ -224,6 +224,27 @@ class TestCleanShards(unittest.TestCase):
             self.assertTrue(all(torch.equal(plays[k], v) for k, v in saved[weights].items()))
         self.assertFalse(all(torch.equal(v, saved["model"][k]) for k, v in saved["average"].items()))
 
+    def test_sure_of_a_jump(self):
+        """A bot that wants nothing but a jump on its way to a kick-off ball drives there, and plays normally after it."""
+        import bc_loader as L
+        from calm import BALL, CONTACT, HAS_FLIP, HIT
+        from clean_shards import FLICKS, LIVELY, STEADY, picking
+
+        sure = Habit([1, 0, -1, 0, 0, 1, 1, 0])
+        sure.odds = (sure.odds * 10).where(sure.odds < 2, 300.)
+        obs = np.zeros((4, 234), np.float32)
+        obs[:, [CONTACT, HAS_FLIP]], obs[:, BALL.start] = 1, .5
+        for how in STEADY, LIVELY, FLICKS:
+            bot = picking(sure, how, 0, True)
+            with np.errstate(all="raise", under="ignore"):
+                before = [bot.act(obs) for _ in range(5)]
+                obs[:, HIT] = 1
+                after = [bot.act(obs) for _ in range(5)]
+                obs[:, HIT] = 0
+            self.assertTrue((np.stack(before)[..., 0] == 1).all() and (np.stack(before)[..., 5] == 0).all(), how)
+            self.assertTrue((np.stack(after)[..., 5] == 1).any(0).all(), how)
+        self.assertGreater(L.load_action_table()[sure.odds.argmax(), 5], .5)
+
     def test_average(self):
         """The mean of the weights follows its formula and leaves the training alone."""
         import torch

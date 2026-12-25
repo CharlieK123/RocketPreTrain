@@ -13,7 +13,9 @@ import torch
 def orthogonal(update, steps=5):
     """Roughly the nearest matrices with all directions equally long, by Newton-Schulz steps. update [n, rows, columns]."""
     wide = update if update.shape[1] <= update.shape[2] else update.mT
-    x = (wide / (wide.norm(dim=(1, 2), keepdim=True) + 1e-7)).to(torch.bfloat16)
+    x = wide / (wide.norm(dim=(1, 2), keepdim=True) + 1e-7)
+    if x.is_cuda:  # on some processors PyTorch for Windows dies of an illegal instruction in half precision
+        x = x.to(torch.bfloat16)
     for _ in range(steps):
         square = x @ x.mT
         x = 3.4445 * x + (-4.7750 * square + 2.0315 * square @ square) @ x

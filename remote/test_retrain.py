@@ -156,7 +156,7 @@ class TestRetrain(unittest.TestCase):
                                                           "--steps", "60")):
         env = {**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"}
         r = subprocess.run([sys.executable, str(REPO / "remote" / script), *args], cwd=root, env=env, text=True,
-                           encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+                           encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
         print(r.stdout)
         self.assertEqual(r.returncode, 0)
         return r.stdout

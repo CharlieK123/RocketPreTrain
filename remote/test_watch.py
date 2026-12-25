@@ -31,13 +31,21 @@ def viewer_running():
 
 class TestWatch(unittest.TestCase):
     def test_menu_and_matches(self):
-        self.watch((), "9\n3g\nq\n", ("type a number from 1 to 4", "BLUE = new V4    ORANGE = new V4",
-                                      "BLUE = new V4    ORANGE = Nexto BC"))
+        self.watch((), "9\n3g\nq\n", ("type a number from 1 to 5", "BLUE = today's V4 calm    ORANGE = today's V4",
+                                      "BLUE = today's V4    ORANGE = old V4"))
 
-    def test_copies_of_people(self):
-        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "both-plans-more-games_50-lead1-mean_6", "both-plans-more-games_50-lead1-mean_7"), "9\n3\nq\n",
-                   ("type a number from 1 to 8", "BLUE = both plans more games    ORANGE = Nexto BC", "2  no spin on time (blue) vs Nexto BC",
-                    "BLUE = both plans more games    ORANGE = both plans more games", "drive a person's run-up"))
+    def test_scored_matches(self):
+        """Opens with the copy of people that won against the Nexto bot, not with its namesake "no spin on time"."""
+        out = self.watch(("no-spin-on-time_cccc-lead21-mean_4", "no-spin_cccc-lead21-mean_3", "no-spin_cccc-lead21-mean_4"), "9\n2\nq\n",
+                         ("type a number from 1 to 7", "BLUE = no spin calm    ORANGE = Nexto bot calm", "In 256 games blue won 173",
+                          "BLUE = no spin calm    ORANGE = today's V4 calm"))
+        self.assertLess(out.index("ORANGE = Nexto bot calm"), out.index("Watch another match"))
+
+    def test_more_shards(self):
+        name = "both plans more games steady and recorded kick-offs"
+        self.watch(("no-spin_cccc-lead21-mean_4", "both-plans-more-games_50-lead1-mean_7"), "9\n2\nq\n",
+                   ("type a number from 1 to 8", f"BLUE = {name}    ORANGE = Nexto bot steady and recorded kick-offs",
+                    "BLUE = no spin calm    ORANGE = Nexto bot calm"))
 
     def watch(self, copies, typed, texts):
         """Play the first match and what is typed into the menu, with these copies of people next to the older bots."""
@@ -93,6 +101,7 @@ class TestWatch(unittest.TestCase):
                 self.assertIn(True, seen)
                 time.sleep(3)
                 self.assertFalse(viewer_running())
+        return out
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 7014
+seconds: 7632
 
 
 === Checks before anything is written
@@ -304,3 +304,28 @@ Epoch 4 | Step 1,500 | Loss: 3.2484 | Acc: 28.56% | 33,178 samples/s
 Epoch 4 | Step 2,000 | Loss: 3.2478 | Acc: 28.57% | 33,184 samples/s
 Epoch 4 | Step 2,500 | Loss: 3.2473 | Acc: 28.59% | 33,184 samples/s
 Epoch 4 | Step 3,000 | Loss: 3.2464 | Acc: 28.61% | 33,181 samples/s
+Epoch 4 | Step 3,500 | Loss: 3.2452 | Acc: 28.64% | 33,176 samples/s
+Epoch 4 | Step 4,000 | Loss: 3.2446 | Acc: 28.64% | 33,174 samples/s
+Epoch 4 | Step 4,500 | Loss: 3.2438 | Acc: 28.67% | 33,177 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_best-plays_5d25-lead21-mean_4.pt
+Took 19.8 minutes. Saved next to the data folder.
+
+=== Training: no spin, 4 passes
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 1 | Step 500 | Loss: 3.9164 | Acc: 18.69% | 33,094 samples/s
+Epoch 1 | Step 1,000 | Loss: 3.7960 | Acc: 20.33% | 33,119 samples/s
+Epoch 1 | Step 1,500 | Loss: 3.7337 | Acc: 21.18% | 33,132 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.6926 | Acc: 21.76% | 33,144 samples/s
+Epoch 1 | Step 2,500 | Loss: 3.6616 | Acc: 22.20% | 33,152 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.6375 | Acc: 22.54% | 33,155 samples/s
+Epoch 1 | Step 3,500 | Loss: 3.6178 | Acc: 22.83% | 33,156 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.6009 | Acc: 23.08% | 33,159 samples/s
+Epoch 1 | Step 4,500 | Loss: 3.5860 | Acc: 23.30% | 33,154 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin_5d25-lead21-mean_1.pt
+Epoch 2 | Step 500 | Loss: 3.4508 | Acc: 25.35% | 33,122 samples/s
+Epoch 2 | Step 1,000 | Loss: 3.4449 | Acc: 25.41% | 32,985 samples/s
+Epoch 2 | Step 1,500 | Loss: 3.4399 | Acc: 25.52% | 32,953 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.4345 | Acc: 25.58% | 32,961 samples/s
+Epoch 2 | Step 2,500 | Loss: 3.4295 | Acc: 25.68% | 32,967 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.4244 | Acc: 25.76% | 32,970 samples/s
+Epoch 2 | Step 3,500 | Loss: 3.4212 | Acc: 25.81% | 32,973 samples/s

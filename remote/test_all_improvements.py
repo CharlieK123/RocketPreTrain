@@ -207,6 +207,13 @@ class TestAllImprovements(unittest.TestCase):
             self.assertNotIn("=== Matches", run("--scores"))
             self.assertEqual(files(), after)
 
+            check = subprocess.run([sys.executable, str(REPO / "remote/first_touch.py"), "--device", "cpu", "--shards", "2"], cwd=root, env=env, text=True,
+                                   encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+            print(check.stdout)
+            self.assertEqual(check.returncode, 0)
+            self.assertRegex(check.stdout, r"all improvements +never seen +loss +\d+\.\d+, agreed +\d+\.\d%   loss \d+\.\d+")
+            self.assertEqual(files(), after)
+
 
 if __name__ == "__main__":
     unittest.main()

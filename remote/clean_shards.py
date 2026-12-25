@@ -51,8 +51,9 @@ KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball ha
 SOFTER = " steady but softer"  # steady, with less sharpened odds
 LIVELY = " lively and recorded kick-offs"  # the same as KICKS, but boost, slide, jumps and flips come as often as the bot itself asks for them
 FLICKS = " lively with flicks and recorded kick-offs"  # lively, and while the ball lies on the car the odds of a jump add up until it comes, then those of a flip
+COOL = " network alone at temperature 0.5"  # draws each move from its odds squared, and no rule of ours changes them. Without any such word it draws from the odds as they are
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
-WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, EARLY
+WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, EARLY
 POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4, LIVELY: 2, FLICKS: 2}
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
@@ -456,7 +457,7 @@ def picking(bot, how, seed, wait, drive=True):
             odds = self.look(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
-            if how == SHARP:
+            if how in (SHARP, COOL):
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
             own = odds if how in (LIVELY, FLICKS) else None
             carry = carrying(obs) if how == FLICKS else None
@@ -477,7 +478,7 @@ def player(name, files, device, seed, drive=True):
     bot = name.removesuffix(how)
     if bot not in _bots:
         _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
-    wait = how != EARLY and not bot.startswith("Nexto bot")
+    wait = how not in (EARLY, COOL) and not bot.startswith("Nexto bot")
     return picking(_bots[bot], how, seed, wait, drive) if how else _bots[bot]
 
 

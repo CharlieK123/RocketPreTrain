@@ -66,9 +66,13 @@ class TestTrainOn(unittest.TestCase):
             elif not (Path.home() / "rocket_league_BC/RocketBC/rlviser.exe").is_file():
                 self.skipTest("RocketBC is not here")
 
-            def run(passes, code=0):
+            def played(out):
+                summary = out.split("=== Summary")[1].split("=== The viewer")[0].strip().splitlines()
+                return [tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in summary]
+
+            def run(passes, *more, code=0):
                 done = subprocess.run([sys.executable, str(REPO / "remote/train_on.py"), "--device", "cpu", "--workers", "2", "--games", "4",
-                                       "--shards", "1", "--steps", str(STEPS), "--passes", str(passes)], cwd=root, env=env, text=True,
+                                       "--shards", "1", "--steps", str(STEPS), "--passes", str(passes), *more], cwd=root, env=env, text=True,
                                       encoding="utf-8", input="q\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
                 print(done.stdout)
                 self.assertEqual(done.returncode, code)
@@ -76,7 +80,7 @@ class TestTrainOn(unittest.TestCase):
 
             make_pc(root)
             inner, nexto = root / "RocketPreTrain", root / "checkpoints/nexto_exact"
-            self.assertIn("needs the finished job 007", run(5, 1))
+            self.assertIn("needs the finished job 007", run(5, code=1))
             _, plays = finish_first_job(inner / "data")
             prefix = inner / "checkpoint_v4_no-spin-on-time_cccc-lead21-mean"
             Path(f"{prefix}_4.pt").unlink()
@@ -103,10 +107,10 @@ class TestTrainOn(unittest.TestCase):
             out = run(5)
             self.assertIn("It has made 4 of 5 passes", out)
             self.assertIn("Training: passes 5 to 5", out)
-            summary = out.split("=== Summary")[1].split("=== The viewer")[0].strip().splitlines()
             flicks = " lively with flicks and recorded kick-offs"
-            self.assertEqual([tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in summary],
-                             [(NEW + flicks, NEXTO + " steady"), (NEW + flicks, NEXTO + flicks), (NEW + flicks, FORMER + flicks)])
+            alone = [(bot + how, NEXTO + how) for bot in (NEW, FORMER) for how in (" network alone at temperature 0.5", "")]
+            self.assertEqual(played(out),
+                             [(NEW + flicks, NEXTO + " steady"), (NEW + flicks, NEXTO + flicks), (NEW + flicks, FORMER + flicks), *alone])
             self.assertIn(f"BLUE = {NEW}{flicks}    ORANGE = {NEXTO} steady", out)
             for number, how in (1, " steady"), (2, flicks):
                 self.assertRegex(out, rf" {number}  {NEW}{flicks} \(blue\) vs {NEXTO}{how} \(orange\). In 256 games blue won \d+, drew \d+, lost \d+\n")
@@ -122,6 +126,12 @@ class TestTrainOn(unittest.TestCase):
             self.assertEqual({k: last[k] for k in after}, after)
             steps = [int(torch.load(f"{prefix}_{k}.pt", weights_only=True)["optimizer"]["state"][0]["step"]) for k in (4, 5, 6)]
             self.assertEqual(steps[2] - steps[1], steps[1] - steps[0])
+
+            out = run(6, "--alone")  # trained already: only the matches without our rules, and no viewer
+            self.assertNotIn("Training: ", out)
+            self.assertNotIn("=== The viewer", out)
+            self.assertEqual(played(out), alone)
+            self.assertEqual(hashes(root), last)
 
 
 if __name__ == "__main__":

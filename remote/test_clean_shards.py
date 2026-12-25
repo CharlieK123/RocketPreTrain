@@ -4,6 +4,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -124,6 +125,18 @@ class TestCleanShards(unittest.TestCase):
         np.testing.assert_array_equal(lively[..., 5], plain[..., 5])
         self.assertAlmostEqual(lively[..., 6].mean(), plain[..., 6].mean(), delta=.02)
         np.testing.assert_array_equal(play(1, True), plain)
+
+    def test_network_alone(self):
+        """No rule of ours changes what the network asks for, such as a jump on the way to a kick-off ball."""
+        import clean_shards as C
+        from nexto_bc import Match
+
+        m = Match()
+        m.new_game()
+        with mock.patch.dict(C._bots, {"copy": Habit([1, 0, 0, 0, 0, 1, 0, 0])}):
+            for how, jumps in (C.COOL, True), (C.SHARP, False):
+                self.assertEqual((C.player("copy" + how, {}, "cpu", 0).act(m.observation())[:, 5] > .5).all(), jumps)
+        m.close()
 
     def test_flicks(self):
         """A jump with 4% odds on every decision only comes if the odds add up while the ball lies on the car. A flip follows."""

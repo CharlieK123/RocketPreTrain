@@ -1,10 +1,9 @@
 {
-  "id": "014-train-on",
-  "about": "Train the shard bot on from 39M to 155M rows, score it and open the viewer (about 75 minutes). After the viewer the Decision Transformer goes on where it stopped",
+  "id": "015-network-alone",
+  "about": "Score the shard bot by its network alone, without our kick-off recordings and rules (about 13 minutes). If the training to 155M rows isn't done yet, that goes on first",
   "command": [
-    "remote/in_turn.py",
     "remote/train_on.py",
-    "remote/decision_transformer.py"
+    "--alone"
   ],
   "beside": {
     "id": "013-100-shards",

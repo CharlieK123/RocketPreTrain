@@ -33,10 +33,15 @@ class Calm:
         self.rate[name] = a, b = a + odds.mean(), b + sharp.mean()
         return self.rng.random(len(odds)) < np.clip(sharp * a / max(b, 1e-9), 0, .98)
 
-    def __call__(self, odds, contact, has_flip, jumping, restart):
-        """odds [n, moves], the car's flags [n] and whether each game has just restarted. Returns controls [n, 8]."""
+    def __call__(self, odds, contact, has_flip, jumping, restart, own=None):
+        """odds [n, moves], the car's flags [n] and whether each game has just restarted. Returns controls [n, 8].
+
+        own: the bot's odds before they were sharpened. When given, boost, slide and jump keep the rate
+        these ask for, and only the wheel, throttle, air stick and the way of a dodge are sharper.
+        """
         n, table, jumps = len(odds), self.table, self.jumps
         odds = np.asarray(odds, np.float64)
+        own = odds if own is None else np.asarray(own, np.float64)
         if self.sum is None or self.sum.shape[1] != n:
             self.sum, self.held, self.queued, self.way = np.zeros((2, n)), np.zeros(n, bool), np.zeros(n, bool), np.zeros((n, 3))
         self.sum[:, restart], self.held[restart] = 0, False
@@ -46,15 +51,17 @@ class Calm:
         calm = odds * ~jumps
         calm /= np.maximum(calm.sum(1, keepdims=True), 1e-9)
         u = np.zeros((n, 8), np.float32)
-        u[:, 6] = self.button(calm[:, table[:, 6] > .5].sum(1), "boost")
-        u[:, 7] = self.button(calm[:, table[:, 7] > .5].sum(1), "slide") & contact
+        rate = own * ~jumps
+        rate /= np.maximum(rate.sum(1, keepdims=True), 1e-9)
+        u[:, 6] = self.button(rate[:, table[:, 6] > .5].sum(1), "boost")
+        u[:, 7] = self.button(rate[:, table[:, 7] > .5].sum(1), "slide") & contact
         same_slide = (table[None, :, 7] > .5) == (u[:, 7:] > .5)
         w = calm * ((table[None, :, 6] > .5) == (u[:, 6:7] > .5)) * np.where(same_slide, 1, 1e-3)
         u[:, :5] = w / np.maximum(w.sum(1, keepdims=True), 1e-12) @ table[:, :5]
         u[u[:, 6] > .5, 0] = 1
 
         # Jump and dodge: press when the odds have added up.
-        press = odds[:, jumps].sum(1)
+        press = own[:, jumps].sum(1)
         may = np.stack([contact, has_flip & ~contact & ~jumping])
         self.sum = (self.sum * self.keep - np.log(np.clip(1 - press, .01, 1))) * may
         take_off, dodge = self.sum >= self.fire

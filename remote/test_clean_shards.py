@@ -104,16 +104,37 @@ class TestCleanShards(unittest.TestCase):
             else:
                 self.assertEqual(near.all(), wait)
 
+    def test_lively(self):
+        """Steady play jumps less often than the bot's own odds ask for. Lively play jumps when these do, and boosts as often."""
+        from bc_loader import load_action_table
+        from calm import Calm
+
+        table = load_action_table()
+        jumps, odds = table[:, 5] > .5, np.zeros((60, 200, len(table)))
+        odds[..., jumps] = .25 / jumps.sum()  # spread over many moves, as people's jumps are
+        odds[..., ~jumps] = .75 * np.random.default_rng(0).dirichlet(np.full((~jumps).sum(), .1), (60, 200))
+        on, off = np.ones(200, bool), np.zeros(200, bool)
+
+        def play(power, own):
+            pick = Calm(table, seed=1)
+            sharp = odds ** power / (odds ** power).sum(-1, keepdims=True)
+            return np.stack([pick(sharp[t], on, off, off, on & (t == 0), odds[t] if own else None) for t in range(60)])
+        plain, steady, lively = play(1, False), play(2, False), play(2, True)
+        self.assertLess(steady[..., 5].mean(), .8 * plain[..., 5].mean())
+        np.testing.assert_array_equal(lively[..., 5], plain[..., 5])
+        self.assertAlmostEqual(lively[..., 6].mean(), plain[..., 6].mean(), delta=.02)
+        np.testing.assert_array_equal(play(1, True), plain)
+
     def test_recorded_kick_offs(self):
         """From all five starting spots both cars drive a person's run-up to the ball. Then the bot takes over."""
-        from clean_shards import KICKS, picking
+        from clean_shards import KICKS, LIVELY, picking
         from nexto_bc import Match
 
         np.random.seed(0)
         random.seed(0)
         brakes, spots, m = Habit([-1, 0, 0, 0, 0, 0, 0, 0]), set(), Match()
-        for seed in range(25):
-            player = picking(brakes, KICKS, seed, True)
+        for seed, how in zip(range(25), itertools.cycle((KICKS, LIVELY))):
+            player = picking(brakes, how, seed, True)
             m.new_game()
             spots.add(tuple((m.observation()[0, :2] * [4096, 6000]).round().tolist()))
             for _ in range(45):
@@ -121,7 +142,8 @@ class TestCleanShards(unittest.TestCase):
                 if m.hit:
                     break
             self.assertTrue(m.hit)
-            self.assertTrue((player.act(m.observation())[:, 0] < 0).all())
+            if how == KICKS:
+                self.assertTrue((player.act(m.observation())[:, 0] < 0).all())
         m.close()
         self.assertEqual(len(spots), 5)
 

@@ -9,9 +9,10 @@
   no spin     best plays, and the bot can't see how fast its own car turns, so it can't copy its last
               input from that
 All get the same number of training steps as today's V4. In matches a bot draws each move from
-its odds, as before, or picks calmly (calm.py). Before that, the job prints how one shard is
-timed and where the V2 and V4 labels go wrong. Existing data and checkpoints are only read.
-Safe to run again: finished shards and checkpoints are reused.
+its odds, as before, or picks calmly (calm.py), where copies of people don't jump on their way
+to a kick-off ball. Before that, the job prints how one shard is timed and where the V2 and V4
+labels go wrong. Existing data and checkpoints are only read. Safe to run again: finished shards
+and checkpoints are reused.
 """
 import argparse
 import json
@@ -32,6 +33,7 @@ GOAL = 10  # ticks by which a label should run ahead of the car. A stored car is
 SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # picks its moves calmly instead of drawing one at random
+EARLY = " early jumps"  # calm too, but may jump on its way to a kick-off ball
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted calm"),
@@ -40,6 +42,7 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("V2 labels calm", "best plays calm"),
            ("best plays calm", "no spin calm"),
            ("today's V4 calm", "no spin calm"),
+           ("no spin early jumps", "no spin calm"),
            ("Nexto bot", "today's V4 calm"),
            ("Nexto bot", "shifted calm"),
            ("Nexto bot", "cleaned calm"),
@@ -338,10 +341,14 @@ def open_bot(name, path, device):
     return bot
 
 
-def calmly(bot, seed):
-    """The same network with calmer picking. One per match, because it keeps memory per game."""
+def calmly(bot, seed, wait):
+    """The same network with calmer picking. One per match, because it keeps memory per game.
+
+    wait: no jumps on the way to a kick-off ball. People flip there to gain speed. Their copies
+    learn the jump but often not the flip, and then float.
+    """
     import torch
-    from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted
+    from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
     from compare_bots import DIMS
 
     class Player:
@@ -350,6 +357,8 @@ def calmly(bot, seed):
         @torch.inference_mode()
         def act(self, obs):
             odds = bot.model(*torch.from_numpy(obs).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
+            if wait:
+                odds[np.ix_(running_up(obs), self.pick.jumps)] = 0
             return self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
     return Player()
 
@@ -366,10 +375,11 @@ def play_part(job):
     names, files, device, games, seed, steps = job
     players = []
     for k, name in enumerate(names):
-        bot = name.removesuffix(CALM)
+        bot = name.removesuffix(CALM).removesuffix(EARLY)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot], device)
-        players.append(calmly(_bots[bot], 2 * seed + k) if name.endswith(CALM) else _bots[bot])
+        wait = name.endswith(CALM) and bot != "Nexto bot"
+        players.append(_bots[bot] if name == bot else calmly(_bots[bot], 2 * seed + k, wait))
     return compare_bots.play(*players, games, seed, steps)
 
 

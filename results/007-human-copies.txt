@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 14641
+seconds: 15384
 
 
 === Checks before anything is written
@@ -842,3 +842,67 @@ Goal difference per game: +1.72 (95% interval +1.41 to +2.04)
   (3.1 minutes)
 
 no spin on time sharp vs Nexto bot: 256 games, won 241, drew 10, lost 5
+Goal difference per game: +5.02 (95% interval +4.68 to +5.37)
+                                           Nexto botno spin on time sharp
+  goals per game                                1.92            6.94
+    within 6 s of a kick-off                    0.41            0.14
+  ball touches per minute                       14.4            45.1
+  flips per minute                              13.4             4.6
+  clean landings                               91.8%           91.6%
+  time with wheels down                        65.9%           83.7%
+  time driving on walls                         3.9%            6.8%
+  time stuck on roof or side                    0.5%            0.2%
+  average speed (uu/s)                          1388            1384
+  average speed towards ball                     395             665
+  average boost                                   21              38
+  (3.0 minutes)
+
+no spin on time steady vs today's V4 steady: 256 games, won 236, drew 14, lost 6
+Goal difference per game: +6.20 (95% interval +5.68 to +6.74)
+                                    today's V4 steadyno spin on time steady
+  goals per game                                1.73            7.93
+    within 6 s of a kick-off                    0.06            0.01
+  ball touches per minute                       23.8            84.5
+  flips per minute                               2.3             3.1
+  clean landings                               92.4%           95.0%
+  time with wheels down                        91.7%           88.5%
+  time driving on walls                         5.4%            6.2%
+  time stuck on roof or side                    0.1%            0.1%
+  average speed (uu/s)                          1225            1248
+  average speed towards ball                     340             569
+  average boost                                   43              46
+  (3.1 minutes)
+
+no spin on time steady vs best plays steady: 256 games, won 216, drew 24, lost 16
+Goal difference per game: +3.29 (95% interval +2.95 to +3.63)
+                                    best plays steadyno spin on time steady
+  goals per game                                2.29            5.58
+    within 6 s of a kick-off                    0.02            0.75
+  ball touches per minute                       65.2            55.8
+  flips per minute                               4.0             3.4
+  clean landings                               95.4%           96.0%
+  time with wheels down                        77.2%           88.3%
+  time driving on walls                         5.7%            7.8%
+  time stuck on roof or side                    0.2%            0.1%
+  average speed (uu/s)                          1288            1270
+  average speed towards ball                     504             506
+  average boost                                   32              49
+  (3.1 minutes)
+
+no spin on time steady vs no spin steady: 256 games, won 221, drew 21, lost 14
+Goal difference per game: +3.98 (95% interval +3.60 to +4.34)
+                                      no spin steadyno spin on time steady
+  goals per game                                1.86            5.84
+    within 6 s of a kick-off                    0.02            0.72
+  ball touches per minute                       82.6            80.5
+  flips per minute                               4.2             3.4
+  clean landings                               93.2%           96.3%
+  time with wheels down                        77.5%           88.6%
+  time driving on walls                         5.5%            7.3%
+  time stuck on roof or side                    0.2%            0.1%
+  average speed (uu/s)                          1205            1206
+  average speed towards ball                     452             478
+  average boost                                   33              50
+  (3.1 minutes)
+
+no spin on time steady vs no spin on time last steady: 256 games, won 142, drew 36, lost 78

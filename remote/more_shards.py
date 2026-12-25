@@ -2,16 +2,19 @@
 
 Every bot learns from the best quarter of the plays, with labels on time, its own turning, clock and score
 hidden, and half of the plays seen in the mirror. "Light" is the kind of network that all the small test bots
-have (model/light.py). A play costs it a twelfth of what it costs main.Model.
+have (model/light.py). A play costs it a twelfth of what it costs main.Model, and it sees distances at
+several scales.
 
   light network                   ten shards. Is also told when the person is on the way to a full tank,
                                   and to which (errand.py). In matches a small network guesses when a
                                   person would go
   no spin light network           the same without the full tanks
+  Nexto bot light                 only to measure against: the same network, taught as long by the play
+                                  of Nexto itself that the Nexto bot learned from
   light network more games        up to SHARDS shards. Small bots gain most when the games and the
                                   training grow together: about PASSES passes over the best plays
   light network more games wide   twice as wide
-  fetches boost                   main.Model on the plays of "light network"
+  fetches boost                   main.Model on the plays of "light network", with the same view
   more games                      main.Model on all plays. Takes three hours, so only if "fetches boost"
                                   beats "light network"
 
@@ -21,6 +24,7 @@ way is deleted again. What was there before is only read, except with --delete-r
 again: finished shards and checkpoints are reused. Needs the finished job 007 (clean_shards.py).
 """
 import argparse
+import json
 import multiprocessing
 import os
 import shutil
@@ -38,10 +42,10 @@ import clean_shards as C
 SHARDS, FEWEST = 50, 20  # in all, the ten of clean_shards.py included. With fewer than FEWEST it isn't worth a training
 PASSES = 7  # over the best plays
 AT_ONCE = 2  # shards that are downloaded and prepared together
-GB = {"on the way": 3.3, "best plays": .62}  # per shard: download and prepared rows, and what stays
+GB = {"on the way": 3.3, "best plays": .62, "Nexto's play": 3}  # per shard: download and prepared rows, and what stays
 NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
 ALL, WIDE = C.LIGHT + " more games", C.LIGHT + " more games wide"
-SPINLESS = "no spin " + C.LIGHT
+SPINLESS, TAUGHT = "no spin " + C.LIGHT, "Nexto bot light"
 MATCHES = (("no spin on time" + C.STEADY, C.LIGHT + C.STEADY),
            ("no spin on time" + C.SHARP, C.LIGHT + C.SHARP),
            ("today's V4" + C.STEADY, C.LIGHT + C.STEADY),
@@ -51,14 +55,18 @@ MATCHES = (("no spin on time" + C.STEADY, C.LIGHT + C.STEADY),
            (TRAINED + C.KICKS, C.LIGHT + C.KICKS),
            (SPINLESS + C.STEADY, C.LIGHT + C.STEADY),
            (SPINLESS + C.SHARP, C.LIGHT + C.SHARP),
+           (NEXTO + C.STEADY, TAUGHT + C.STEADY),
+           (TAUGHT + C.STEADY, C.LIGHT + C.KICKS),
+           (TAUGHT + C.KICKS, C.LIGHT + C.KICKS),
            (C.LIGHT + C.STEADY, ALL + C.STEADY),
            (C.LIGHT + C.SHARP, ALL + C.SHARP),
            (NEXTO + C.KICKS, ALL + C.KICKS),
-           (TRAINED + C.KICKS, ALL + C.KICKS),
+           (TAUGHT + C.KICKS, ALL + C.KICKS),
            (ALL + C.STEADY, WIDE + C.STEADY),
            (ALL + C.SHARP, WIDE + C.SHARP),
            (NEXTO + C.KICKS, WIDE + C.KICKS),
            (TRAINED + C.KICKS, WIDE + C.KICKS),
+           (TAUGHT + C.KICKS, WIDE + C.KICKS),
            (C.LIGHT + C.STEADY, C.FETCH + C.STEADY),
            (C.LIGHT + C.SHARP, C.FETCH + C.SHARP),
            (NEXTO + C.KICKS, C.FETCH + C.KICKS),
@@ -183,6 +191,44 @@ def best_plays(pool, judge, data, shard, i, folder, lead, device):
     return write(shard, mask, folder / shard.path.name, about, labels, errands(shard))
 
 
+def nexto_play(folder, collections=Path("data")):
+    """The rows that the Nexto bot learned from (nexto_bc.py) as a prepared shard, its moves as numbers of our 279."""
+    from bc_loader import load_action_table
+    from loader import OBJ_LENGTHS, SCHEMA, TARGET_DTYPE, PreparedShard, _manifest, _publish, _signature
+
+    if folder.exists():
+        return PreparedShard(folder, _manifest(folder)["rows"])
+    for source in sorted(collections.glob("nexto_exact*"), reverse=True):
+        parts = sorted((source / "train").glob("part_*"))
+        if parts and all((part / "complete.json").is_file() for part in parts):
+            break
+    else:
+        return None
+    gap = np.abs(np.load(source / "action_table.npy")[:, None] - load_action_table()).sum(-1)
+    if gap.min(1).max() > 1e-6:
+        raise ValueError("Some of Nexto's moves are not among the 279.")
+    move, blocks = gap.argmin(1), []
+    scratch = folder.with_name(folder.name + ".partial")
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True)
+    for k, part in enumerate(parts):
+        ids = move[np.load(part / "actions.npy")]
+        targets = np.zeros(len(ids), TARGET_DTYPE)
+        targets["top1"] = targets["original_top1"] = targets["topk_ids"][:, 0] = ids
+        targets["topk_probs"][:, 0] = targets["confidence"] = 1
+        targets["row"] = np.arange(len(ids))
+        np.save(scratch / f"{k:05d}.targets.npy", targets, allow_pickle=False)
+        shutil.copyfile(part / "obs.npy", scratch / f"{k:05d}.obs.npy")
+        blocks.append({"id": k, "rows": len(ids), **{f"{kind}_bytes": (scratch / f"{k:05d}.{kind}.npy").stat().st_size
+                                                     for kind in ("obs", "targets")}})
+    rows = sum(b["rows"] for b in blocks)
+    print(f"{rows:,} rows of Nexto's own play, from {source.name}", flush=True)
+    (scratch / "manifest.json").write_text(json.dumps({"schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
+                                                       "rows": rows, "blocks": blocks}, indent=2))
+    _publish(scratch, folder)
+    return PreparedShard(folder, _manifest(folder)["rows"])
+
+
 def light(rows, width=1024):
     """The light network, its inputs scaled to some of the training rows."""
     import torch
@@ -278,7 +324,7 @@ def main():
     import torch
     import compare_bots
     from loader import BackblazeLoader, PreparedShard, _manifest, open_prepared
-    from main import Model
+    from model.light import magnified_model
     from model.train import Optimise
     from retrain_v4 import find_data, smoke_test
 
@@ -324,7 +370,7 @@ def main():
         delete(old)
     for leftover in folder.glob("*.partial-*"):  # only one job runs at a time
         shutil.rmtree(leftover, ignore_errors=True)
-    if free() < args.reserve + (len(ten) - len(ready(ten))) * GB["best plays"]:
+    if free() < args.reserve + (len(ten) - len(ready(ten))) * GB["best plays"] + GB["Nexto's play"]:
         C.stop(f"only {free():.0f} GB of the disk are free.")
 
     C.stage("Who is on the way to a full tank, in the ten shards")
@@ -335,12 +381,14 @@ def main():
 
     matches, summary, means = list(MATCHES), [], {}
 
-    def train(name, indices, passes, make):
+    def plays(indices):
+        return [opened(folder / f"shard_{i:05d}") for i in indices]
+
+    def train(name, rows, passes, make):
         """One more bot, and its matches against the bots that are there."""
-        rows = [opened(folder / f"shard_{i:05d}") for i in indices]
         path = home / f"checkpoint_v4_{name.replace(' ', '-')}_{len(rows)}-lead{lead}-mean_{passes}.pt"
         if not path.exists():
-            C.stage(f"Training: {name}, {len(rows)} shards, {sum(s.rows for s in rows):,} best plays, {passes} passes")
+            C.stage(f"Training: {name}, {sum(s.rows for s in rows):,} rows, {passes} passes")
             smoke_test(rows[-1], args.device, C.AVERAGE, True, partial(make, rows))
             for epoch in range(1, passes):  # left by a run that was stopped halfway
                 path.with_name(path.name.replace(f"_{passes}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
@@ -361,8 +409,15 @@ def main():
         C.stage("Summary")
         print("\n".join(summary), flush=True)
 
-    train(C.LIGHT, ten, args.ten_passes, light)
-    train(SPINLESS, ten, args.ten_passes, light)
+    train(C.LIGHT, plays(ten), args.ten_passes, light)
+    train(SPINLESS, plays(ten), args.ten_passes, light)
+    nexto_rows = nexto_play(folder.parent.with_name("nexto-play"))
+    if nexto_rows:
+        as_often = max(1, round(sum(s.rows for s in plays(ten)) / nexto_rows.rows))  # so a pass is as long as the light network's
+        train(TAUGHT, [nexto_rows] * as_often, args.ten_passes, light)
+        delete([nexto_rows.path])
+    else:
+        print("No finished collection of Nexto's own play here, so no bot is taught by it.")
     if missing:
         C.stage("Adding shards")
         fits = max(0, int((free() - args.reserve - AT_ONCE * GB["on the way"]) / GB["best plays"]))
@@ -371,15 +426,15 @@ def main():
     every = ten + ready(added)
     enough = len(every) >= args.fewest
     if enough:
-        train(ALL, every, args.passes, light)
-        train(WIDE, every, args.passes, partial(light, width=2048))
+        train(ALL, plays(every), args.passes, light)
+        train(WIDE, plays(every), args.passes, partial(light, width=2048))
     else:
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
-    train(C.FETCH, ten, args.ten_passes, lambda rows: C.hide_clock(Model()))
+    train(C.FETCH, plays(ten), args.ten_passes, lambda rows: C.hide_clock(magnified_model()))
     ahead = sum(means[C.LIGHT + how, C.FETCH + how] for how in (C.STEADY, C.SHARP)) / 2
     print(f"\nOn the same plays main.Model is {ahead:+.2f} goals per game ahead of the light network.", flush=True)
     if enough and (ahead > 0 or args.both):
-        train(C.MORE, every, args.passes, lambda rows: C.hide_clock(Model()))
+        train(C.MORE, plays(every), args.passes, lambda rows: C.hide_clock(magnified_model()))
 
 
 if __name__ == "__main__":

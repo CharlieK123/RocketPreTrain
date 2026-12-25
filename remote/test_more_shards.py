@@ -75,6 +75,24 @@ def finish_first_job(data):
     return base, C.a_row_earlier(best, v2, 1)
 
 
+def collect_nexto(folder, shard):
+    """What nexto_bc.py collects: rows, and moves of its own table, whose order is another one. The newest collection didn't finish."""
+    from rlgym.rocket_league.action_parsers import LookupTableAction
+
+    rng, x = np.random.default_rng(3), rows_of(shard)[0][:5000]
+    table = rng.permutation(np.array(LookupTableAction.make_lookup_table(), np.float32))
+    for name, done in (("nexto_exact_v3", True), ("nexto_exact_v4", False)):
+        for k in range(2):
+            part = folder / name / f"train/part_{k:04d}"
+            part.mkdir(parents=True)
+            np.save(part / "obs.npy", x)
+            np.save(part / "actions.npy", rng.integers(0, 90, len(x), np.uint8))
+            if done or not k:
+                (part / "complete.json").write_text("{}")
+        np.save(folder / name / "action_table.npy", table)
+    return x, table
+
+
 def rows_of(shard):
     from pick_plays import blocks_of
     return [np.concatenate(x) for x in zip(*blocks_of(shard))]
@@ -98,6 +116,7 @@ class TestMoreShards(unittest.TestCase):
     def test_whole_job(self):
         import errand
         import more_shards
+        from bc_loader import load_action_table
         from loader import PreparedShard
         from pick_plays import Value
 
@@ -139,26 +158,36 @@ class TestMoreShards(unittest.TestCase):
             # Without keys: three bots on the ten shards.
             out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
             self.assertEqual(out.count("did not accept the keys (ValueError)"), 3)
-            for text in ("No new shards", "0 new shards are too few", "main.Model is +0.00 goals per game ahead"):
+            for text in ("No new shards", "0 new shards are too few", "main.Model is +0.00 goals per game ahead", "no bot is taught by it"):
                 self.assertIn(text, out)
-            self.assertEqual(re.findall("Training: (.*?), (.) shards", out),
-                             [("light network", "1"), ("no spin light network", "1"), ("fetches boost", "1")])
-            self.assertEqual(out.split("=== Summary")[-1].count(" (SE "), sum("more games" not in a + b for a, b in more_shards.MATCHES))
+            trained = "Training: (.*?), ([0-9,]+) rows, ([0-9]) passes"
+            self.assertEqual(re.findall(trained, out),
+                             [(name, f"{picked.rows:,}", "1") for name in ("light network", "no spin light network", "fetches boost")])
+            self.assertEqual(out.split("=== Summary")[-1].count(" (SE "),
+                             sum("more games" not in a + b and "bot light" not in a + b for a, b in more_shards.MATCHES))
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
             added = after.keys() - before.keys()
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"fetch-plays-v2-lead1"})
             self.assertEqual(sorted(p.name for p in added if "processed" not in p.parts),
                              [f"checkpoint_v4_{name}_1-lead1-mean_1.pt" for name in ("fetches-boost", "light-network", "no-spin-light-network")])
-            before = after
+
+            # Nexto's own play comes with other numbers for the same moves.
+            x, table = collect_nexto(root / "data", full)
+            nexto = more_shards.nexto_play(Path(tmp) / "nexto", root / "data")
+            z, labels = rows_of(nexto)
+            actions = np.concatenate([np.load(p) for p in sorted((root / "data/nexto_exact_v3").glob("train/*/actions.npy"))])
+            self.assertTrue(np.array_equal(z, np.concatenate([x, x])))
+            self.assertTrue(np.array_equal(load_action_table()[labels["topk_ids"][:, 0]], table[actions]))
+            before = hashes(root)
 
             # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
             out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", "--both", keys=("wrong id", "wrong key", *KEYS))
             for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
                          "Going on without shards [3]", "2/3 new shards"):
                 self.assertIn(text, out)
-            self.assertEqual(re.findall("Training: (.*?), (.) shards", out),
-                             [("light network more games", "3"), ("light network more games wide", "3"), ("more games", "3")])
+            names = [name for name, _, _ in re.findall(trained, out)]
+            self.assertEqual(names, ["Nexto bot light", "light network more games", "light network more games wide", "more games"])
             self.assertEqual(out.split("=== Summary")[-1].count(" (SE "), len(more_shards.MATCHES))
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))

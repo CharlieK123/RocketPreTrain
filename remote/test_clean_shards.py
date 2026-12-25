@@ -65,7 +65,7 @@ class TestCleanShards(unittest.TestCase):
         """A bot that mostly wants to jump keeps its wheels down until the ball is near, if told to wait."""
         import torch
         import bc_loader as L
-        from clean_shards import CALM, SHARP, picking
+        from clean_shards import CALM, SHARP, STEADY, picking
         from nexto_bc import Match
 
         class Bot:
@@ -77,7 +77,7 @@ class TestCleanShards(unittest.TestCase):
             def model(self, own, *_):
                 return self.odds.expand(len(own), -1)
 
-        for how, wait in ((CALM, True), (CALM, False), (SHARP, True), (SHARP, False)):
+        for how, wait in ((how, wait) for how in (CALM, SHARP, STEADY) for wait in (True, False)):
             m, player, near = Match(), picking(Bot(), how, 0, wait), np.zeros(2, bool)
             early = later = False
             m.new_game()
@@ -120,14 +120,14 @@ class TestCleanShards(unittest.TestCase):
                          "Training: cleaned, 1 pass", "Training: V2 labels, 1 pass", "Training: best plays, 4 passes",
                          "Training: no spin, 4 passes", "Training: no spin on time, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 28)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 33)
             self.check_labels(root / "RocketPreTrain/data/processed")
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.
             again = self.run_job(root, "clean_shards.py", (*args, "--matches", "on time"))
             self.assertNotIn("Training: ", again)
-            self.assertEqual(again.split("=== Summary")[1].count("goals per game"), 4)
+            self.assertEqual(again.split("=== Summary")[1].count("goals per game"), 6)
             self.assertEqual(hashes(root), after)
 
 

@@ -11,11 +11,12 @@
   no spin on time   the same with labels from one row earlier. A later label keeps a bot from copying
               its own turning. One that can't see it may only act too early with it
 All get the same number of training steps as today's V4. In matches a bot draws each move from
-its odds, as before, or picks "calm" (calm.py) or "sharp" (from sharpened odds). With small bots
-the gains above are about three times as large when both pick sharp as when both pick calm, so the
-main matches are played both ways. Before that, the job prints how one shard is timed and where
-the V2 and V4 labels go wrong. Existing data and checkpoints are only read. Safe to run again:
-finished shards and checkpoints are reused.
+its odds, as before, or picks "calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both).
+With small bots the gains above are about three times as large when both pick sharp as when both
+pick calm, and every bot is strongest when it picks steady, so the main matches are played in
+several ways. Before that, the job prints how one shard is timed and where the V2 and V4 labels go
+wrong. Existing data and checkpoints are only read. Safe to run again: finished shards and
+checkpoints are reused.
 """
 import argparse
 import json
@@ -37,7 +38,8 @@ SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # steers by the average of its odds and presses a button once it is sure (calm.py)
 SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
-EARLY = " early jumps"  # calm. Other copies of people that pick calm or sharp don't jump on their way to a kick-off ball
+STEADY = " steady"  # calm, with its odds squared first
+EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted calm"),
@@ -47,14 +49,12 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("best plays calm", "no spin calm"),
            ("today's V4 calm", "no spin calm"),
            ("no spin early jumps", "no spin calm"),
-           ("no spin calm", "no spin on time calm"),
            ("Nexto bot", "today's V4 calm"),
            ("Nexto bot", "shifted calm"),
            ("Nexto bot", "cleaned calm"),
            ("Nexto bot", "V2 labels calm"),
            ("Nexto bot", "best plays calm"),
            ("Nexto bot", "no spin calm"),
-           ("Nexto bot", "no spin on time calm"),
            ("Nexto bot calm", "no spin calm"),
            ("today's V4 calm", "today's V4 sharp"),
            ("no spin calm", "no spin sharp"),
@@ -66,7 +66,14 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("Nexto bot", "today's V4 sharp"),
            ("Nexto bot", "best plays sharp"),
            ("Nexto bot", "no spin sharp"),
-           ("Nexto bot", "no spin on time sharp"))
+           ("Nexto bot", "no spin on time sharp"),
+           ("today's V4 steady", "no spin on time steady"),
+           ("best plays steady", "no spin on time steady"),
+           ("no spin steady", "no spin on time steady"),
+           ("Nexto bot steady", "today's V4 steady"),
+           ("Nexto bot steady", "best plays steady"),
+           ("Nexto bot steady", "no spin steady"),
+           ("Nexto bot steady", "no spin on time steady"))
 
 
 def stage(text):
@@ -382,7 +389,7 @@ def open_bot(name, path, device):
 
 
 def picking(bot, how, seed, wait):
-    """The same network, picking its moves CALM or SHARP. One per match, because calm keeps memory per game.
+    """The same network, picking its moves in another way. One per match, because calm keeps memory per game.
 
     wait: no jumps on the way to a kick-off ball. People flip there to gain speed. Their copies
     learn the jump but often not the flip, and then float.
@@ -401,6 +408,8 @@ def picking(bot, how, seed, wait):
                 odds[np.ix_(running_up(obs), self.pick.jumps)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
+            if how == STEADY:
+                odds = odds ** 2 / (odds ** 2).sum(1, keepdims=True)
             return self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
     return Player()
 
@@ -417,7 +426,7 @@ def play_part(job):
     names, files, device, games, seed, steps = job
     players = []
     for k, name in enumerate(names):
-        how = next((h for h in (CALM, SHARP, EARLY) if name.endswith(h)), "")
+        how = next((h for h in (CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
         bot = name.removesuffix(how)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot], device)

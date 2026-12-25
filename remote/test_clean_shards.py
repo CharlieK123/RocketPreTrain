@@ -100,7 +100,8 @@ class TestCleanShards(unittest.TestCase):
         v4 = next(processed.glob("*/gc/shard_00000.idm-v4")).relative_to(processed).as_posix()
         stored = {"v2": labels(v4.removesuffix(".idm-v4")), "v4": labels(v4)}
         for pattern, version, later in (("cleaned-*/gc/shard_00000.v4-labels", "v4", 2), ("cleaned-*/gc/shard_00000", "v4", 3),
-                                        ("cleaned-*/gc/shard_00000.v2-labels", "v2", 2), ("best-plays-*/gc/shard_00000", "v2", 2)):
+                                        ("cleaned-*/gc/shard_00000.v2-labels", "v2", 2), ("best-plays-*/gc/shard_00000", "v2", 2),
+                                        ("best-plays-*/gc/shard_00000.on-time", "v2", 1)):
             found = labels(pattern)
             same = [np.array_equal(y, stored[version][row + later, view]) for (row, view), y in found.items()
                     if (row + later, view) in stored[version]]
@@ -117,14 +118,16 @@ class TestCleanShards(unittest.TestCase):
             self.assertNotIn("Traceback", out)
             for text in ("so a row gets the label from 2 rows later", ": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass",
                          "Training: cleaned, 1 pass", "Training: V2 labels, 1 pass", "Training: best plays, 4 passes",
-                         "Training: no spin, 4 passes"):
+                         "Training: no spin, 4 passes", "Training: no spin on time, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 24)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 28)
             self.check_labels(root / "RocketPreTrain/data/processed")
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.
-            self.assertNotIn("Training: ", self.run_job(root, "clean_shards.py", args))
+            again = self.run_job(root, "clean_shards.py", (*args, "--matches", "on time"))
+            self.assertNotIn("Training: ", again)
+            self.assertEqual(again.split("=== Summary")[1].count("goals per game"), 4)
             self.assertEqual(hashes(root), after)
 
 

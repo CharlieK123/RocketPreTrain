@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 622
+seconds: 1392
 
 
 === Checks before anything is written
@@ -96,3 +96,7 @@ IDM weights found beside the project: none
   Shard 00000 done | 1/10 | 3.4 minutes, about 31 left
   Shard 00001 done | 2/10 | 6.6 minutes, about 26 left
   Shard 00002 done | 3/10 | 8.1 minutes, about 19 left
+  Shard 00003 done | 4/10 | 11.3 minutes, about 17 left
+  Shard 00004 done | 5/10 | 14.5 minutes, about 15 left
+  Shard 00005 done | 6/10 | 17.7 minutes, about 12 left
+  Shard 00006 done | 7/10 | 20.9 minutes, about 9 left

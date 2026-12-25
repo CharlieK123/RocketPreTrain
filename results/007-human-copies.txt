@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 3273
+seconds: 3908
 
 
 === Checks before anything is written
@@ -176,3 +176,25 @@ Epoch 1 | Step 15,500 | Loss: 3.2277 | Acc: 31.15% | 30,939 samples/s
 Epoch 1 | Step 16,000 | Loss: 3.2245 | Acc: 31.21% | 30,950 samples/s
 Epoch 1 | Step 16,500 | Loss: 3.2214 | Acc: 31.26% | 30,957 samples/s
 Epoch 1 | Step 17,000 | Loss: 3.2183 | Acc: 31.31% | 30,968 samples/s
+Epoch 1 | Step 17,500 | Loss: 3.2152 | Acc: 31.37% | 30,972 samples/s
+Epoch 1 | Step 18,000 | Loss: 3.2123 | Acc: 31.42% | 30,978 samples/s
+Epoch 1 | Step 18,500 | Loss: 3.2096 | Acc: 31.47% | 30,988 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_shifted_5d25-lead21-mean_1.pt
+Took 20.9 minutes. Saved next to the data folder.
+
+=== Training: cleaned, 1 pass
+BF16: True | Compiled: False | Fused AdamW: True
+Epoch 1 | Step 500 | Loss: 3.7324 | Acc: 23.86% | 31,086 samples/s
+Epoch 1 | Step 1,000 | Loss: 3.6309 | Acc: 25.13% | 30,115 samples/s
+Epoch 1 | Step 1,500 | Loss: 3.5737 | Acc: 25.89% | 29,441 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5353 | Acc: 26.44% | 28,903 samples/s
+Epoch 1 | Step 2,500 | Loss: 3.5065 | Acc: 26.86% | 28,404 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.4839 | Acc: 27.18% | 28,219 samples/s
+Epoch 1 | Step 3,500 | Loss: 3.4655 | Acc: 27.46% | 28,211 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4493 | Acc: 27.70% | 28,066 samples/s
+Epoch 1 | Step 4,500 | Loss: 3.4347 | Acc: 27.92% | 27,980 samples/s
+Epoch 1 | Step 5,000 | Loss: 3.4225 | Acc: 28.10% | 27,857 samples/s
+Epoch 1 | Step 5,500 | Loss: 3.4116 | Acc: 28.28% | 27,780 samples/s
+Epoch 1 | Step 6,000 | Loss: 3.4015 | Acc: 28.44% | 27,883 samples/s
+Epoch 1 | Step 6,500 | Loss: 3.3924 | Acc: 28.59% | 28,041 samples/s
+Epoch 1 | Step 7,000 | Loss: 3.3841 | Acc: 28.73% | 28,250 samples/s

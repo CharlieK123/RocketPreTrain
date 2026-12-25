@@ -1,4 +1,4 @@
-"""Six bots that copy people from ten shards, against today's V4 and the Nexto bot.
+"""Seven bots that copy people from ten shards, against today's V4 and the Nexto bot.
 
   shifted     every V4 label comes from a later row, so the bot acts before its own car shows the input.
               How much later, one row or more, follows from how late V4's labels are (rows_ahead)
@@ -10,10 +10,12 @@
               input from that
   no spin on time   the same with labels from one row earlier. A later label keeps a bot from copying
               its own turning. One that can't see it may only act too early with it
-All get the same number of training steps as today's V4. They play with the running mean of their
-weights. "last" bots play with the last weights, as every bot from this PC did so far. In matches a
-bot draws each move from its odds, as before, or picks "calm" (calm.py), "sharp" (from sharpened
-odds) or "steady" (both).
+All get the same number of training steps as today's V4 and play their matches. Then comes
+  no spin longer    no spin on time, trained four times as long, with half of the plays seen in the
+              mirror. Without the mirror small bots learned the games by heart and gained little
+Bots play with the running mean of their weights. "last" bots play with the last weights, as every
+bot from this PC did so far. In matches a bot draws each move from its odds, as before, or picks
+"calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both).
 With small bots the gains above are about three times as large when both pick sharp as when both
 pick calm, and every bot is strongest when it picks steady, so the main matches are played in
 several ways. Before that, the job prints how one shard is timed and where the V2 and V4 labels go
@@ -38,6 +40,7 @@ SHARDS = 10
 GOAL = 10  # ticks by which a label should run ahead of the car. A stored car is 7 ticks old, so 17 ahead of what the bot sees
 SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
+LONG, LONGER = "no spin longer", 4  # the bot that is trained LONGER times as long
 AVERAGE = .1  # the bots play with the mean of their weights over the last tenth of the training, about
 LAST = " last"  # plays with the last weights, not with their mean
 CALM = " calm"  # steers by the average of its odds and presses a button once it is sure (calm.py)
@@ -81,7 +84,12 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("Nexto bot steady", "best plays steady"),
            ("Nexto bot steady", "no spin steady"),
            ("Nexto bot steady", "no spin on time steady"),
-           ("Nexto bot steady", "no spin on time last steady"))  # the Nexto bot has only last weights
+           ("Nexto bot steady", "no spin on time last steady"),  # the Nexto bot has only last weights
+           ("no spin on time sharp", "no spin longer sharp"),
+           ("no spin on time steady", "no spin longer steady"),
+           ("today's V4 steady", "no spin longer steady"),
+           ("Nexto bot", "no spin longer sharp"),
+           ("Nexto bot steady", "no spin longer steady"))
 
 
 def stage(text):
@@ -399,8 +407,9 @@ def open_bot(name, path, device):
 def picking(bot, how, seed, wait):
     """The same network, picking its moves in another way. One per match, because calm keeps memory per game.
 
-    wait: no jumps on the way to a kick-off ball. People flip there to gain speed. Their copies
-    learn the jump but often not the flip, and then float.
+    wait: no jumps on the way to a kick-off ball, and full throttle. People flip there to gain speed.
+    Their copies learn the jump but often not the flip, and then float. Kept on the ground they look
+    like someone who fakes the kick-off, and after long training they brake as those do.
     """
     import torch
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
@@ -408,12 +417,13 @@ def picking(bot, how, seed, wait):
 
     class Player:
         pick, rng = Calm(bot.table, seed=seed), np.random.default_rng(seed)
+        not_yet = pick.jumps | (bot.table[:, 0] < .99)
 
         @torch.inference_mode()
         def act(self, obs):
             odds = bot.model(*torch.from_numpy(obs).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
-                odds[np.ix_(running_up(obs), self.pick.jumps)] = 0
+                odds[np.ix_(running_up(obs), self.not_yet)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
             if how == STEADY:
@@ -546,7 +556,7 @@ def main():
     folder = data / "processed" / f"cleaned-{code[:8]}-{lead}" / "gc"
     missing = [i for i in indices if not (folder / f"shard_{i:05d}").exists()]
     row = 2 * OBS_DIM + TARGET_DTYPE.itemsize
-    need = sum(bases[i].rows for i in missing) * (row + 2 * TARGET_DTYPE.itemsize + row / PASSES) + 2e9
+    need = sum(bases[i].rows for i in missing) * (row + 2 * TARGET_DTYPE.itemsize + row / PASSES) + 4e9
     free = shutil.disk_usage(data).free
     print(f"Training rows: {sum(b.rows for b in bases):,}. Free disk space: {free / 1e9:.0f} GB. This needs up to {need / 1e9:.0f} GB.")
     if free < need + 5e9:
@@ -581,41 +591,48 @@ def main():
     on_time = [a_row_earlier(picked, shard, leads["v2"]) for picked, shard in zip(best, v2)]
     print(f"Took {minutes(start)}", flush=True)
 
-    training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best, "no spin on time": on_time}
+    training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best, "no spin on time": on_time,
+                LONG: on_time}
     epochs = {name: PASSES if rows in (best, on_time) else 1 for name, rows in training.items()}
+    epochs[LONG] *= LONGER
     bots = {"today's V4": today, "Nexto bot": exact, **{
         name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-{lead}-mean_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
         for name, rows in training.items():
             if name != "no spin":  # it reads the same as the best plays
-                smoke_test(rows[0], args.device, AVERAGE)
-    for name, rows in training.items():
-        if bots[name].exists():
-            continue
-        n = epochs[name]
-        for epoch in range(1, n):  # left by a run that was stopped halfway
-            bots[name].with_name(bots[name].name.replace(f"_{n}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
-        stage(f"Training: {name}, {n} pass{'es' if n > 1 else ''}")
-        torch.manual_seed(67)  # same first weights and batches as today's V4
-        model, start = Model(), time.monotonic()
-        if name.startswith("no spin"):
-            hide_spin(model)
-        Optimise(epochs=n, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=500,
-                 checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4", average=AVERAGE)
-        print(f"Took {minutes(start)}. Saved next to the data folder.", flush=True)
+                smoke_test(rows[0], args.device, AVERAGE, mirror=name == LONG)
 
-    stage("Matches")
     obs = np.concatenate([np.load(f, mmap_mode="r")[::4] for f in sorted(shards[0].path.glob("*.obs.npy"))[:8]]).astype(np.float32)
     obs = obs[(obs[:, 16] > .5) & (obs[:, 2] < .02) & (abs(obs[:, 14]) > .99)][:20000]  # wheels on the flat floor
-    print(f"Change in steering when only the bot's own turn rate rises by 1 rad/s, on {len(obs):,} floor rows:")
-    print("\n".join(f"  {name:21s} {steering_habit(open_bot(name, path, args.device), obs):+.2f}"
-                    for name, path in bots.items()), flush=True)
-    torch.cuda.empty_cache()  # the processes that play need the room
-    matches = [m for m in MATCHES if any(word in name for word in args.matches for name in m)]
-    summary = play_all(matches, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
-    stage("Summary")
-    print("\n".join(summary))
+    summary = []
+    for names in ([name for name in training if name != LONG], [LONG]):  # most results don't wait for the longest training
+        for name in names:
+            if bots[name].exists():
+                continue
+            n = epochs[name]
+            for epoch in range(1, n):  # left by a run that was stopped halfway
+                bots[name].with_name(bots[name].name.replace(f"_{n}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
+            stage(f"Training: {name}, {n} pass{'es' if n > 1 else ''}")
+            torch.manual_seed(67)  # same first weights and batches as today's V4
+            model, start = Model(), time.monotonic()
+            if name.startswith("no spin"):
+                hide_spin(model)
+            Optimise(epochs=n, minibatch_size=2048, shards=training[name], model=model, device=args.device, log_every=500,
+                     checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4", average=AVERAGE, mirror=name == LONG)
+            del model
+            print(f"Took {minutes(start)}. Saved next to the data folder.", flush=True)
+
+        stage("Matches")
+        print(f"Change in steering when only the bot's own turn rate rises by 1 rad/s, on {len(obs):,} floor rows:")
+        print("\n".join(f"  {name:21s} {steering_habit(open_bot(name, path, args.device), obs):+.2f}"
+                        for name, path in bots.items() if (name == LONG) == (LONG in names)), flush=True)
+        torch.cuda.empty_cache()  # the processes that play need the room
+        matches = [m for m in MATCHES if any(word in name for word in args.matches for name in m)
+                   and any(name.startswith(LONG) for name in m) == (LONG in names)]
+        summary += play_all(matches, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+        stage("Summary")
+        print("\n".join(summary), flush=True)
 
 
 if __name__ == "__main__":

@@ -149,9 +149,9 @@ class SmallPC:
             state["step"] = torch.tensor(float(rows // 2048))
         torch.save(saved, path)
 
-    def start(self, *more, quiet=False):
+    def start(self, *more, out=subprocess.PIPE):
         return subprocess.Popen([*self.command, *more], cwd=self.root, env=self.env, text=True, encoding="utf-8", stdin=subprocess.PIPE,
-                                stdout=subprocess.DEVNULL if quiet else subprocess.PIPE, stderr=subprocess.STDOUT)
+                                stdout=out, stderr=subprocess.STDOUT)
 
     def run(self, *more, code=0):
         job = self.start(*more)
@@ -163,13 +163,17 @@ class SmallPC:
 
     def stop_after(self, checkpoint, *more):
         """Start the job, and close its window as soon as this checkpoint is there."""
-        job, end = self.start(*more, quiet=True), time.monotonic() + 600
-        while not checkpoint.exists() and time.monotonic() < end and job.poll() is None:
-            time.sleep(.05)
-        job.kill()
-        job.wait()
-        if not checkpoint.exists():
-            raise AssertionError(f"{checkpoint.name} was never written")
+        with tempfile.TemporaryFile() as out:
+            job, end = self.start(*more, out=out), time.monotonic() + 600
+            while not checkpoint.exists() and time.monotonic() < end and job.poll() is None:
+                time.sleep(.05)
+            ended = job.poll()
+            job.kill()
+            job.wait()
+            if not checkpoint.exists():
+                out.seek(0)
+                print(out.read().decode("utf-8", "replace"))
+                raise AssertionError(f"{checkpoint.name} was never written, exit code {ended}")
         time.sleep(1)
 
     def files(self):

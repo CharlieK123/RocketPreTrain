@@ -184,7 +184,7 @@ SMALL = {".zst": 700_000, ".json": 500, ".events.bin": 3000, ".idm.npz.zst": 1_1
 
 class GetShards(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True)))  # Windows keeps a file that the stand-in is still sending
         self.data = self.folder / "RocketPreTrain/data"
         (self.data / "gc/states").mkdir(parents=True)
         (self.data / "gc/states/shard_00000.zst").write_bytes(b"old")

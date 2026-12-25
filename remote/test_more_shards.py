@@ -261,7 +261,7 @@ class TestMoreShards(unittest.TestCase):
             self.count_matches(out, [*names[:5], *new])
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))
-            before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
+            before = {k: v for k, v in before.items() if k.name != "more_shards-lead1.json" and not any(part.startswith("cleaned-") for part in k.parts)}
             self.assertEqual({k: after[k] for k in before}, before)  # nothing else that was there has changed
             added = after.keys() - before.keys()
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})

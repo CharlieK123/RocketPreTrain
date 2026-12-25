@@ -72,7 +72,7 @@ class TestCleanShards(unittest.TestCase):
             for text in ("so each row gets the label from 2 rows later", ": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
                          "Training: best plays, 4 passes", "Training: no spin, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 11)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 12)
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.

@@ -16,6 +16,7 @@ import torch
 from nexto_bc import DIMS, FPS, Match
 
 STEPS = 300 * FPS
+KICKOFF = 6 * FPS  # a goal within so many steps of a kick-off was decided by it
 
 
 class Bot:
@@ -44,7 +45,7 @@ class Stats:
     """Running totals for one bot in one game."""
     def __init__(self):
         self.t = dict.fromkeys(("touches", "wheels", "wall", "stuck", "speed", "toward", "boost",
-                                "flips", "landings", "clean"), 0.0)
+                                "flips", "landings", "clean", "kickoff_goals"), 0.0)
         self.live = self.air = 0
         self.flipping = self.bad = False
 
@@ -89,19 +90,25 @@ def play(a, b, games, seed=0, steps=STEPS):
     # side[g, k] is the car index bot k drives in game g.
     side = np.array([(g % 2, 1 - g % 2) for g in range(games)])
     rows = np.arange(games)
+    kickoff = [0] * games  # step of each game's last kick-off
     try:
         for m in matches:
             m.new_game()
-        for _ in range(steps):
+        for step in range(steps):
             obs = np.stack([m.observation() for m in matches])
             controls = np.empty((games, 2, 8), np.float32)
             for k, bot in enumerate((a, b)):
                 controls[rows, side[:, k]] = bot.act(obs[rows, side[:, k]])
             for g, m in enumerate(matches):
+                before = tuple(m.scores)
                 m.step(controls[g])
                 cars = list(m.state.cars.values())
                 for k in range(2):
                     stats[g][k].update(cars[side[g, k]], m.state.ball.position)
+                    if step - kickoff[g] < KICKOFF:
+                        stats[g][k].t["kickoff_goals"] += m.scores[side[g, k]] - before[side[g, k]]
+                if tuple(m.scores) != before:
+                    kickoff[g] = step + 1
         goals = np.array([[m.scores[side[g, k]] for k in range(2)] for g, m in enumerate(matches)])
     finally:
         for m in matches:
@@ -127,6 +134,7 @@ def report(names, goals, stats, seed=0):
 
     print(f"  {'':34s}" + "".join(f"{n:>16s}" for n in names))
     line("goals per game", goals.mean(0), ".2f")
+    line(f"  within {KICKOFF // FPS} s of a kick-off", [v / games for v in total("kickoff_goals")], ".2f")
     for label, key in (("ball touches per minute", "touches"), ("flips per minute", "flips")):
         line(label, [v / m for v, m in zip(total(key), minutes)], ".1f")
     line("clean landings", [c / max(n, 1) for c, n in zip(total("clean"), total("landings"))], ".1%")

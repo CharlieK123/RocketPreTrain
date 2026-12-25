@@ -42,9 +42,13 @@ class TestScoring(unittest.TestCase):
                 self.state = self.engine.set_state(self.state, {})
 
         with patch.object(cb, "Match", ShotOnOrange):
-            goals, _ = cb.play(Idle(), Idle(), games=2, steps=30)
+            goals, stats = cb.play(Idle(), Idle(), games=2, steps=30)
+            with patch.object(cb, "KICKOFF", 2):  # the ball needs longer than two steps
+                _, late = cb.play(Idle(), Idle(), games=2, steps=30)
         # The first bot is blue in game 0 and orange in game 1.
         np.testing.assert_array_equal(goals, [[1, 0], [0, 1]])
+        np.testing.assert_array_equal([[bot.t["kickoff_goals"] for bot in game] for game in stats], goals)
+        self.assertEqual(sum(bot.t["kickoff_goals"] for game in late for bot in game), 0)
 
     def test_landings_and_stuck_time(self):
         from types import SimpleNamespace as N

@@ -38,6 +38,7 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("best plays calm", "no spin calm"),
            ("today's V4 calm", "no spin calm"),
            ("Nexto bot", "today's V4 calm"),
+           ("Nexto bot", "shifted calm"),
            ("Nexto bot", "cleaned calm"),
            ("Nexto bot", "best plays calm"),
            ("Nexto bot", "no spin calm"),
@@ -369,11 +370,12 @@ def play_all(files, device, games, steps, workers):
             for a, b in list(left):
                 start = time.monotonic()
                 done = [job.result() for job in jobs[a, b]]
-                goals = np.concatenate([g for g, _ in done])
-                compare_bots.report([a, b], goals, [game for _, stats in done for game in stats])
-                d = goals[:, 1] - goals[:, 0]
+                goals, stats = np.concatenate([g for g, _ in done]), [game for _, part in done for game in part]
+                compare_bots.report([a, b], goals, stats)
+                d, quick = goals[:, 1] - goals[:, 0], np.mean([y.t["kickoff_goals"] - x.t["kickoff_goals"] for x, y in stats])
                 summary.append(f"{b:16s} v {a:16s} won {(d > 0).sum():3d}, drew {(d == 0).sum():3d}, lost {(d < 0).sum():3d}, "
-                               f"goals per game {d.mean():+.2f} (SE {d.std(ddof=1) / len(d) ** .5:.2f})")
+                               f"goals per game {d.mean():+.2f} (SE {d.std(ddof=1) / len(d) ** .5:.2f}), "
+                               f"{quick:+.2f} of it within 6 s of a kick-off")
                 left.remove((a, b))
                 print(f"  ({minutes(start)})", flush=True)
             return summary

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 10970
+seconds: 11712
 
 
 === Checks before anything is written
@@ -522,3 +522,67 @@ Goal difference per game: +1.18 (95% interval +0.89 to +1.47)
   (3.1 minutes)
 
 no spin calm vs no spin early jumps: 256 games, won 134, drew 39, lost 83
+Goal difference per game: +0.80 (95% interval +0.45 to +1.15)
+                                    no spin early jumps    no spin calm
+  goals per game                                3.68            4.48
+    within 6 s of a kick-off                    0.15            0.52
+  ball touches per minute                       45.4            46.4
+  flips per minute                               5.9             4.5
+  clean landings                               88.7%           87.4%
+  time with wheels down                        66.4%           70.7%
+  time driving on walls                         5.1%            5.2%
+  time stuck on roof or side                    0.8%            0.8%
+  average speed (uu/s)                          1241            1268
+  average speed towards ball                     466             501
+  average boost                                   26              27
+  (3.1 minutes)
+
+today's V4 calm vs Nexto bot: 256 games, won 182, drew 30, lost 44
+Goal difference per game: +1.82 (95% interval +1.51 to +2.13)
+                                           Nexto bot today's V4 calm
+  goals per game                                2.23            4.05
+    within 6 s of a kick-off                    0.31            0.09
+  ball touches per minute                       20.7            58.7
+  flips per minute                              11.2             3.8
+  clean landings                               91.0%           90.7%
+  time with wheels down                        71.4%           87.1%
+  time driving on walls                         3.8%            8.1%
+  time stuck on roof or side                    0.5%            0.2%
+  average speed (uu/s)                          1353            1386
+  average speed towards ball                     338             378
+  average boost                                   24              45
+  (3.1 minutes)
+
+shifted calm vs Nexto bot: 256 games, won 94, drew 63, lost 99
+Goal difference per game: -0.03 (95% interval -0.28 to +0.21)
+                                           Nexto bot    shifted calm
+  goals per game                                2.25            2.22
+    within 6 s of a kick-off                    0.28            0.09
+  ball touches per minute                       20.8           113.0
+  flips per minute                               9.5             2.9
+  clean landings                               90.9%           91.3%
+  time with wheels down                        75.5%           80.0%
+  time driving on walls                         3.9%            6.6%
+  time stuck on roof or side                    0.4%            0.5%
+  average speed (uu/s)                          1204            1163
+  average speed towards ball                     268             269
+  average boost                                   31              50
+  (3.1 minutes)
+
+cleaned calm vs Nexto bot: 256 games, won 41, drew 45, lost 170
+Goal difference per game: -1.46 (95% interval -1.69 to -1.22)
+                                           Nexto bot    cleaned calm
+  goals per game                                2.68            1.23
+    within 6 s of a kick-off                    0.14            0.05
+  ball touches per minute                       18.9            82.5
+  flips per minute                               9.0             3.7
+  clean landings                               91.1%           92.5%
+  time with wheels down                        76.5%           76.8%
+  time driving on walls                         4.0%            7.1%
+  time stuck on roof or side                    0.4%            0.5%
+  average speed (uu/s)                          1261            1129
+  average speed towards ball                     269             253
+  average boost                                   31              43
+  (3.1 minutes)
+
+V2 labels calm vs Nexto bot: 256 games, won 208, drew 24, lost 24

@@ -2,12 +2,13 @@
 
 Goal: establish why human replay BC is substantially worse than the strong exact Nexto baseline and whether pretraining accelerates PPO. This is a proposed experiment plan, not a claim tests have already run. Prioritise causal comparisons over bigger models.
 
-**Update 2026-12-25:** human copies from the ten shards now beat exact Nexto BC epoch 1 with the same picking on both sides (run `007-human-copies`), after eight times its training. After as many rows the Nexto bot is about 5 goals ahead (`008-equal-training`, both in CURRENT_STATE). Next, in this order:
-1. A Decision Transformer on the ten shards (Charlie, 25 Dec), on its own branch.
-2. `remote/train_on.py`: the best human copy trained on from 39M to 155M rows, then matches and the viewer (Charlie, 25 Dec).
-3. `remote/same_training.py`: which of eight ideas close the gap after as many rows as the Nexto bot. Not approved yet.
-4. More shards, plans as inputs and the light network (`remote/more_shards.py`, see EXPERIMENTS). Tested, waits for Charlie's go-ahead.
-5. No self-play until the supervised bots are settled (Charlie, 24 Dec).
+**Update 2026-12-25:** the plan since Charlie's direction of 24 Dec: copies of people from the shards, no Nexto labels, no self-play yet. The Nexto bot is the yardstick, and bots are scored by their network alone, without our picking rules (Charlie, 25 Dec). Next, in this order:
+1. `remote/all_improvements.py` (jobs 020 and 021): every change that won with small bots in one bot, on the ten shards and 39M rows. To beat: -3.49 goals a game against the Nexto bot after 15M rows.
+2. `remote/all_improvements.py --all`: the same recipe on 109 shards, six passes, one night. Charlie wants it on 26 Dec. Look at the scores of 1 first, and tell Charlie before it's queued.
+3. What Charlie saw and still wants better: flicks when it dribbles close to the goal, aerials, challenges. Learned, not as rules.
+4. No self-play until the supervised bots are settled (Charlie, 24 Dec).
+
+Dropped or replaced: the Decision Transformer (tested in the lab, worse), `remote/same_training.py` and `remote/more_shards.py` (not run, 2 has their best parts), a memory or past inputs, AlphaStar's plan input and hold times.
 
 Judge a bot by how it plays as well as by goals: `remote/style.py` prints every bot beside people after each match.
 

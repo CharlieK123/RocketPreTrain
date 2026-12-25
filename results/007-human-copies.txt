@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 1392
+seconds: 2037
 
 
 === Checks before anything is written
@@ -100,3 +100,14 @@ IDM weights found beside the project: none
   Shard 00004 done | 5/10 | 14.5 minutes, about 15 left
   Shard 00005 done | 6/10 | 17.7 minutes, about 12 left
   Shard 00006 done | 7/10 | 20.9 minutes, about 9 left
+  Shard 00007 done | 8/10 | 24.2 minutes, about 6 left
+  Shard 00008 done | 9/10 | 27.4 minutes, about 3 left
+  Shard 00009 done | 10/10 | 30.6 minutes, about 0 left
+
+PREPARED TRAINING DATA: 1,048,576 rows, 8,389 wall-driving samples, 3,043 climbing/descending
+Roof points into the arena:       as stored  100.0% | with fix    0.0%   (should be ~100%)
+Nose vs travel direction (median): as stored +0.999   (should be ~+1)
+VERDICT for the training data: NOT FLIPPED.
+
+=== Picking the best plays, 1 in 4
+Kept 9,701,422 of 38,805,676 rows

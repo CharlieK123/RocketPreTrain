@@ -1,6 +1,10 @@
 """Run the job in remote/job.json on Charlie's PC and push its output to GitHub.
 
 Started by run_claude.bat from the RocketPreTrain folder. Standard library only.
+A job can have another one "beside" it, which runs at the same time in a window of its
+own, such as a download beside a training. If the first job is running already, a
+double-click starts just the one beside it.
+
 The job's code is unpacked into .claude-runner/, so the working tree, index and
 current branch are never touched. Jobs run with the RocketPreTrain folder as the
 working directory, so relative paths such as data/ mean the real local data.
@@ -11,6 +15,7 @@ the home folder, user name and secret-looking environment values are removed.
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -42,9 +47,9 @@ def git(*args, data=None, env=None):
     return r.stdout
 
 
-def lock():
-    """Held until this process exits, so two windows cannot run at once."""
-    f = open(WORK / "lock", "a+")
+def lock(name):
+    """Held until this process exits, so two windows cannot run the same job. None if another window has it."""
+    f = open(WORK / name, "a+")
     try:
         if os.name == "nt":
             import msvcrt
@@ -54,7 +59,8 @@ def lock():
             import fcntl
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        raise Problem("A job is already running in another window.") from None
+        f.close()
+        return None
     return f
 
 
@@ -68,9 +74,9 @@ def hide_work_folder():
         path.write_text(text.rstrip("\n") + "\n/.claude-runner/\n")
 
 
-def unpack(sha):
+def unpack(sha, alone):
     target = WORK / f"code-{sha[:12]}"
-    for old in WORK.glob("code-*"):
+    for old in WORK.glob("code-*") if alone else ():  # another window may still need its code
         if old != target:
             shutil.rmtree(old, ignore_errors=True)
     if not target.exists():
@@ -164,11 +170,11 @@ def run(command, code, report):
 
 def send(path, content, message):
     """Commit one file onto the results branch without a checkout, then push it."""
-    index = {"GIT_INDEX_FILE": str(WORK / "index")}
+    index = {"GIT_INDEX_FILE": str(WORK / f"index-{Path(path).stem}")}
     who = {f"GIT_{role}_{k}": v for role in ("AUTHOR", "COMMITTER")
            for k, v in (("NAME", "PC runner"), ("EMAIL", "pc-runner@localhost"))}
     blob = git("hash-object", "-w", "--stdin", data=content.encode("utf-8")).decode().strip()
-    for attempt in range(3):
+    for attempt in range(5):  # another window may be sending as well
         try:
             tip = fetch_results()
             git("read-tree", tip or "--empty", env=index)
@@ -179,25 +185,55 @@ def send(path, content, message):
             git("push", "--quiet", "--no-verify", "origin", f"{commit}:refs/heads/{RESULTS_BRANCH}")
             return
         except Problem:
-            if attempt == 2:
+            if attempt == 4:
                 raise
-            time.sleep(2)
+            time.sleep(2 + attempt * random.random())
+
+
+def choose(sha):
+    """The jobs to do now, each with its lock, and whether no other window is at work."""
+    first = json.loads(git("show", f"{sha}:remote/job.json"))
+    jobs = {"lock": first, "lock-beside": first.pop("beside", None)}
+    tip, todo, alone = fetch_results(), [], True
+    for name, job in jobs.items():
+        held = lock(name)
+        if held is None:
+            alone = False
+        elif job is None or ("--beside" in sys.argv and job is first):
+            held.close()
+        elif not re.fullmatch(r"[\w-]+", job["id"]):
+            raise Problem("Bad job id")
+        # A job marked "repeat", such as the match viewer, runs on every double-click.
+        elif not job.get("repeat") and already_done(tip, f"results/{job['id']}.txt"):
+            print(f"Nothing new to run. {job['id']} already finished and its output was sent.")
+            held.close()
+        else:
+            todo.append((job, held))
+    if not todo and not alone:
+        raise Problem("A job is already running in another window.")
+    return todo, alone
+
+
+def another_window():
+    """The job beside this one. It goes on when this window is closed."""
+    new = {"creationflags": subprocess.CREATE_NEW_CONSOLE} if os.name == "nt" else {"start_new_session": True}
+    subprocess.Popen([sys.executable, "-u", __file__, "--beside"], cwd=ROOT, **new)
 
 
 def main():
     WORK.mkdir(exist_ok=True)
-    held = lock()
     hide_work_folder()
     sha = git("rev-parse", CODE_REF).decode().strip()
-    job = json.loads(git("show", f"{sha}:remote/job.json"))
-    if not re.fullmatch(r"[\w-]+", job["id"]):
-        raise Problem("Bad job id")
-    path = f"results/{job['id']}.txt"
-    # A job marked "repeat", such as the match viewer, runs on every double-click.
-    if not job.get("repeat") and already_done(fetch_results(), path):
-        print(f"Nothing new to run. {job['id']} already finished and its output was sent.")
+    todo, alone = choose(sha)
+    if not todo:
         return
-    code = unpack(sha)
+    code = unpack(sha, alone)
+    job, held = todo[0]
+    path = f"results/{job['id']}.txt"
+    if len(todo) > 1:
+        todo[1][1].close()
+        print(f"A second window opens for {todo[1][0]['id']}: {todo[1][0]['about']}\n", flush=True)
+        another_window()
     print(f"Job {job['id']}: {job['about']}\n", flush=True)
     start = time.monotonic()
 
@@ -228,8 +264,13 @@ def main():
 
 
 if __name__ == "__main__":
+    problem = None
     try:
         main()
     except Problem as e:
-        print(f"\nPROBLEM: {e}")
-        sys.exit(1)
+        problem = f"\nPROBLEM: {e}"
+        print(problem)
+    if "--beside" in sys.argv:
+        print("\nThis window can be closed.", flush=True)
+        time.sleep(float(os.environ.get("CLAUDE_STAY_SECONDS", 36000)))
+    sys.exit(1 if problem else 0)

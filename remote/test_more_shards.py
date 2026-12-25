@@ -113,7 +113,7 @@ class TestMoreShards(unittest.TestCase):
         from model.mirror import Mirror
         from bc_loader import PAD_XY, load_action_table
 
-        every, best = (Plays([folder / full.path.name], quarter, device="cpu") for quarter in (False, True))
+        every, best, plain = (Plays([folder / full.path.name], *how, device="cpu") for how in ((False,), (True,), (True, False)))
         (x, y), (_, labels) = rows_of(full), rows_of(picked)
         inputs, moves, odds, tank, span, good = (np.concatenate(v) for v in zip(*(every.read(*part) for part in every.parts)))
         same = unfold(torch_rows(inputs)).numpy()
@@ -137,11 +137,12 @@ class TestMoreShards(unittest.TestCase):
         self.assertGreater((good[at] > .5).mean(), .99)
         self.assertLess(abs(best.rows - len(wanted)), 41)
 
-        # Of all rows some have a pick-up or a touch ahead. The batches say so in place of the bot's own turning, and of
-        # clock and score. All plays also say how good they were. The mirror leaves that and the touches alone.
+        # Of all rows some have a pick-up or a touch ahead. The batches say so in place of clock, score and, with the
+        # wheels down, the bot's own turning. All plays also say how good they were. The mirror leaves that and the
+        # touches alone.
         self.assertTrue(.01 < (tank >= 0).mean() < .2 and .002 < (span >= 0).mean() < .6)
         mirror, where = Mirror(load_action_table(), PAD_XY), {tuple(v): k for k, v in enumerate(inputs[:, :6].tolist())}
-        for plays in every, best:
+        for plays in every, best, plain:
             batches = list(plays(1))
             self.assertEqual(sum(len(b.top1) for b in batches), plays.rows)
             z = np.concatenate([np.concatenate(b.objects, 1) for b in batches])
@@ -150,8 +151,11 @@ class TestMoreShards(unittest.TestCase):
             theirs = [*errand.FREE, *touch.INPUTS, touch.KICK_OFF]
             self.assertTrue(np.array_equal(np.delete(z, theirs, 1), np.delete(same[k], theirs, 1)))
             self.assertTrue(np.array_equal(np.concatenate([b.topk_ids for b in batches]), moves[k]))
-            self.assertTrue(np.array_equal((z[:, errand.FREE] != 0).any(1), tank[k] >= 0))
-            self.assertTrue(np.array_equal(z[:, touch.INPUTS], span[k][:, None] == np.arange(5)))
+            down, told = z[:, 16] > .5, plays is not plain
+            self.assertTrue(.05 < down.mean() < .95)
+            self.assertTrue(np.array_equal((z[down][:, errand.FREE] != 0).any(1), told & (tank[k][down] >= 0)))
+            self.assertTrue(np.array_equal(z[~down][:, errand.FREE], same[k][~down][:, errand.FREE]))
+            self.assertTrue(np.array_equal(z[:, touch.INPUTS], told & (span[k][:, None] == np.arange(5))))
             self.assertTrue(np.array_equal(z[:, HOW_GOOD], good[k] if plays is every else 0 * good[k]))
             env = batches[0].objects[3]
             self.assertTrue(np.array_equal(mirror.image(batches[0].objects)[3], env))

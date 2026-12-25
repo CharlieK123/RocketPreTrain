@@ -11,6 +11,9 @@ play, and the manifest lists the shard's games ("replays", each with its first r
 A bot that learns from all plays is told how good each one was, in input HOW_GOOD. In play it always hears .75,
 the middle of the best quarter. Bots that only learn from the best quarter don't need that.
 
+On its wheels a bot that sees how fast it turns learns to go on turning. In the air it needs that to land. So the way to
+a full tank takes the place of the turn rate only while the wheels are down.
+
     keep(shard, labels, {"plans": ..., "how_good": how_good(value, gain), "row": ..., "perspective": ...}, folder, about)
     Optimise(shards=Plays([folder, ...], best=True), ...)
 """
@@ -23,6 +26,7 @@ import torch
 import errand
 import touch
 from bc_loader import IS_BIG, PAD_XY
+from calm import CONTACT
 from loader import OBJ_LENGTHS, ObservationBatch, _publish, _signature
 from model.observation import POS_DIV, POS_SCALE
 from pick_plays import BINS, blocks_of
@@ -79,11 +83,21 @@ def unfold(x):
     return torch.cat([x[:, :64], pads.flatten(1)], 1)
 
 
-class Plays:
-    """The training batches of some shards' plays, for Optimise. best: only the best quarter, and it isn't told that."""
+def tell(x, tank, span, good=0):
+    """A copy of rows [n, 234] as these bots see them. tank, span: both plans, as for errand.tell and touch.tell."""
+    y, up = touch.tell(errand.tell(x, tank), span), x[:, CONTACT] < .5
+    y[:, HOW_GOOD] = good
+    for i in errand.FREE:
+        y[up, i] = x[up, i]
+    return y
 
-    def __init__(self, folders, best=False, size=2048, device="cuda", seed=67):
-        self.best, self.size, self.device, self.seed = best, size, device, seed
+
+class Plays:
+    """The training batches of some shards' plays, for Optimise. best: only the best quarter, and it isn't told that.
+    plans: whether it is told both plans."""
+
+    def __init__(self, folders, best=False, plans=True, size=2048, device="cuda", seed=67):
+        self.best, self.plans, self.size, self.device, self.seed = best, plans, size, device, seed
         self.shards, self.rows, self.parts = len(folders), 0, []
         for folder in folders:
             about = json.loads((folder / "manifest.json").read_text())
@@ -111,8 +125,8 @@ class Plays:
                 yield self.batch(*(v[n] for v in pool))
 
     def batch(self, inputs, moves, odds, tank, span, good):
-        x = touch.tell(errand.tell(unfold(inputs.float()), tank), span)
-        if not self.best:
-            x[:, HOW_GOOD] = good.float()
+        if not self.plans:
+            tank, span = torch.full_like(tank, -1), torch.full_like(span, -1)
+        x = tell(unfold(inputs.float()), tank, span, 0 if self.best else good.float())
         moves = moves.long()
         return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)

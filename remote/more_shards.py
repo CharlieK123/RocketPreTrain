@@ -1,7 +1,7 @@
 """Bots that copy people from ten shards and then from up to SHARDS, with a light and with the usual network.
 
-Every bot learns with labels on time, its own turning, clock and score hidden, and half of the plays seen in the
-mirror. All but the last ones use the light kind of network that all the small test bots have (model/light.py).
+Every bot learns with labels on time, clock, score and how fast it turns on its wheels hidden, and half of the plays
+seen in the mirror. All but the last ones use the light kind of network that all the small test bots have (model/light.py).
 A play costs it a twelfth of what it costs main.Model.
 
 People follow plans that a row doesn't show. A bot with "both plans" is told two of them in training: the way
@@ -35,6 +35,7 @@ import shutil
 import sys
 import time
 import traceback
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -203,6 +204,19 @@ def keep_plays(pool, judge, data, shard, i, folder, lead, device):
     keep(shard, labels, known, folder / shard.path.name, {"labels": "v2", "label_lead": lead - 1, "replays": meta["replays"]})
 
 
+def who_plays(folders):
+    """Ranks, and how often a player comes back, to plan a bot that learns from the best. Everyone can read the log, so
+    it says nothing about who they are."""
+    games = [game for f in folders for game in json.loads((f / "manifest.json").read_text())["replays"]]
+    both = [game.get("players") for game in games]
+    both = [[*p.values()] if isinstance(p, dict) else p if isinstance(p, list) else [] for p in both]
+    seen = Counter(json.dumps(one, sort_keys=True) for players in both for one in players)
+    often = [n for n in seen.values() if n >= 10]
+    print(f"{len(games):,} games, ranks {dict(Counter(str(game.get('rank')) for game in games).most_common(8))}. "
+          f"{len(seen):,} different players ({', '.join({type(one).__name__ for players in both for one in players}) or 'not recorded'}), "
+          f"{len(often):,} of them in 10 games or more, together {sum(often):,} times.", flush=True)
+
+
 def nexto_play(folder, collections=Path("data")):
     """The rows that the Nexto bot learned from (nexto_bc.py) as a prepared shard, its moves as numbers of our 279."""
     from bc_loader import load_action_table
@@ -253,7 +267,7 @@ class Prepared:
 
 
 def light(batches, unseen=(), width=1024):
-    """The light network, its inputs scaled to some of the training rows. Plans it isn't to be told are among the unseen."""
+    """The light network, its inputs scaled to some of the training rows."""
     import torch
     from model.light import Light
 
@@ -348,7 +362,6 @@ def main():
 
     import torch
     import compare_bots
-    from errand import FREE
     from every_play import Plays
     from loader import BackblazeLoader, open_prepared
     from main import Model
@@ -404,11 +417,12 @@ def main():
             if i not in ready(ten):
                 keep_plays(pool, Value.load().to(args.device), data, open_prepared("gc", i, data), i, folder, lead, args.device)
     print(f"Took {C.minutes(start)}.", flush=True)
+    who_plays([folder / f"shard_{i:05d}" for i in ten])
 
     matches, summary, means = list(MATCHES), [], {}
 
     def plays(indices, kind):
-        return Plays([folder / f"shard_{i:05d}" for i in indices], kind == BOTH, device=args.device)
+        return Plays([folder / f"shard_{i:05d}" for i in indices], kind != EVERY, kind != NONE, device=args.device)
 
     def train(name, batches, passes, make):
         """One more bot, and its matches against the bots that are there."""
@@ -441,7 +455,7 @@ def main():
         return Model()
 
     train(BOTH, plays(ten, BOTH), args.ten_passes, light)
-    train(NONE, plays(ten, BOTH), args.ten_passes, partial(light, unseen=[*FREE, *UNSEEN]))
+    train(NONE, plays(ten, NONE), args.ten_passes, light)
     train(EVERY, plays(ten, EVERY), args.passes, light)
     nexto_rows = nexto_play(folder.parent.with_name("nexto-play"))
     if nexto_rows:

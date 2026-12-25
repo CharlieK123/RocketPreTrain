@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 78b12adf772ff3f94ec62db99af3e906665b19ce
-seconds: 2459
+seconds: 3074
 
 
 === 100 more shards
@@ -185,3 +185,44 @@ Speed with 16 connections 13 MB/s, 32 connections 11 MB/s. Going on with 16. Wha
   73/100 shards | 29.6 of 39.6 GB | 14 MB/s | about 12 minutes left | 65 GB of the disk free
   73/100 shards | 29.9 of 39.6 GB | 17 MB/s | about 9 minutes left | 64 GB of the disk free
   73/100 shards | 30.1 of 39.6 GB | 15 MB/s | about 11 minutes left | 64 GB of the disk free
+  74/100 shards | 30.4 of 39.6 GB | 15 MB/s | about 10 minutes left | 64 GB of the disk free
+  75/100 shards | 30.6 of 39.6 GB | 17 MB/s | about 9 minutes left | 64 GB of the disk free
+  75/100 shards | 30.8 of 39.6 GB | 15 MB/s | about 10 minutes left | 63 GB of the disk free
+  76/100 shards | 31.1 of 39.6 GB | 15 MB/s | about 9 minutes left | 63 GB of the disk free
+  77/100 shards | 31.3 of 39.6 GB | 14 MB/s | about 10 minutes left | 63 GB of the disk free
+  77/100 shards | 31.4 of 39.6 GB | 9 MB/s | about 15 minutes left | 63 GB of the disk free
+  77/100 shards | 31.6 of 39.6 GB | 14 MB/s | about 9 minutes left | 63 GB of the disk free
+  78/100 shards | 31.8 of 39.6 GB | 15 MB/s | about 8 minutes left | 62 GB of the disk free
+  78/100 shards | 32.1 of 39.6 GB | 17 MB/s | about 8 minutes left | 62 GB of the disk free
+  80/100 shards | 32.3 of 39.6 GB | 14 MB/s | about 9 minutes left | 62 GB of the disk free
+  80/100 shards | 32.5 of 39.6 GB | 14 MB/s | about 8 minutes left | 61 GB of the disk free
+  80/100 shards | 32.7 of 39.6 GB | 12 MB/s | about 10 minutes left | 61 GB of the disk free
+  80/100 shards | 32.9 of 39.6 GB | 13 MB/s | about 9 minutes left | 61 GB of the disk free
+  80/100 shards | 33.1 of 39.6 GB | 11 MB/s | about 10 minutes left | 61 GB of the disk free
+  82/100 shards | 33.2 of 39.6 GB | 11 MB/s | about 10 minutes left | 61 GB of the disk free
+  82/100 shards | 33.4 of 39.6 GB | 13 MB/s | about 8 minutes left | 61 GB of the disk free
+  84/100 shards | 33.7 of 39.6 GB | 16 MB/s | about 6 minutes left | 60 GB of the disk free
+  84/100 shards | 33.9 of 39.6 GB | 20 MB/s | about 5 minutes left | 60 GB of the disk free
+  85/100 shards | 34.2 of 39.6 GB | 15 MB/s | about 6 minutes left | 60 GB of the disk free
+  85/100 shards | 34.4 of 39.6 GB | 18 MB/s | about 5 minutes left | 60 GB of the disk free
+  86/100 shards | 34.7 of 39.6 GB | 15 MB/s | about 5 minutes left | 59 GB of the disk free
+  86/100 shards | 34.9 of 39.6 GB | 14 MB/s | about 6 minutes left | 59 GB of the disk free
+  86/100 shards | 35.1 of 39.6 GB | 12 MB/s | about 6 minutes left | 59 GB of the disk free
+  86/100 shards | 35.2 of 39.6 GB | 12 MB/s | about 6 minutes left | 59 GB of the disk free
+  88/100 shards | 35.4 of 39.6 GB | 13 MB/s | about 5 minutes left | 58 GB of the disk free
+  88/100 shards | 35.7 of 39.6 GB | 15 MB/s | about 5 minutes left | 58 GB of the disk free
+  88/100 shards | 35.9 of 39.6 GB | 13 MB/s | about 5 minutes left | 58 GB of the disk free
+  90/100 shards | 36.1 of 39.6 GB | 14 MB/s | about 4 minutes left | 58 GB of the disk free
+  90/100 shards | 36.3 of 39.6 GB | 17 MB/s | about 3 minutes left | 58 GB of the disk free
+  90/100 shards | 36.6 of 39.6 GB | 16 MB/s | about 3 minutes left | 57 GB of the disk free
+  91/100 shards | 36.8 of 39.6 GB | 17 MB/s | about 3 minutes left | 57 GB of the disk free
+  91/100 shards | 37.1 of 39.6 GB | 15 MB/s | about 3 minutes left | 57 GB of the disk free
+  93/100 shards | 37.3 of 39.6 GB | 14 MB/s | about 3 minutes left | 56 GB of the disk free
+  93/100 shards | 37.5 of 39.6 GB | 14 MB/s | about 3 minutes left | 56 GB of the disk free
+  93/100 shards | 37.7 of 39.6 GB | 14 MB/s | about 2 minutes left | 56 GB of the disk free
+  93/100 shards | 37.9 of 39.6 GB | 13 MB/s | about 2 minutes left | 56 GB of the disk free
+  93/100 shards | 38.1 of 39.6 GB | 14 MB/s | about 2 minutes left | 56 GB of the disk free
+  94/100 shards | 38.3 of 39.6 GB | 12 MB/s | about 2 minutes left | 55 GB of the disk free
+  95/100 shards | 38.5 of 39.6 GB | 15 MB/s | about 1 minutes left | 55 GB of the disk free
+  96/100 shards | 38.7 of 39.6 GB | 11 MB/s | about 1 minutes left | 55 GB of the disk free
+  97/100 shards | 38.8 of 39.6 GB | 12 MB/s | about 1 minutes left | 55 GB of the disk free

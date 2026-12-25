@@ -1,4 +1,4 @@
-"""Run train_on.py on a small copy of the PC: it stops after a pass, goes on, and ends in the viewer. Then kick_off_check.py."""
+"""Run train_on.py on a small copy of the PC: it stops after a pass, goes on, and ends in the viewer."""
 import os
 import subprocess
 import sys
@@ -12,7 +12,6 @@ from test_retrain import REPO, hashes
 from test_watch import FAKE, STEPS
 
 NEXTO, FORMER, NEW = "Nexto bot 15M rows", "no spin on time 39M rows", "no spin on time 40M rows"
-KICKS = " steady and recorded kick-offs"
 
 
 class TestTrainOn(unittest.TestCase):
@@ -78,14 +77,6 @@ class TestTrainOn(unittest.TestCase):
                 print(done.stdout)
                 self.assertEqual(done.returncode, code)
                 return done.stdout
-
-            def run(passes, code=0):
-                return start("train_on.py", "--shards", "1", "--passes", str(passes), code=code)
-
-            def played(out):
-                """The matches in the summary, as pairs."""
-                lines = out.split("=== Summary")[1].split("=== The viewer")[0].strip().splitlines()
-                return [tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in lines]
 
             make_pc(root)
             inner, nexto = root / "RocketPreTrain", root / "checkpoints/nexto_exact"

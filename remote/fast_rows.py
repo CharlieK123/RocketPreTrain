@@ -12,6 +12,7 @@ import bc_loader as L
 import timing_repair as T
 from flips import exact
 from on_time import on_time
+from smooth_rows import smooth_rows
 from model.observation import ANG_SCALE, GOALS, POS_DIV, POS_SCALE, VEL_SCALE
 
 K = L.K
@@ -495,8 +496,8 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
 
     raw [n, 70] and labels as stored, replays from the shard's metadata. room: [2n, 98] FP16, where the inputs of all
     plays are put. value_of(count): who is likely to score next, for that many rows of it. Jumps and flips are pressed
-    where the car's body shows them (on_time.py), and flips at the ball also come as extra rows from their exact moment
-    (flips.py). as_before: labels as more_shards.keep_plays makes them, and no extra rows.
+    where the car's body shows them (on_time.py), the places of cars and ball don't jump (smooth_rows.py), and flips at the
+    ball also come as extra rows from their exact moment (flips.py). as_before: rows as more_shards.keep_plays makes them.
     """
     usable_rows = labels["valid"] & L.countdown_mask(raw)
     ids = np.where(labels["valid"][:, None], labels["top1"], 65535).astype(np.uint16)
@@ -532,10 +533,11 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
         moves = [mechanics(c, tools.touching(c, a[:, :9], np.repeat([b[v] or 0 for b in bodies], length)), times, reset, start)
                  for v, c in enumerate(cars)]
         ready = pads(cars, times, reset, start)
+        seen = a if as_before else smooth_rows(a, a[:, 69] * np.repeat([T.clock_factor(a[g]) for g in games], length), reset)
         for v in range(2):
             r = np.flatnonzero(eligible[s, v])
             x = room[count:count + len(r)]
-            x[:] = inputs(a[r], [m[r] for m in moves], ready[r], v)
+            x[:] = inputs(seen[r], [m[r] for m in moves], ready[r], v)
             known.append((r + s.start, np.full(len(r), v, np.uint8), next_tank(x, r), next_touch(x, r)))
             count += len(r)
             if not as_before:

@@ -129,10 +129,11 @@ class Plays:
             some = np.concatenate([some, np.repeat(some[close], self.near - 1)])
         return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
 
-    def __call__(self, epoch):
+    def __call__(self, epoch, begin=0):
+        """begin: the share of the pass to leave out at its start."""
         rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
         parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
-        for k in range(0, len(parts), count):
+        for k in range(round(begin * len(parts) / count) * count, len(parts), count):
             together = zip(*(self.read(*part) for part in parts[k:k + count]))
             pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]
             for n in torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device).split(self.size):

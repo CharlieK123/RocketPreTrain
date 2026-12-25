@@ -1,10 +1,11 @@
 """Turn downloaded shards into rows that a bot learns from, several shards at once.
 
 For every shard in data/gc/states that has its labels in data/gc/labels: the best quarter of the plays, with V2's labels,
-every jump and flip pressed where the car's body shows it (on_time.py), both plans, and how good each play was. All of it
-is worked out many games at once (fast_rows.py). The rows take 0.27 GB a shard, in the form of every_play.py:
+every jump and flip pressed where the car's body shows it (on_time.py), cars and ball in places that don't jump
+(smooth_rows.py), both plans, and how good each play was. All of it is worked out many games at once (fast_rows.py). The
+rows take 0.27 GB a shard, in the form of every_play.py:
 
-    Plays(sorted(Path("data/processed/best-quarter-v2-on-time/gc").glob("shard_*")), best=True)
+    Plays(sorted(Path("data/processed/best-quarter-v2-smooth/gc").glob("shard_*")), best=True)
 
 Every process has a shard of its own, as many as the memory allows. Most of the time goes into finding the exact moment of
 each flip (flips.py). That needs hardly any memory, so helpers do it for all shards, one for each of the processor's
@@ -29,7 +30,7 @@ from threading import Thread
 
 import numpy as np
 
-FOLDER = "processed/best-quarter-v2-on-time/gc"
+FOLDER = "processed/best-quarter-v2-smooth/gc"
 BEFORE = "processed/best-quarter-v2-lead1/gc"  # with the labels of jobs 007 to 014
 WORKERS = 6
 GB, MEMORY, RESERVE = .28, 2., 5  # of disk per shard, of memory per process, and of the disk that stay free

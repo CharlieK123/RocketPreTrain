@@ -50,6 +50,30 @@ class TestLessons(unittest.TestCase):
         self.assertEqual(len(FILES), 3)
 
 
+    def test_quarters_share_a_pass(self):
+        """Four quarters show every play about once, in place of a quarter of the plays drawn anew each time."""
+        import all_improvements as A
+        from every_play import MIXED
+
+        parts = 4 * 4 * MIXED * 8  # as many as a night has pools to read, a play each
+
+        class Pass:
+            def __call__(self, epoch, begin=0):
+                order, size = np.random.default_rng(epoch).permutation(parts), 4 * MIXED
+                for k in range(round(begin * parts / size) * size, parts, size):
+                    yield order[k:k + size]
+
+        size = parts // (4 * MIXED) // 4
+        quarters = A.lessons(Pass(), size, 4)
+        for turn in range(2):
+            shown = np.concatenate([part for q in range(4) for part in quarters(4 * turn + q)])
+            self.assertEqual(sorted(shown), list(range(parts)))
+        alone = A.lessons(Pass(), size)
+        self.assertLess(len(set(np.concatenate([part for q in range(4) for part in alone(q)]))), .8 * parts)
+        # An epoch that is longer than a pass goes on with the next one.
+        self.assertEqual(len(list(A.lessons(Pass(), 9 * size)(0))), 9 * size)
+
+
 def np_cat(objects):
     import torch
     return torch.cat(objects, 1)

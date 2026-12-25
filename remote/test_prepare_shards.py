@@ -198,7 +198,7 @@ class TestPrepareShards(unittest.TestCase):
         return sum(flips)
 
     def on_time(self, then, now):
-        """The new labels change what they are meant to: the button, the car's own jump and flip, and extra rows of flips."""
+        """The new rows change what they are meant to: the button, the car's own jump and flip, the places of cars and ball, and extra rows of flips."""
         import bc_loader as L
         old, new = ({p.stem: np.load(p) for p in folder.glob("*.npy")} for folder in (then, now))
         self.assertEqual(old.keys(), new.keys())
@@ -207,12 +207,16 @@ class TestPrepareShards(unittest.TestCase):
         key = [v["row"].astype(np.int64) * 2 + v["perspective"] for v in (old, new)]
         order = np.argsort(key[0])
         at = order[np.searchsorted(key[0], key[1], sorter=order).clip(max=len(order) - 1)]  # the old play of each new row
-        others = np.setdiff1d(np.arange(64), [16, 17, 18, 19, 42, 43, 44, 45])  # what a row shows besides both cars' jumps and flips
+        places = [*range(3), *range(20, 29), *range(48, 51)]
+        others = np.setdiff1d(np.arange(64), [16, 17, 18, 19, 42, 43, 44, 45, *places])  # what a row shows besides these and both cars' jumps and flips
         both = key[0][at] == key[1]
         stored = both & (old["inputs"][at][:, others] == new["inputs"][:, others]).all(1)  # not an extra row, which shows another moment
         self.assertEqual(set(key[1][both]), set(key[1][stored]))
         self.assertGreater(stored.sum() / len(key[0]), .9)
         self.assertTrue(0 < (both & ~stored).mean() < .05)
+        moved = np.abs(old["inputs"][at[stored]][:, 48:51].astype(np.float32) - new["inputs"][stored][:, 48:51]).max(1) * 5120
+        self.assertGreater(np.median(moved), 1)
+        self.assertLess(moved.max(), 500)
         jumps = L.load_action_table()[:, 5] > .5
         first, second = jumps[old["moves"][at[stored], 0]], jumps[new["moves"][stored, 0]]
         self.assertGreater((first != second).mean(), .001)

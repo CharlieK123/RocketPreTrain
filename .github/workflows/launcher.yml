@@ -91,6 +91,8 @@ jobs:
       - if: "!cancelled()"
         run: python remote/test_on_time.py
       - if: "!cancelled()"
+        run: python remote/test_smooth_rows.py
+      - if: "!cancelled()"
         run: python remote/test_sight.py
   same:
     runs-on: windows-latest

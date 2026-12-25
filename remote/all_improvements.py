@@ -79,9 +79,14 @@ class Lessons(Plays):
         return rows
 
 
-def lessons(plays, steps):
-    """So many batches for each epoch, whatever the number of plays: pass after pass, each in an order of its own."""
-    return lambda epoch: itertools.islice(itertools.chain.from_iterable(plays(100 * epoch + k) for k in itertools.count()), steps)
+def lessons(plays, steps, pieces=1):
+    """So many batches for each epoch, whatever the number of plays: pass after pass, each in an order of its own.
+    pieces: so many epochs share a pass, each with the plays that the ones before haven't shown."""
+    def batches(epoch):
+        turn, piece = divmod(epoch, pieces)
+        passes = (plays(100 * turn + k, 0 if k else piece / pieces) for k in itertools.count())
+        return itertools.islice(itertools.chain.from_iterable(passes), steps)
+    return batches
 
 
 def new_network(plays, device):
@@ -202,7 +207,7 @@ def train(args, data, prefix, paths):
     check = Plays(new_games, best=True, plans=(True, False), air=False, device=args.device)
     for n in range(done, len(paths)):
         start = time.monotonic()
-        run(n + 1, lessons(plays, size), prefix, muon, go_on=paths[n - 1] if n else None)
+        run(n + 1, lessons(plays, size, PIECES if args.all else 1), prefix, muon, go_on=paths[n - 1] if n else None)
         loss, same = foresight(paths[n], itertools.islice(check(0), 64))
         print(f"{n + 1} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
               f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time.", flush=True)

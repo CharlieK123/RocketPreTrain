@@ -90,7 +90,7 @@ Target fields top1 u2, topk_ids u2[16], topk_probs f4[16], confidence f4, origin
 39M perspective rows at 468 bytes/row FP16 obs alone ~18.2 GB (decimal), plus targets ~4.4 GB, plus compressed raw/labels, mechanics cache and V4 overlay. Estimate full dataset from actual manifest sizes and measured throughput; do not assume all 1.5M games fit disk. Avoid redundant downloads/conversions. Large caches intentionally gitignored.
 
 ## Rows of the best plays, with labels on time (25 Dec 2026)
-`remote/prepare_shards.py` turns raw states and V2 labels into `data/processed/best-quarter-v2-on-time/gc/shard_XXXXX/`, without the big observation cache. About 0.27 GB and 1.05 million rows a shard. `remote/every_play.py` `Plays` reads them.
+`remote/prepare_shards.py` turns raw states and V2 labels into `data/processed/best-quarter-v2-smooth/gc/shard_XXXXX/`, without the big observation cache. About 0.27 GB and 1.05 million rows a shard. `remote/every_play.py` `Plays` reads them.
 
 | File | Rows of |
 |---|---|
@@ -103,6 +103,7 @@ Target fields top1 u2, topk_ids u2[16], topk_probs f4[16], confidence f4, origin
 
 How they differ from the older caches:
 - **Labels on time** (`remote/on_time.py`): a jump or flip is pressed in the row before the car's body shows it, and its counters follow. Replays store counters up to four rows before the body moves. The older folder `best-quarter-v2-lead1` has them where the counters are.
+- **Smooth places** (`remote/smooth_rows.py`): a replay holds cars and ball as they were a few ticks before the row's time, another number in every row, so next to a car that dribbles the ball jumps by 30 units. The places of the five rows on either side, carried along by the stored speeds, take that out, and the ball goes back by the 2.5 ticks that it is newer than the cars. The five later rows only help to find where a body was at that moment. The folder `best-quarter-v2-on-time` of job 020 has the places as stored.
 - **Exact flips** (`remote/flips.py`): each flip near the ball is played again in the simulator with other waits and directions. Where one follows the next three rows closely, up to six extra rows show the moments around the press. They have the number of the row that they come from, so row numbers repeat.
 - **Kick-offs**: the rows before the first touch are in the files, but `all_improvements.Lessons` puts rows of `remote/learned_kick_offs.csv` in their place: 200 run-ups of people from public top-rank games, driven again in the simulator with presses that work.
 

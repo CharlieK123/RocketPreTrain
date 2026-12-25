@@ -1,15 +1,7 @@
 {
-  "id": "013-100-shards",
-  "about": "Download 100 more shards (done)",
+  "id": "017-watch-155m",
+  "about": "Watch the bot after 155M rows play the Nexto bot. The viewer opens straight away",
   "command": [
-    "remote/get_shards.py"
-  ],
-  "beside": {
-    "id": "016-new-games",
-    "about": "Has the long training levelled off? Every checkpoint so far on games it has never seen (about 5 minutes)",
-    "command": [
-      "remote/train_on.py",
-      "--new-games"
-    ]
-  }
+    "remote/watch_flicks.py"
+  ]
 }

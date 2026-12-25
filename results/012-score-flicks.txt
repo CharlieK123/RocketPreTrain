@@ -1,0 +1,85 @@
+status: running
+exit code: 
+code: 8192fb2e5ecd4d891b6196c52ab9d3276bd9f50a
+seconds: 614
+
+
+##### Job 1 of 3: remote/kick_off_check.py
+Rows each bot learned from, repeats included:
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== 3 matches of 256 games, about 9 minutes
+
+no spin on time 39M rows lively with flicks and recorded kick-offs vs Nexto bot 15M rows steady: 256 games, won 89, drew 35, lost 132
+Goal difference per game: -0.85 (95% interval -1.23 to -0.46)
+                                                                               Nexto bot 15M rows steady  no spin on time 39M rows lively with flicks and recorded kick-offs
+  goals per game                                                                                    4.80                                                                3.95
+    within 6 s of a kick-off                                                                        0.41                                                                0.62
+  ball touches per minute                                                                           29.7                                                                70.4
+  flips per minute                                                                                   9.4                                                                 7.5
+  full boost tanks per minute                                                                        2.5                                                                 2.7
+  clean landings                                                                                   91.8%                                                               82.6%
+  time with wheels down                                                                            74.7%                                                               77.2%
+  time driving on walls                                                                             3.3%                                                                5.2%
+  time stuck on roof or side                                                                        0.3%                                                                0.7%
+  average speed (uu/s)                                                                              1398                                                                1428
+  average speed towards ball                                                                         402                                                                 593
+  average boost                                                                                       40                                                                  39
+  (3.2 minutes)
+
+no spin on time 39M rows steady and recorded kick-offs vs Nexto bot 15M rows steady: 256 games, won 49, drew 39, lost 168
+Goal difference per game: -1.82 (95% interval -2.17 to -1.48)
+                                                                   Nexto bot 15M rows steady  no spin on time 39M rows steady and recorded kick-offs
+  goals per game                                                                        4.84                                                    3.02
+    within 6 s of a kick-off                                                            0.36                                                    0.55
+  ball touches per minute                                                               30.8                                                    84.4
+  flips per minute                                                                       9.9                                                     4.5
+  full boost tanks per minute                                                            2.7                                                     2.2
+  clean landings                                                                       92.3%                                                   86.4%
+  time with wheels down                                                                74.7%                                                   86.0%
+  time driving on walls                                                                 3.5%                                                    6.8%
+  time stuck on roof or side                                                            0.3%                                                    0.3%
+  average speed (uu/s)                                                                  1390                                                    1381
+  average speed towards ball                                                             369                                                     596
+  average boost                                                                           43                                                      52
+  (3.2 minutes)
+
+no spin on time 39M rows lively with flicks and recorded kick-offs vs Nexto bot 15M rows lively with flicks and recorded kick-offs: 256 games, won 61, drew 39, lost 156
+Goal difference per game: -1.21 (95% interval -1.52 to -0.90)
+                                            Nexto bot 15M rows lively with flicks and recorded kick-offs  no spin on time 39M rows lively with flicks and recorded kick-offs
+  goals per game                                                                                    4.48                                                                3.27
+    within 6 s of a kick-off                                                                        0.18                                                                0.17
+  ball touches per minute                                                                           29.5                                                                81.6
+  flips per minute                                                                                  11.2                                                                 7.2
+  full boost tanks per minute                                                                        2.5                                                                 2.4
+  clean landings                                                                                   85.5%                                                               82.7%
+  time with wheels down                                                                            71.2%                                                               77.1%
+  time driving on walls                                                                             3.0%                                                                4.6%
+  time stuck on roof or side                                                                        0.7%                                                                0.7%
+  average speed (uu/s)                                                                              1339                                                                1352
+  average speed towards ball                                                                         355                                                                 529
+  average boost                                                                                       36                                                                  37
+  (3.1 minutes)
+
+=== Summary
+no spin on time 39M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows steady won  89, drew  35, lost 132, goals per game -0.85 (SE 0.20), +0.22 of it within 6 s of a kick-off
+no spin on time 39M rows steady and recorded kick-offs v Nexto bot 15M rows steady won  49, drew  39, lost 168, goals per game -1.82 (SE 0.18), +0.19 of it within 6 s of a kick-off
+no spin on time 39M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows lively with flicks and recorded kick-offs won  61, drew  39, lost 156, goals per game -1.21 (SE 0.16), -0.01 of it within 6 s of a kick-off
+
+=== Kick-offs, 512 of each bot, 10 seconds each
+
+no spin on time 39M rows steady, against Nexto bot 15M rows steady
+  starts      kick-offs  first at ball  stops  at units  flips  scores  concedes  before its touch
+  side              172            55%    60%       345    35%      4%       20%               12%
+  off centre        225            32%    39%       613    31%      0%       18%                5%
+  centre            115            98%     1%       164    92%      1%       37%                2%
+  all               512            55%    38%       379    46%      2%       23%                7%
+
+no spin on time 39M rows steady and recorded kick-offs, against Nexto bot 15M rows steady
+  starts      kick-offs  first at ball  stops  at units  flips  scores  concedes  before its touch

@@ -5,10 +5,13 @@ where the car is, so they are left out here and worked out again for each batch.
 stay. All plays of a shard then take 1 GB instead of 2.3, and every training can choose: the best quarter or all
 plays, told about plans or not.
 
+Prepared rows are shuffled. `row` and `perspective` put them back in order, for a bot that needs whole stretches of
+play, and the manifest lists the shard's games ("replays", each with its first row).
+
 A bot that learns from all plays is told how good each one was, in input HOW_GOOD. In play it always hears .75,
 the middle of the best quarter. Bots that only learn from the best quarter don't need that.
 
-    keep(shard, labels, plans, how_good(value, gain), folder, about)
+    keep(shard, labels, {"plans": ..., "how_good": how_good(value, gain), "row": ..., "perspective": ...}, folder, about)
     Optimise(shards=Plays([folder, ...], best=True), ...)
 """
 import json
@@ -41,9 +44,10 @@ def how_good(value, gain):
     return out
 
 
-def keep(shard, labels, plans, good, output, about):
-    """Write one shard's folder. labels: the targets to learn, per block. plans [n, 2]: the full tank that the player
-    is on the way to (errand.labels) and the rows until their next touch (touch.labels). good: how_good [n]."""
+def keep(shard, labels, known, output, about):
+    """Write one shard's folder. labels: the targets to learn, per block. known: what else there is to know of each row,
+    saved by name. Plays needs how_good [n] and plans [n, 2]: the full tank that the player is on the way to
+    (errand.labels) and the rows until their next touch (touch.labels)."""
     scratch = output.with_name(output.name + ".partial")
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
@@ -59,8 +63,8 @@ def keep(shard, labels, plans, good, output, about):
     finally:
         for file in out.values():
             file.close()
-    np.save(scratch / "plans.npy", plans.astype(np.int8))
-    np.save(scratch / "how_good.npy", good.astype(np.float16))
+    for name, values in known.items():
+        np.save(scratch / f"{name}.npy", values)
     (scratch / "manifest.json").write_text(json.dumps({"signature": _signature(), "rows": shard.rows, **about}, indent=2))
     _publish(scratch, output)
 

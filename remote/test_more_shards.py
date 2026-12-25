@@ -1,4 +1,5 @@
 """Run more_shards.py end to end on a small simulated copy of the PC, on the CPU, with a folder instead of Backblaze."""
+import json
 import multiprocessing
 import os
 import re
@@ -118,6 +119,10 @@ class TestMoreShards(unittest.TestCase):
         same = unfold(torch_rows(inputs)).numpy()
         self.assertEqual(len(same), len(x))
         self.assertLess(np.abs(same - x).max(), .003)
+        for name in "row", "perspective":  # with these a game can be put back in order
+            self.assertTrue(np.array_equal(np.load(folder / full.path.name / f"{name}.npy"), y[name]))
+        about = json.loads((folder / full.path.name / "manifest.json").read_text())
+        self.assertEqual([game["start"] for game in about["replays"]], [FRAMES * k for k in range(len(about["replays"]))])
 
         key, wanted = (t["row"] * 2 + t["perspective"] for t in (y, labels))
         order = key.argsort()

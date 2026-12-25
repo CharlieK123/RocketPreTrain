@@ -198,8 +198,9 @@ def keep_plays(pool, judge, data, shard, i, folder, lead, device):
     labels, _ = C.move_labels(labels, back)
     labels, _ = C.move_labels(labels, np.full_like(back, 1 - lead))
     value, row, view = score(shard, judge, device)
-    keep(shard, labels, plans(shard), how_good(value, gains(value, row, view)), folder / shard.path.name,
-         {"labels": "v2", "label_lead": lead - 1})
+    known = {"plans": plans(shard).astype(np.int8), "how_good": how_good(value, gains(value, row, view)).astype(np.float16),
+             "row": row.astype(np.int32), "perspective": view}
+    keep(shard, labels, known, folder / shard.path.name, {"labels": "v2", "label_lead": lead - 1, "replays": meta["replays"]})
 
 
 def nexto_play(folder, collections=Path("data")):
@@ -333,6 +334,7 @@ def main():
                    help="Delete what job 007 made for three of its bots (cleaned-*, 31 GB). It can make it again in half an hour")
     p.add_argument("--both", action="store_true", help="Train the biggest bot of both networks, not only of the better one")
     p.add_argument("--all-plays", action="store_true", help="The bigger bots learn from all plays, even if the best quarter won")
+    p.add_argument("--later", type=int, default=0, help="Take every label from this many rows later instead of on time")
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
@@ -365,7 +367,7 @@ def main():
     nexto = next((r / "checkpoints/nexto_exact" for r in (Path.cwd(), home) if (r / "checkpoints/nexto_exact/epoch_001.pt").is_file()), None)
     if len(source) != 1 or not all((short, nexto)):
         C.stop("this needs the finished job 007-human-copies.")
-    lead = int(source[0].parent.name[-1])
+    lead = int(source[0].parent.name[-1]) + args.later  # a label comes from lead - 1 rows later
     folder = data / f"processed/every-play-v2-lead{lead}/gc"
     bots = {"today's V4": home / "checkpoint_v4_orientfix_1.pt", "no spin on time": short, NEXTO: nexto / "epoch_001.pt"}
     if max(nexto.glob("epoch_*.pt")) != bots[NEXTO]:

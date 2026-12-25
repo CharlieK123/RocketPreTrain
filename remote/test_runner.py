@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import venv
 from pathlib import Path
@@ -49,16 +50,18 @@ class TestLauncher(unittest.TestCase):
         git(self.dev, "commit", "-q", "-m", job)
         git(self.dev, "push", "-q", "origin", f"HEAD:{CODE}")
 
-    def click(self):
+    def command(self):
         if os.name == "nt":
-            cmd = ["cmd", "/c", str(self.pc / "run_claude.bat")]
-        else:  # the same steps as the .bat
-            git(self.pc, "fetch", "-q", "origin", f"+refs/heads/{CODE}:refs/claude/code")
-            (self.pc / ".claude-runner").mkdir(exist_ok=True)
-            (self.pc / ".claude-runner/runner.py").write_text(
-                git(self.pc, "show", "refs/claude/code:remote/runner.py"))
-            cmd = [str(self.pc / ".venv/bin/python"), ".claude-runner/runner.py"]
-        r = subprocess.run(cmd, cwd=self.pc, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            return ["cmd", "/c", str(self.pc / "run_claude.bat")]
+        # The same steps as the .bat
+        git(self.pc, "fetch", "-q", "origin", f"+refs/heads/{CODE}:refs/claude/code")
+        (self.pc / ".claude-runner").mkdir(exist_ok=True)
+        (self.pc / ".claude-runner/runner.py").write_text(
+            git(self.pc, "show", "refs/claude/code:remote/runner.py"))
+        return [str(self.pc / ".venv/bin/python"), ".claude-runner/runner.py"]
+
+    def click(self):
+        r = subprocess.run(self.command(), cwd=self.pc, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=120)
         out = r.stdout.decode("utf-8", "replace")
         print(out)
@@ -66,6 +69,40 @@ class TestLauncher(unittest.TestCase):
 
     def result(self, job):
         return git(self.origin, "show", f"{RESULTS}:results/{job}.txt")
+
+    def test_two_windows(self):
+        """A job and the one beside it run at the same time, and one alone can be started again."""
+        os.environ["CLAUDE_STAY_SECONDS"] = "0"
+        self.addCleanup(os.environ.pop, "CLAUDE_STAY_SECONDS")
+        meet = ("import sys, time\nfrom pathlib import Path\nme, other = sys.argv[1:]\nPath(me).touch()\n"
+                "for _ in range(600):\n    if Path(other).exists(): break\n    time.sleep(.1)\nelse: sys.exit('alone')\nprint(me, 'met', other)\n")
+        beside = {"id": "b1", "about": "test", "command": ["remote/task.py", "here-2", "here-1"]}
+        self.queue("a1", meet, command=["remote/task.py", "here-1", "here-2"], beside=beside)
+        out = self.click()
+        self.assertIn("A second window opens for b1", out)
+        self.assertIn("here-1 met here-2", self.result("a1"))
+        for _ in range(300):
+            if "here-2 met here-1" in git(self.origin, "log", "-p", RESULTS):
+                break
+            time.sleep(.1)
+        self.assertTrue(self.result("b1").startswith("status: ok"))
+        self.assertIn("Nothing new to run. a1", self.click())
+
+        # The first job runs already, so a double-click starts the other one in the window that it opened.
+        (self.pc / "here-2").unlink()
+        self.queue("a2", meet, command=["remote/task.py", "here-1", "here-2"], beside=None)
+        window = subprocess.Popen(self.command(), cwd=self.pc, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        while not list((self.pc / ".claude-runner").glob("code-" + git(self.dev, "rev-parse", "HEAD")[:12])):
+            time.sleep(.1)
+        time.sleep(1)
+        self.assertIn("already running", self.click())
+        self.queue("a2", meet + "\n", command=["remote/task.py", "here-1", "here-2"], beside={**beside, "id": "b2"})
+        out = self.click()
+        self.assertIn("here-2 met here-1", out)
+        self.assertIn("SENT", out)
+        self.assertIn(b"SENT", window.communicate(timeout=60)[0])
+        self.assertIn("here-1 met here-2", self.result("a2"))
+        self.assertTrue(self.result("b2").startswith("status: ok"))
 
     def test_everything(self):
         before = git(self.pc, "rev-parse", "HEAD")

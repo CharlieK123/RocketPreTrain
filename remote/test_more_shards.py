@@ -239,7 +239,7 @@ class TestMoreShards(unittest.TestCase):
                              [f"checkpoint_v4_{name}_1-lead1-mean_{passes}.pt" for name, passes in (
                                  ("both-plans-all-plays", 1), ("both-plans-all-plays", 2), ("both-plans-in-two-steps-first-step", 1),
                                  ("both-plans-in-two-steps-first-step", 2), ("both-plans-in-two-steps", 1), ("both-plans-usual-network", 1),
-                                 ("both-plans", 1), ("no-plan", 1))])
+                                 ("both-plans", 1), ("no-plan", 1))] + ["more_shards-lead1.json"])
 
             # Nexto's own play comes with other numbers for the same moves.
             x, table = collect_nexto(root / "data", full)

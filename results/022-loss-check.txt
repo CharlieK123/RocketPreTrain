@@ -1,0 +1,67 @@
+status: ok
+exit code: 0
+code: eebfa4ffb165d1055ca413f125d70d809ec77a47
+seconds: 277
+
+
+##### Job 1 of 2: remote/first_touch.py
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+                                            before the first touch       after it
+no spin on time 39M rows    learned from    loss  3.3144, agreed 30.7%   loss 3.1894, agreed 29.7%   (32,203 and 377,397 rows)
+no spin on time 39M rows    never seen      loss  3.3433, agreed 30.6%   loss 3.2673, agreed 28.3%   (31,995 and 377,605 rows)
+no spin on time 155M rows   learned from    loss  3.3216, agreed 29.1%   loss 3.1035, agreed 30.4%   (32,203 and 377,397 rows)
+no spin on time 155M rows   never seen      loss  3.3698, agreed 28.4%   loss 3.3346, agreed 26.9%   (31,995 and 377,605 rows)
+all improvements            learned from    loss 22.6244, agreed 12.1%   loss 3.1550, agreed 29.0%   (32,203 and 377,397 rows)
+all improvements            never seen      loss 22.4504, agreed 12.4%   loss 3.2429, agreed 27.8%   (31,995 and 377,605 rows)
+
+4.5 minutes. A lower loss is better.
+
+##### Job 2 of 2: remote/all_improvements.py --scores --workers 6
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+The training runs in the other window. The matches start by themselves when it's done. Please leave this window open.
+
+=== Summary
+all improvements 39M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won 136, drew  32, lost  88, goals per game +0.79 (SE 0.20), +0.57 of it within 6 s of a kick-off, unlike people 1.50 v 1.33
+all improvements 39M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows lively with flicks and recorded kick-offs won 111, drew  39, lost 106, goals per game +0.11 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.45 v 1.55
+all improvements 39M rows network alone at temperature 0.5 v no spin on time 39M rows network alone at temperature 0.5 won 235, drew   9, lost  12, goals per game +4.93 (SE 0.22), +1.66 of it within 6 s of a kick-off, unlike people 1.26 v 1.86
+
+##### All jobs are done.

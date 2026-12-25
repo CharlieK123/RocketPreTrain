@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from multiprocessing.shared_memory import SharedMemory
 from pathlib import Path
 from unittest.mock import patch
 
@@ -146,14 +148,53 @@ class TestPrepareShards(unittest.TestCase):
             self.assertEqual(before, {p: p.stat().st_mtime_ns for p in before})
             self.assertIn("0 of them", self.run_job(root)[1])
 
+            then = data / prepare_shards.BEFORE
             with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
                 for i in range(2):
                     shard = loader._prepare_one(data, "gc", i, loader.BLOCK_ROWS)
                     more_shards.keep_plays(pool, Value.load(), data, shard, i, root / "before", 1, "cpu")
-                    self.compare(root / f"before/shard_{i:05d}", folder / f"shard_{i:05d}")
-            mine, theirs = Plays([folder / "shard_00000"], best=True, device="cpu"), Plays([root / "before/shard_00000"], best=True, device="cpu")
+                    self.as_before(data, i)
+                    self.compare(root / f"before/shard_{i:05d}", then / f"shard_{i:05d}")
+                    self.on_time(then / f"shard_{i:05d}", folder / f"shard_{i:05d}")
+            mine, theirs = Plays([then / "shard_00000"], best=True, device="cpu"), Plays([root / "before/shard_00000"], best=True, device="cpu")
             self.assertLess(abs(mine.rows - theirs.rows), 20)
             self.assertEqual(sum(len(batch.top1) for batch in mine(0)), mine.rows)
+
+    def as_before(self, data, i):
+        """A shard with the labels of jobs 007 to 014, in this process."""
+        import fast_rows
+        judge, rows = prepare_shards.Judge("cpu"), 2 * GAMES * FRAMES
+        room = SharedMemory(create=True, size=2 * rows * (4 + 98 * 2))
+
+        def value_of(rows, count):
+            judge(room, rows, count)
+            return prepare_shards.view(room, rows)[0][:count].copy()
+        try:
+            with patch.object(fast_rows, "best_plays", partial(fast_rows.best_plays, as_before=True)), patch.object(prepare_shards, "FOLDER", prepare_shards.BEFORE):
+                prepare_shards.prepare(data, i, fast_rows.Tools(), room, value_of)
+        finally:
+            room.close()
+            room.unlink()
+
+    def on_time(self, then, now):
+        """The new labels change what they are meant to: the button, the car's own jump and flip, and extra rows of flips."""
+        import bc_loader as L
+        old, new = ({p.stem: np.load(p) for p in folder.glob("*.npy")} for folder in (then, now))
+        self.assertEqual(old.keys(), new.keys())
+        self.assertEqual({name: v.dtype for name, v in old.items()}, {name: v.dtype for name, v in new.items()})
+        self.assertEqual(1, len({len(v) for v in new.values()}))
+        key = [v["row"].astype(np.int64) * 2 + v["perspective"] for v in (old, new)]
+        same = np.intersect1d(*key, return_indices=True)
+        self.assertGreater(len(same[0]) / len(key[0]), .9)
+        a, b = (v[k] for v, k in zip((old["inputs"], new["inputs"]), same[1:]))
+        flags = [16, 17, 18, 19, 42, 43, 44, 45]
+        others = np.setdiff1d(np.arange(64), flags)
+        stored = (a[:, :3] == b[:, :3]).all(1)  # not one of the extra rows, which show another moment
+        self.assertGreater(stored.mean(), .95)
+        self.assertTrue(np.array_equal(a[np.ix_(stored, others)], b[np.ix_(stored, others)]))
+        jumps = L.load_action_table()[:, 5] > .5
+        first, second = (jumps[v["moves"][k, 0]][stored] for v, k in zip((old, new), same[1:]))
+        self.assertGreater((first != second).mean(), .001)
 
     def compare(self, old, new):
         from every_play import BEST

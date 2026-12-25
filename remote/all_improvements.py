@@ -99,6 +99,7 @@ def try_out(train, plays, muon, steps):
 
     batches = list(itertools.islice(plays(0), steps))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        train(1, lambda epoch: batches[:5], f"{tmp}/first", muon)  # the first steps on a graphics card take longer
         start = time.perf_counter()
         train(1, lambda epoch: batches, f"{tmp}/try", muon, log_every=20)
         took = time.perf_counter() - start

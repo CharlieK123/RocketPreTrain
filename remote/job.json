@@ -1,15 +1,16 @@
 {
   "id": "015-network-alone",
-  "about": "Has the long training levelled off? Every checkpoint on games it has never seen, then matches by the network alone, without our kick-off recordings and rules (about 25 minutes)",
+  "about": "The 39M, 78M and 155M bots by their network alone, without our kick-off recordings and rules (about 25 minutes)",
   "command": [
     "remote/train_on.py",
     "--alone"
   ],
   "beside": {
-    "id": "013-100-shards",
-    "about": "Download 100 more shards (about 40 GB). It asks for the two Backblaze keys first",
+    "id": "016-new-games",
+    "about": "Has the long training levelled off? Every checkpoint so far on games it has never seen (about 5 minutes)",
     "command": [
-      "remote/get_shards.py"
+      "remote/train_on.py",
+      "--new-games"
     ]
   }
 }

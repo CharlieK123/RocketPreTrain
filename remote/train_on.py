@@ -12,7 +12,8 @@ finished job 007 (clean_shards.py).
 
 With --alone it trains nothing. It looks whether the later passes still taught the bot something about games it has
 never seen (new_games.py), and plays by the network alone: the bot after its first PASSES passes in job 007, after
-half and after all of them, and the one that foresees new games best.
+half and after all of them, and the one that foresees new games best. With --new-games it only looks, which can be done
+beside the training.
 """
 import argparse
 import os
@@ -41,6 +42,8 @@ def score_alone(args, data, prefix, done):
     after = {int(path.stem.removeprefix(Path(prefix).name + "_")): name for name, path in bots.items()}
     C.stage("Does it still get better on games it has never seen?")
     best = compare(bots, data, args.device, range(args.shards))
+    if args.new_games:
+        return
     new, half, former = after[done], after[max(done // 2, C.PASSES)], after[C.PASSES]
     C.stage("Matches by the network alone: no recorded kick-offs, no flick rule, no calmer or livelier picking")
     matches = [(nexto + C.COOL, bot + C.COOL) for bot in dict.fromkeys((new, half, former, best or new))]
@@ -59,6 +62,7 @@ def main():
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--device", default="cuda")
     p.add_argument("--alone", action="store_true", help="No training and no viewer, only the check on new games and matches by the network alone")
+    p.add_argument("--new-games", action="store_true", help="Only the check on new games")
     args = p.parse_args()
 
     import torch
@@ -77,7 +81,7 @@ def main():
         C.stop("this needs the finished job 007-human-copies.")
     prefix = str(old[0]).removesuffix(f"_{C.PASSES}.pt")
     done = max(n for n in range(C.PASSES, args.passes + 1) if Path(f"{prefix}_{n}.pt").exists())
-    if args.alone:
+    if args.alone or args.new_games:
         return score_alone(args, data, prefix, done)
     plays = [C.with_labels(C.open_cleaned(source[0], i), source[0] / f"shard_{i:05d}.on-time") for i in range(args.shards)]
     rows = sum(shard.rows for shard in plays)

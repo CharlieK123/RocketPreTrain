@@ -148,6 +148,9 @@ class TestTrainOn(unittest.TestCase):
             best = min(rows, key=lambda row: float(row[2]))[0]
             self.assertIn(f"Lowest loss on new games: no spin on time {best} rows", out)
             self.assertIn((f"no spin on time {best} rows{cool}", NEXTO + cool), played(out))
+            look = run(16, "--new-games")
+            self.assertNotIn("=== Matches", look)
+            self.assertEqual(re.findall(r"Lowest loss.*rows", look), re.findall(r"Lowest loss.*rows", out))
             self.assertEqual(hashes(root), last)
 
 

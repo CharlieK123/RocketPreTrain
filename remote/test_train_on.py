@@ -146,8 +146,9 @@ class TestTrainOn(unittest.TestCase):
             rows = re.findall(r"^no spin on time (\d+M) rows +(\d\.\d{4}) +\d+\.\d% +(\d\.\d{4}) +\d+\.\d%$", out, re.M)
             self.assertEqual([name for name, *_ in rows], ["10M", "20M", "30M", "39M", "40M"])
             self.assertTrue(all(a == b and float(a) < 5.7 for _, a, b in rows))  # the same games under another number
-            best = min(rows, key=lambda row: float(row[2]))[0]
-            self.assertIn(f"Lowest loss on new games: no spin on time {best} rows", out)
+            lowest = min(loss for *_, loss in rows)  # two bots can have the same one, to four digits
+            best = re.search(r"Lowest loss on new games: no spin on time (\d+M) rows", out)[1]
+            self.assertIn(best, [name for name, _, loss in rows if loss == lowest])
             self.assertEqual(hashes(root), last)
 
 

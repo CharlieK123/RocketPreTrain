@@ -1,5 +1,6 @@
 """Run all_improvements.py on a small copy of the PC: rows, kick-offs, both networks, matches, the viewer, and a job that was stopped."""
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -173,14 +174,14 @@ class SmallPC:
             if not checkpoint.exists():
                 out.seek(0)
                 print(out.read().decode("utf-8", "replace"))
-                raise AssertionError(f"{checkpoint.name} was never written, exit code {ended}")
+                raise AssertionError(f"{checkpoint.name} was never written, exit code {ended}, {platform.processor()}")
         time.sleep(1)
 
     def files(self):
         return {name: content for name, content in hashes(self.root).items() if name.suffix != ".alive"}
 
     def trained(self):
-        return sorted(p.name.removeprefix("checkpoint_v4_all-improvements_") for p in self.inner.glob("checkpoint_v4_all*"))
+        return sorted(p.name.removeprefix("checkpoint_v4_all-improvements")[1:] for p in self.inner.glob("checkpoint_v4_all*"))
 
 
 def played(out):
@@ -234,6 +235,15 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
             self.assertNotIn("=== Matches", pc.run("--scores"))
             self.assertEqual(pc.files(), after)
+
+            out = pc.run("--fix", "dribbles")  # a change on trial leaves the bot without it alone, and meets it
+            self.assertIn("4 of 4 quarters", out)
+            self.assertEqual(pc.trained(), ["2-mean_4.pt", "dribbles_2-mean_4.pt"])
+            fixed = NEW.replace(" improvements ", " improvements dribbles ")
+            self.assertIn(f"3  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
+            files = pc.files()
+            self.assertEqual({k: files[k] for k in after}, after)
+            after = files
 
             check = subprocess.run([sys.executable, str(REPO / "remote/first_touch.py"), "--device", "cpu", "--shards", "2"], cwd=pc.root, env=pc.env,
                                    text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)

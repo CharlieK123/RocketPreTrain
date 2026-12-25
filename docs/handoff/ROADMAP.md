@@ -2,6 +2,13 @@
 
 Goal: establish why human replay BC is substantially worse than the strong exact Nexto baseline and whether pretraining accelerates PPO. This is a proposed experiment plan, not a claim tests have already run. Prioritise causal comparisons over bigger models.
 
+**Update 2026-12-25:** human copies from the ten shards now beat exact Nexto BC epoch 1 with the same picking on both sides (run `007-human-copies`, see CURRENT_STATE). Next, in this order:
+1. `008-equal-training` (`remote/equal_training.py`): the same comparison after about as many rows on both sides. Until it has run, the win may come from training eight times as long.
+2. More shards, plans as inputs and the light network (`remote/more_shards.py`, see EXPERIMENTS). Tested, waits for Charlie's go-ahead.
+3. No self-play until the supervised bots are settled (Charlie, 24 Dec).
+
+Settled by 007, don't repeat on the ten shards: labels from later rows and the timing repair (both hurt calm bots), V4 labels against V2 labels (V2 wins with both shifted; V4 labels on their own row lost to the Nexto bot, V2 labels on theirs beat it).
+
 ## P0. Preserve and quantify the successful exact baseline
 Read `checkpoints/nexto_exact/history.json` and checkpoint state dict, record actual epoch results, data/table hashes. Verify all 21 completed parts, counts, distribution, demo exclusions; calculate repeated obs/action rate within/between splits if concerned about repetitive kickoffs. Confirm shape [B,90], finite logits, exact controls at sim step, both teams. Existing dataset contains no replay/game IDs, so for deeper dedup use new collection metadata, not fabricated group IDs. Keep E1 and best/E3/E7 if present. If E1 visually beats previous bots, quantify this on standardised test seeds before making a strong claim. Greedy vs sampling is another confound (Nexto play defaults greedy; old replay viewer often sampled). Compare both at matched sampling settings.
 

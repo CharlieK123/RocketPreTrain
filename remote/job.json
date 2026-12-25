@@ -1,5 +1,5 @@
 {
-  "id": "007-human-copies",
-  "about": "Train seven copies of human play on the 10 shards, then play them (about 7 hours)",
-  "command": ["remote/clean_shards.py"]
+  "id": "008-equal-training",
+  "about": "Play the shard bot against the Nexto bot at equal training (about 15 minutes), then open the viewer",
+  "command": ["remote/equal_training.py"]
 }

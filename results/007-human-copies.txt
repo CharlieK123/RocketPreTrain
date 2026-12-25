@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 10224
+seconds: 10970
 
 
 === Checks before anything is written
@@ -458,3 +458,67 @@ Goal difference per game: -1.54 (95% interval -1.78 to -1.30)
   (3.1 minutes)
 
 V2 labels calm vs shifted calm: 256 games, won 207, drew 22, lost 27
+Goal difference per game: +2.40 (95% interval +2.11 to +2.69)
+                                        shifted calm  V2 labels calm
+  goals per game                                1.79            4.19
+    within 6 s of a kick-off                    0.20            0.15
+  ball touches per minute                       76.8            92.7
+  flips per minute                               3.3             2.1
+  clean landings                               90.8%           96.6%
+  time with wheels down                        76.4%           83.7%
+  time driving on walls                         5.4%            5.6%
+  time stuck on roof or side                    0.6%            0.1%
+  average speed (uu/s)                          1120            1159
+  average speed towards ball                     223             295
+  average boost                                   40              46
+  (3.1 minutes)
+
+best plays calm vs V2 labels calm: 256 games, won 150, drew 31, lost 75
+Goal difference per game: +1.29 (95% interval +0.95 to +1.64)
+                                      V2 labels calm best plays calm
+  goals per game                                3.36            4.65
+    within 6 s of a kick-off                    0.45            0.21
+  ball touches per minute                       44.9            74.7
+  flips per minute                               2.8             4.2
+  clean landings                               96.1%           96.1%
+  time with wheels down                        79.9%           71.0%
+  time driving on walls                         6.7%            4.5%
+  time stuck on roof or side                    0.2%            0.3%
+  average speed (uu/s)                          1214            1221
+  average speed towards ball                     323             469
+  average boost                                   37              29
+  (3.1 minutes)
+
+no spin calm vs best plays calm: 256 games, won 79, drew 45, lost 132
+Goal difference per game: -0.79 (95% interval -1.11 to -0.46)
+                                     best plays calm    no spin calm
+  goals per game                                4.38            3.59
+    within 6 s of a kick-off                    0.20            0.38
+  ball touches per minute                       50.4            46.8
+  flips per minute                               4.2             4.7
+  clean landings                               95.9%           88.0%
+  time with wheels down                        70.7%           71.0%
+  time driving on walls                         5.0%            5.3%
+  time stuck on roof or side                    0.3%            0.8%
+  average speed (uu/s)                          1271            1259
+  average speed towards ball                     501             472
+  average boost                                   26              28
+  (3.1 minutes)
+
+no spin calm vs today's V4 calm: 256 games, won 154, drew 40, lost 62
+Goal difference per game: +1.18 (95% interval +0.89 to +1.47)
+                                     today's V4 calm    no spin calm
+  goals per game                                3.12            4.30
+    within 6 s of a kick-off                    0.16            0.03
+  ball touches per minute                       29.4            76.7
+  flips per minute                               4.7             4.5
+  clean landings                               91.6%           86.1%
+  time with wheels down                        84.8%           71.1%
+  time driving on walls                         7.3%            4.5%
+  time stuck on roof or side                    0.2%            0.9%
+  average speed (uu/s)                          1358            1233
+  average speed towards ball                     304             508
+  average boost                                   39              28
+  (3.1 minutes)
+
+no spin calm vs no spin early jumps: 256 games, won 134, drew 39, lost 83

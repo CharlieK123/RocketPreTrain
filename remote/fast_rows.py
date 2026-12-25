@@ -10,6 +10,7 @@ import RocketSim as rs
 
 import bc_loader as L
 import timing_repair as T
+from flips import exact
 from on_time import on_time
 from model.observation import ANG_SCALE, GOALS, POS_DIV, POS_SCALE, VEL_SCALE
 
@@ -475,6 +476,7 @@ class Tools:
         self.presses = np.zeros(65536, bool)  # whether a label, 65535 for none, presses jump
         self.presses[:len(self.table)] = self.table[:, 5] > .5
         self.mapping = L.jump_mapping(self.table)
+        self.exact = exact  # prepare_shards.py has other processes do it
 
     def touching(self, car, ball, kinds):
         """Wheels for the cars of several games. kinds: each row's car body."""
@@ -577,8 +579,6 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
 def at_the_moment(flips, row, view, force, label, tools):
     """Extra rows around the exact press of the flips whose row is kept. Where the player still waited, force changes, so that
     the stored row doesn't press. of: the number of the kept play that each extra row comes from."""
-    from flips import exact
-
     f, v, raw, others, pads = (np.concatenate(x) for x in zip(*flips))
     place = np.full(force.shape, -1)
     place[row, view] = np.arange(len(row))
@@ -587,7 +587,7 @@ def at_the_moment(flips, row, view, force, label, tools):
     own, other = (np.where((v == k)[:, None, None], raw[:, :, 10:36], raw[:, :, 36:62]) for k in (0, 1))
     moves, odds = label(f, v, force)
     boost = (odds * (tools.table[moves, 6] > .5)).sum(1) / odds.sum(1)
-    late, who, press, car, ball, opponent, moves, odds = exact(own, raw[:, :, :9], other, boost)
+    late, who, press, car, ball, opponent, moves, odds = tools.exact(own, raw[:, :, :9], other, boost)
     force[f[late], v[late]] = 0
     waits = np.zeros_like(force)
     x, about = raw[who, 0], np.empty((len(who), 98), np.float16)

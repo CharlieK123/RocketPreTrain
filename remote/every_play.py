@@ -103,12 +103,12 @@ class Plays:
     plans: whether it is told both plans, or a pair, whether it is told the way to a full tank and the next touch.
     graded: whether it is told how good each play was.
     near: how many times a pass shows the plays near the ball. The others come once, and `rows` counts all of them once.
-    yaw, air: as for tell. pieces: a pass takes this many epochs, for a checkpoint after each. `rows` are those of a whole pass."""
+    yaw, air: as for tell."""
 
-    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, air=True, pieces=1):
+    def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, air=True):
         self.best, self.graded, self.size, self.device, self.seed = best, graded, size, device, seed
         self.plans = plans if isinstance(plans, tuple) else (plans, plans)
-        self.near, self.yaw, self.air, self.pieces = near, yaw, air, pieces
+        self.near, self.yaw, self.air = near, yaw, air
         self.shards, self.rows, self.parts = len(folders), 0, []
         for folder in folders:
             about = json.loads((folder / "manifest.json").read_text())
@@ -130,9 +130,8 @@ class Plays:
         return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
 
     def __call__(self, epoch):
-        whole, piece = divmod(epoch, self.pieces)
-        rng, count = np.random.default_rng([self.seed, whole]), MIXED * (4 if self.best else 1)
-        parts = [self.parts[k] for k in rng.permutation(len(self.parts))[piece::self.pieces]]
+        rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
+        parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
         for k in range(0, len(parts), count):
             together = zip(*(self.read(*part) for part in parts[k:k + count]))
             pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]

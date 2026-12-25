@@ -89,5 +89,24 @@ Target fields top1 u2, topk_ids u2[16], topk_probs f4[16], confidence f4, origin
 
 39M perspective rows at 468 bytes/row FP16 obs alone ~18.2 GB (decimal), plus targets ~4.4 GB, plus compressed raw/labels, mechanics cache and V4 overlay. Estimate full dataset from actual manifest sizes and measured throughput; do not assume all 1.5M games fit disk. Avoid redundant downloads/conversions. Large caches intentionally gitignored.
 
+## Rows of the best plays, with labels on time (25 Dec 2026)
+`remote/prepare_shards.py` turns raw states and V2 labels into `data/processed/best-quarter-v2-on-time/gc/shard_XXXXX/`, without the big observation cache. About 0.27 GB and 1.05 million rows a shard. `remote/every_play.py` `Plays` reads them.
+
+| File | Rows of |
+|---|---|
+| `inputs.npy` | FP16 [98]: the 234 inputs without what can be worked out again. 0:64 as they are, then for each pad how long until it is back. `every_play.unfold` makes the 234 of them |
+| `moves.npy`, `odds.npy` | int16 and FP16 [12]: the label's 12 likeliest moves of the 279, and their odds |
+| `plans.npy` | int8 [2]: the pad of the full tank that the player picks up within 3 seconds, and in which of five spans within 2 seconds they touch the ball next. Both from later rows, -1 for none. Job 020 uses only the first |
+| `how_good.npy` | FP16: rank of the play's gain among plays from as good a position, above .5 for the best quarter |
+| `row.npy`, `perspective.npy` | the row in the shard and whose play it is |
+| `manifest.json` | loader signature, number of rows, which labels, the games |
+
+How they differ from the older caches:
+- **Labels on time** (`remote/on_time.py`): a jump or flip is pressed in the row before the car's body shows it, and its counters follow. Replays store counters up to four rows before the body moves. The older folder `best-quarter-v2-lead1` has them where the counters are.
+- **Exact flips** (`remote/flips.py`): each flip near the ball is played again in the simulator with other waits and directions. Where one follows the next three rows closely, up to six extra rows show the moments around the press. They have the number of the row that they come from, so row numbers repeat.
+- **Kick-offs**: the rows before the first touch are in the files, but `all_improvements.Lessons` puts rows of `remote/learned_kick_offs.csv` in their place: 200 run-ups of people from public top-rank games, driven again in the simulator with presses that work.
+
+The test holds the preparation against the old, slower way (`remote/test_prepare_shards.py`). On the PC a shard took 160 s, with three processes in 7 GB of free memory. Since then helpers on all cores search the flips, expected: about 20 s a shard.
+
 ## Exact Nexto data
 No B2 needed. `data/nexto_exact_v3/manifest.json` schema 2, dims, tick_skip, teacher source and model sha256, collector/obs/bc_loader source hashes, beta, dataset seed, counts. `action_table.npy` floats [90,8]. `train/part_0000/{obs.npy,actions.npy,complete.json}` and analogous validation. FP16 x [N,234], uint8 y [N], completed parts reuse only same signature. 5.25M rows total ~2.46GB obs+IDs; no compressed raw states, native mechanics trajectory, previous controls, game ID per sample, or IDM future context saved. Therefore this existing dataset supports exact 90->279 remap but **cannot** directly relabel synthetic states with IDM or audit raw replay conversion: need a new instrumented collection retaining underlying chronological GameState/raw state and actual controls. Do not fake reconstructed states from these flattened vectors. Teacher hashes and original table pinned. Read `nexto_bc.py` for exact manifest and collector semantics.

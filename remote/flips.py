@@ -58,21 +58,18 @@ class Bench:
         L.init_sim()
         self.arena = rs.Arena(rs.GameMode.SOCCAR, tick_rate=120)
         self.car = self.arena.add_car(rs.Team.BLUE)
+        # Every path starts from these, so that nothing stays from the one before: buttons that were down, or a touch of the ball.
+        self.start = s, _ = self.car.get_state(), self.arena.ball.get_state()
+        s.flip_time, s.air_time, s.air_time_since_jump, s.has_jumped, s.is_on_ground = 1., .2, .2, True, False
 
     def put(self, car, ball):
         """The car in the air after a jump, with a flip left. car: place, speed, spin, axes, boost. ball: place, speed, spin."""
-        c, b, v = car.tolist(), ball.tolist(), rs.Vec
-        s = self.car.get_state()
-        s.pos, s.vel, s.ang_vel = v(*c[:3]), v(*c[3:6]), v(*c[6:9])
+        (s, o), c, b, v = self.start, car.tolist(), ball.tolist(), rs.Vec
+        s.pos, s.vel, s.ang_vel, s.boost = v(*c[:3]), v(*c[3:6]), v(*c[6:9]), c[18]
         s.rot_mat = rs.RotMat(v(*c[9:12]), v(*c[12:15]), v(*c[15:18]))
-        s.boost, s.flip_time, s.air_time, s.air_time_since_jump = c[18], 1., .2, .2
-        s.has_jumped = True
-        s.is_on_ground = s.is_jumping = s.has_double_jumped = s.has_flipped = s.is_flipping = s.is_demoed = False
-        s.last_controls = rs.CarControls()  # else a press right away isn't one, if the path before stopped with the button down
+        o.pos, o.vel, o.ang_vel = v(*b[:3]), v(*b[3:6]), v(*b[6:])
         self.car.set_state(s)
-        s = self.arena.ball.get_state()
-        s.pos, s.vel, s.ang_vel = v(*b[:3]), v(*b[3:6]), v(*b[6:])
-        self.arena.ball.set_state(s)
+        self.arena.ball.set_state(o)
 
     def go(self, ticks, press, stick, boost):
         u = rs.CarControls()

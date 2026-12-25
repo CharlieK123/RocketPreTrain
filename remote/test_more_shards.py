@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -141,16 +142,21 @@ class TestMoreShards(unittest.TestCase):
         # wheels down, the bot's own turning. All plays also say how good they were. The mirror leaves that and the
         # touches alone.
         self.assertTrue(.01 < (tank >= 0).mean() < .2 and .002 < (span >= 0).mean() < .6)
-        mirror, where = Mirror(load_action_table(), PAD_XY), {tuple(v): k for k, v in enumerate(inputs[:, :6].tolist())}
+        mirror, places = Mirror(load_action_table(), PAD_XY), [tuple(v) for v in inputs[:, :6].tolist()]
+        times = Counter(places)  # two kick-offs can begin alike, those rows are left out
+        where = {v: k for k, v in enumerate(places) if times[v] == 1}
         for plays in every, best, plain:
             batches = list(plays(1))
             self.assertEqual(sum(len(b.top1) for b in batches), plays.rows)
             z = np.concatenate([np.concatenate(b.objects, 1) for b in batches])
-            k = np.array([where[tuple(v)] for v in z[:, :6].tolist()])
+            ids = np.concatenate([b.topk_ids for b in batches])
+            k = np.array([where.get(tuple(v), -1) for v in z[:, :6].tolist()])
+            z, ids, k = (v[k >= 0] for v in (z, ids, k))
+            self.assertGreater(len(k), .99 * plays.rows)
             self.assertEqual(len(set(k)), len(k))
             theirs = [*errand.FREE, *touch.INPUTS, touch.KICK_OFF]
             self.assertTrue(np.array_equal(np.delete(z, theirs, 1), np.delete(same[k], theirs, 1)))
-            self.assertTrue(np.array_equal(np.concatenate([b.topk_ids for b in batches]), moves[k]))
+            self.assertTrue(np.array_equal(ids, moves[k]))
             down, told = z[:, 16] > .5, plays is not plain
             self.assertTrue(.05 < down.mean() < .95)
             self.assertTrue(np.array_equal((z[down][:, errand.FREE] != 0).any(1), told & (tank[k][down] >= 0)))

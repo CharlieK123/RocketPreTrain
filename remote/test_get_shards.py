@@ -270,6 +270,16 @@ class GetShards(unittest.TestCase):
             end, text = self.run_job(stand, "--shards", "2", "--reserve", "14.4999")
             self.assertIn("GB of the disk are left", end)
 
+    def test_a_key_copied_with_its_line_end(self):
+        """The line end answers the question, and the Enter after it the next one, with nothing. It asks again."""
+        files = make_files(self.folder / "bucket", range(10, 11), SMALL)
+        typed = iter((KEYS[0], "", "", KEYS[1]))
+        with Stand(files) as stand, mock.patch.object(G, "paste", lambda what: next(typed)):
+            end, text = self.run_job(stand, "--shards", "1", keys=("", ""))
+            self.assertIsNone(end, text)
+            self.assertEqual(text.count("That was an empty line"), 2)
+            self.check(files, {10})
+
     def test_stopped_in_the_middle(self):
         """The window is closed: whatever has its real name is whole, and the next run fetches the rest."""
         import subprocess

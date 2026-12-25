@@ -419,8 +419,13 @@ def sign_in(api=API):
     for _ in range(3):
         keys = []
         for name, what in (("B2_APPLICATION_KEY_ID", "key ID"), ("B2_APPLICATION_KEY", "application key")):
-            keys.append(os.environ.pop(name, "").strip() or paste(what))
-            print(f"\nGot {len(keys[-1])} characters.", flush=True)
+            keys.append(os.environ.pop(name, "").strip())
+            for _ in range(10):
+                if keys[-1]:
+                    break
+                # A key that was copied with the end of its line answers this question and, with Enter, the next one too.
+                keys[-1] = paste(what)
+                print(f"\nGot {len(keys[-1])} characters." if keys[-1] else "\nThat was an empty line.", flush=True)
             if not keys[-1]:
                 return None
         try:

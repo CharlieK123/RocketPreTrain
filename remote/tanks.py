@@ -84,7 +84,7 @@ def learn(plays, unseen, device, steps=STEPS):
         tank = torch.where(turned & (tank >= 0), mirror.pad[tank.clamp_min(0)], tank)
         for group in optim.param_groups:
             group["lr"] = RATE * min(1, (step + 1) / 300) * (.02 + .49 * (1 + math.cos(math.pi * step / steps)))
-        with torch.autocast(torch.device(device).type, dtype=torch.bfloat16):
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=x.is_cuda):  # not every processor can do it
             odds = net(x)
         loss = F.cross_entropy(odds.float(), say[tank + 1])
         optim.zero_grad(set_to_none=True)

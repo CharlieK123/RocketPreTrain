@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f069c76e91e9bfdf3be59e6303cc73eebce715d0
-seconds: 2213
+seconds: 707
 
 
 === Rows the older bots learned from, repeats included
@@ -27,3 +27,13 @@ seconds: 2213
 The training runs in the other window. The matches start by themselves when it's done. Please leave this window open.
 
 === Matches
+~\RocketPreTrain\.claude-runner\code-f069c76e91e9\remote\clean_shards.py:478: RuntimeWarning: invalid value encountered in divide
+  odds /= odds.sum(1, keepdims=True)
+~\RocketPreTrain\.claude-runner\code-f069c76e91e9\remote\clean_shards.py:478: RuntimeWarning: invalid value encountered in divide
+  odds /= odds.sum(1, keepdims=True)
+~\RocketPreTrain\.claude-runner\code-f069c76e91e9\remote\clean_shards.py:478: RuntimeWarning: invalid value encountered in divide
+  odds /= odds.sum(1, keepdims=True)
+~\RocketPreTrain\.claude-runner\code-f069c76e91e9\remote\clean_shards.py:478: RuntimeWarning: invalid value encountered in divide
+  odds /= odds.sum(1, keepdims=True)
+~\RocketPreTrain\.claude-runner\code-f069c76e91e9\remote\clean_shards.py:478: RuntimeWarning: invalid value encountered in divide
+  odds /= odds.sum(1, keepdims=True)

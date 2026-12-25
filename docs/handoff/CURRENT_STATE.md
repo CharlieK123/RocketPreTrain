@@ -1,11 +1,46 @@
-# Current state — 2026-12-24
+# Current state — 2026-12-25
 
 **Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
 
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: V4 retrained with the orientation fix (24 Dec 2026)
+## Latest result: copies of people from the ten shards (25 Dec 2026)
+Run `007-human-copies` (`remote/clean_shards.py`, code `fd1e3b1`, log in `results/` on branch `claude/pc-results`, 4.5 hours). Six new bots, each trained on the same ten shards (seed 67, 38.8M row reads, about 20 minutes) with corrected orientation. 256 headless five-minute games per match, sides swapped. The bots pick their moves in one of three ways: "calm" and "steady" press a button only when it is likely enough (`remote/calm.py`, steady works on squared odds), "sharp" draws at temperature 0.5. Checkpoints: `checkpoint_v4_<bot>_5d25-lead21-mean_<pass>.pt` in the nested folder. They hold the last weights (`model`) and their running mean (`average`), and matches use the mean unless a name says "last".
+
+**The best human copy, "no spin on time", beats the exact Nexto BC bot when both pick the same way.** It learns from the best quarter of the plays (four passes) with V2 labels on their own row, and doesn't see its own turn rates.
+
+| Same picking on both sides, against exact Nexto BC epoch 1 | Won-drawn-lost | Goals per game (SE) |
+|---|---|---|
+| no spin on time, steady | 186-24-46 | +1.84 (0.14) |
+| the same with its last weights, as the Nexto bot has, steady | 162-37-57 | +1.40 (0.15) |
+| best plays, steady | 94-46-116 | -0.40 (0.14) |
+| no spin (labels one row later), steady | 73-58-125 | -0.52 (0.14) |
+| V4 of 24 Dec, steady | 58-35-163 | -1.32 (0.16) |
+| no spin (labels one row later), calm | 173-36-47 | +1.70 (0.16) |
+
+What each change gave, new bot against the one without it:
+
+| Change | Match | Goals per game (SE) |
+|---|---|---|
+| Calm picking instead of drawing every move | V4, 246-8-2 | +5.19 (0.19) |
+| V2 labels instead of V4 labels, both shifted | calm, 207-22-27 | +2.40 (0.15) |
+| Best quarter of the plays, four passes | calm, 150-31-75; sharp, 124-35-97 | +1.29 (0.18); +0.41 (0.15) |
+| V2 labels on their own row instead of one row later | sharp, 233-8-15; steady, 221-21-14 | +4.75 (0.18); +3.98 (0.19) |
+| Running mean of the weights | sharp, 153-33-70; steady, 142-36-78 | +1.15 (0.18); +0.82 (0.16) |
+| V4 labels from two rows later | calm, 27-28-201; sharp, 164-37-55 | **-2.41** (0.15); +1.53 (0.17) |
+| Timing repair of the rows, on top of that | calm, 32-51-173 | **-1.54** (0.12) |
+| Own turn rates hidden, labels one row later | calm, 79-45-132; sharp, 103-37-116 | **-0.79** (0.17); -0.30 (0.17) |
+
+Limits:
+- **Not equal training.** The Nexto bot had read 5M rows, the human copies 39M. Run `008-equal-training` compares them after about as many rows each.
+- The order depends on how the bots pick. "no spin" wins 173-36-47 when both are calm and loses 73-58-125 when both are steady, so quote a result only together with its picking rule.
+- One training run per bot. The standard errors cover the games, not another seed.
+- Copies of people may not jump on their way to a kick-off ball, a rule outside the network. It was worth +0.80 (0.18) to "no spin", calm. The Nexto bot plays without it.
+- The matches where the Nexto bot draws its moves and the other bot doesn't (up to 241-10-5) are in the log. They aren't a fair measure.
+- Hidden turn rates with labels on time were never played against visible turn rates with labels on time, so how much of the best bot's strength comes from hiding them is unknown on the PC.
+
+## Earlier result: V4 retrained with the orientation fix (24 Dec 2026)
 Run `003-v4-orientfix-epoch1` (code `84a57a2`, log in `results/` on branch `claude/pc-results`). Same ten shards, 38,805,676 rows, row order, V4 labels, model and optimiser as the old V4 run; only the observations differ. New cache signature `4724b301bccf53c49342`, new checkpoint `checkpoint_v4_orientfix_1.pt` in the nested folder next to the old ones. Final logged training CE 3.0037, top-1 agreement 35.42% (step 18,800). Of the old training rows, 69.0% had at least one clearly wrong feature and 40.3% had the ball direction off by more than 15 degrees.
 
 32 headless five-minute games per pairing, sides swapped, no overtime, both bots sampling at temperature 1, epoch 1 of every run (`compare_bots.py`, seed 0):

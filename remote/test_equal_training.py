@@ -1,4 +1,4 @@
-"""Run equal_training.py on a small copy of the PC, up to its first match in the viewer."""
+"""Run equal_training.py and watch_longest.py on a small copy of the PC, with the viewer."""
 import os
 import subprocess
 import sys
@@ -28,7 +28,15 @@ class TestEqualTraining(unittest.TestCase):
         self.assertIn("The viewer opens anyway", done.stdout)
         self.assertIn("BLUE = today's V4 calm    ORANGE = today's V4", done.stdout)
 
-    def run_job(self, epochs):
+    def test_watch_longest(self):
+        done = self.run_job((1, 2, 3), "watch_longest.py", "2\nq\n", 2)
+        self.assertEqual(done.returncode, 0)
+        people, nexto = "no spin on time 39M rows", "Nexto bot 15M rows"
+        self.assertLess(done.stdout.index(f"BLUE = {people} steady    ORANGE = {nexto} steady"),
+                        done.stdout.index(f"BLUE = {people} calm    ORANGE = {nexto} calm"))
+        self.assertIn(f"{people} steady v {nexto} steady won ", done.stdout)
+
+    def run_job(self, epochs, script="equal_training.py", typed="q\n", watched=1):
         import torch
         from bc_loader import load_action_table
         from main import Model
@@ -63,11 +71,11 @@ class TestEqualTraining(unittest.TestCase):
                 (viewer / "rlviser").chmod(0o755)
             elif not (Path.home() / "rocket_league_BC/RocketBC/rlviser.exe").is_file():
                 self.skipTest("RocketBC is not here")
-            done = subprocess.run([sys.executable, str(REPO / "remote/equal_training.py"), "--device", "cpu", "--workers", "2", "--games", "4",
-                                   "--steps", str(STEPS)], cwd=root, env=env, text=True, encoding="utf-8", input="q\n",
+            done = subprocess.run([sys.executable, str(REPO / "remote" / script), "--device", "cpu", "--workers", "2", "--games", "4",
+                                   "--steps", str(STEPS)], cwd=root, env=env, text=True, encoding="utf-8", input=typed,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
         print(done.stdout)
-        self.assertEqual(done.stdout.count("STOPPED"), 1)  # one match in the viewer
+        self.assertEqual(done.stdout.count("STOPPED"), watched)
         return done
 
 

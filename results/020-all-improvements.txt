@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: f069c76e91e9bfdf3be59e6303cc73eebce715d0
-seconds: 2539
+seconds: 462
 
 
 === Rows the older bots learned from, repeats included
@@ -25,71 +25,6 @@ seconds: 2539
   Nexto bot 10M rows            10,076,160  epoch_002.pt
   Nexto bot 15M rows            15,114,240  epoch_003.pt
 
-=== Checks before anything is written
-7 GB of memory and 54 GB of the disk are free. This needs about 4 GB of the disk.
-It takes about 35 minutes, then the viewer opens by itself.
-
-=== 11 shards with labels are here, 11 of them still have to be prepared
-They take 3 GB of the disk's 54 free GB. 3 processes, 6 GB of free memory, values on the graphics card. Nothing is deleted.
-  shard   2: 461,796 of 1,812,898 plays, 74 s | 1 of 11 shards in 1.2 minutes, about 12 left | 54 GB free
-  shard   1: 1,035,620 of 4,070,537 plays, 158 s | 2 of 11 shards in 2.6 minutes, about 12 left | 54 GB free
-  shard   0: 1,060,718 of 4,165,873 plays, 167 s | 3 of 11 shards in 2.8 minutes, about 7 left | 53 GB free
-  shard   3: 1,054,800 of 4,145,067 plays, 166 s | 4 of 11 shards in 4.0 minutes, about 7 left | 53 GB free
-  shard   4: 1,040,246 of 4,086,846 plays, 162 s | 5 of 11 shards in 5.3 minutes, about 6 left | 53 GB free
-  shard   5: 1,027,369 of 4,034,093 plays, 163 s | 6 of 11 shards in 5.5 minutes, about 5 left | 53 GB free
-  shard   6: 1,057,345 of 4,154,226 plays, 166 s | 7 of 11 shards in 6.8 minutes, about 4 left | 52 GB free
-  shard   7: 1,061,522 of 4,168,876 plays, 165 s | 8 of 11 shards in 8.1 minutes, about 3 left | 52 GB free
-  shard   8: 1,042,426 of 4,095,718 plays, 161 s | 9 of 11 shards in 8.2 minutes, about 2 left | 52 GB free
-  shard   9: 1,036,404 of 4,071,542 plays, 158 s | 10 of 11 shards in 9.4 minutes, about 1 left | 52 GB free
-  shard  10: 1,050,420 of 4,125,779 plays, 150 s | 11 of 11 shards in 10.6 minutes, about 0 left | 51 GB free
-
-11 shards are ready: 10.9 million best plays in data/processed/best-quarter-v2-on-time/gc.
-
-=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
-9,878,246 best plays from 10 shards.
-
-=== Full boost tanks: a small network learns when people go for one
-  learned from these shards: loss 0.303 in games it hasn't seen, tells a trip from no trip 91.5% of the time (chance 50%)
-  learned from public games: loss 0.339 in games it hasn't seen, tells a trip from no trip 90.2% of the time (chance 50%)
-
-=== Short training test
-BF16: True | Compiled: False | Muon
-Saved ~\AppData\Local\Temp\tmpnq_f8ft2\first_1.pt
-BF16: True | Compiled: False | Muon
-Epoch 1 | Step 20 | Loss: 5.6138 | Acc: 0.76% | 26,864 samples/s
-Epoch 1 | Step 40 | Loss: 5.5387 | Acc: 5.71% | 26,859 samples/s
-Saved ~\AppData\Local\Temp\tmpnq_f8ft2\try_1.pt
-
-=== Training: all improvements, 18,948 steps of 2,048 rows, about 33 minutes
-BF16: True | Compiled: False | Muon
-Epoch 1 | Step 1,000 | Loss: 3.7169 | Acc: 21.56% | 25,640 samples/s
-Epoch 1 | Step 2,000 | Loss: 3.5717 | Acc: 22.86% | 25,746 samples/s
-Epoch 1 | Step 3,000 | Loss: 3.4981 | Acc: 23.66% | 25,725 samples/s
-Epoch 1 | Step 4,000 | Loss: 3.4457 | Acc: 24.37% | 25,732 samples/s
-Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_1.pt
-1 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 3.6579, its likeliest move is the person's 25.4% of the time.
-BF16: True | Compiled: False | Muon
-Epoch 2 | Step 1,000 | Loss: 3.2074 | Acc: 28.17% | 25,547 samples/s
-Epoch 2 | Step 2,000 | Loss: 3.1897 | Acc: 28.57% | 25,706 samples/s
-Epoch 2 | Step 3,000 | Loss: 3.1755 | Acc: 28.87% | 25,748 samples/s
-Epoch 2 | Step 4,000 | Loss: 3.1613 | Acc: 29.18% | 25,783 samples/s
-Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_2.pt
-2 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 3.8322, its likeliest move is the person's 26.0% of the time.
-BF16: True | Compiled: False | Muon
-Epoch 3 | Step 1,000 | Loss: 3.0637 | Acc: 31.10% | 25,559 samples/s
-Epoch 3 | Step 2,000 | Loss: 3.0546 | Acc: 31.31% | 25,686 samples/s
-Epoch 3 | Step 3,000 | Loss: 3.0464 | Acc: 31.48% | 25,738 samples/s
-Epoch 3 | Step 4,000 | Loss: 3.0366 | Acc: 31.68% | 25,776 samples/s
-Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_3.pt
-3 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 4.1430, its likeliest move is the person's 26.6% of the time.
-BF16: True | Compiled: False | Muon
-Epoch 4 | Step 1,000 | Loss: 2.9617 | Acc: 33.03% | 26,556 samples/s
-Epoch 4 | Step 2,000 | Loss: 2.9558 | Acc: 33.13% | 26,556 samples/s
-Epoch 4 | Step 3,000 | Loss: 2.9510 | Acc: 33.23% | 26,464 samples/s
-Epoch 4 | Step 4,000 | Loss: 2.9468 | Acc: 33.31% | 26,498 samples/s
-Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_4.pt
-4 of 4 quarters of the training, 6.2 minutes for this one. In games it hasn't seen: loss 4.7603, its likeliest move is the person's 26.5% of the time.
-
 === The viewer
 The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and
 presses a button only once it is sure. No such word: it draws every move by chance.
@@ -98,25 +33,37 @@ Loading...
 BLUE = all improvements 39M rows network alone at temperature 0.5    ORANGE = Nexto bot 15M rows network alone at temperature 0.5
 FAIR MATCH. Both sides: the network alone, no rules of ours.
 Press any key in THIS window to stop the match.
-GOAL   Blue 0 - 1 Orange  (4:18 left)
-GOAL   Blue 0 - 2 Orange  (4:15 left)
-GOAL   Blue 0 - 3 Orange  (3:35 left)
-FLICK by orange   Blue 0 - 3 Orange  (3:21 left)
-GOAL   Blue 0 - 4 Orange  (3:16 left)
-FLICK by orange   Blue 0 - 4 Orange  (3:08 left)
-FLICK by orange   Blue 0 - 4 Orange  (3:03 left)
-FLICK by blue   Blue 0 - 4 Orange  (2:46 left)
-GOAL   Blue 1 - 4 Orange  (2:45 left)
-FLICK by blue   Blue 1 - 4 Orange  (2:36 left)
-FLICK by orange   Blue 1 - 4 Orange  (2:26 left)
-GOAL   Blue 2 - 4 Orange  (2:21 left)
-FLICK by orange   Blue 2 - 4 Orange  (1:58 left)
-GOAL   Blue 3 - 4 Orange  (1:52 left)
-GOAL   Blue 3 - 5 Orange  (1:49 left)
-FLICK by orange   Blue 3 - 5 Orange  (1:36 left)
-GOAL   Blue 4 - 5 Orange  (1:17 left)
-GOAL   Blue 4 - 6 Orange  (0:55 left)
-GOAL   Blue 5 - 6 Orange  (0:40 left)
-FLICK by orange   Blue 5 - 6 Orange  (0:30 left)
-GOAL   Blue 5 - 7 Orange  (0:29 left)
-GOAL   Blue 5 - 8 Orange  (0:11 left)
+FLICK by blue   Blue 0 - 0 Orange  (4:24 left)
+FLICK by orange   Blue 0 - 0 Orange  (4:16 left)
+FLICK by orange   Blue 0 - 0 Orange  (3:37 left)
+FLICK by orange   Blue 0 - 0 Orange  (3:11 left)
+FLICK by orange   Blue 0 - 0 Orange  (2:36 left)
+FLICK by blue   Blue 0 - 0 Orange  (2:31 left)
+FLICK by blue   Blue 0 - 0 Orange  (1:59 left)
+GOAL   Blue 1 - 0 Orange  (1:54 left)
+FLICK by blue   Blue 1 - 0 Orange  (1:45 left)
+GOAL   Blue 1 - 1 Orange  (1:39 left)
+GOAL   Blue 2 - 1 Orange  (1:34 left)
+FLICK by orange   Blue 2 - 1 Orange  (1:17 left)
+GOAL   Blue 2 - 2 Orange  (1:17 left)
+FLICK by blue   Blue 2 - 2 Orange  (0:44 left)
+GOAL   Blue 2 - 3 Orange  (0:12 left)
+GOAL   Blue 2 - 4 Orange  (0:04 left)
+FINAL  Blue 2 - 4 Orange  (0:00 left)
+
+=== Watch another match
+   1  all improvements 39M rows network alone at temperature 0.5 (blue) vs Nexto bot 15M rows network alone at temperature 0.5 (orange)
+   2  all improvements 39M rows lively with flicks and recorded kick-offs (blue) vs Nexto bot 15M rows lively with flicks and recorded kick-offs (orange)
+   3  all improvements 39M rows network alone at temperature 0.5 (blue) vs no spin on time 39M rows network alone at temperature 0.5 (orange)
+   4  all improvements 39M rows steady (blue) vs Nexto bot 15M rows steady (orange)
+   5  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   6  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   7  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   8  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   9  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+  10  today's V4 (blue) vs today's V4 (orange)
+  11  today's V4 (blue) vs old V4 (orange)
+  12  today's V4 (blue) vs Nexto bot (orange)
+  13  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 13g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 

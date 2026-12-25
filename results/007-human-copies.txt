@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 15384
+seconds: 16126
 
 
 === Checks before anything is written
@@ -906,3 +906,67 @@ Goal difference per game: +3.98 (95% interval +3.60 to +4.34)
   (3.1 minutes)
 
 no spin on time steady vs no spin on time last steady: 256 games, won 142, drew 36, lost 78
+Goal difference per game: +0.82 (95% interval +0.49 to +1.14)
+                                    no spin on time last steadyno spin on time steady
+  goals per game                                3.90            4.72
+    within 6 s of a kick-off                    0.05            0.03
+  ball touches per minute                       45.3            44.1
+  flips per minute                               5.3             3.8
+  clean landings                               96.2%           95.4%
+  time with wheels down                        81.6%           86.7%
+  time driving on walls                         6.5%            7.0%
+  time stuck on roof or side                    0.1%            0.1%
+  average speed (uu/s)                          1309            1284
+  average speed towards ball                     532             534
+  average boost                                   37              43
+  (3.1 minutes)
+
+today's V4 steady vs Nexto bot steady: 256 games, won 58, drew 35, lost 163
+Goal difference per game: -1.32 (95% interval -1.62 to -1.00)
+                                    Nexto bot steadytoday's V4 steady
+  goals per game                                3.43            2.11
+    within 6 s of a kick-off                    0.34            0.03
+  ball touches per minute                       46.6            41.1
+  flips per minute                               8.7             1.4
+  clean landings                               91.7%           88.3%
+  time with wheels down                        78.3%           93.9%
+  time driving on walls                         4.0%            8.2%
+  time stuck on roof or side                    0.3%            0.1%
+  average speed (uu/s)                          1348            1333
+  average speed towards ball                     378             427
+  average boost                                   42              53
+  (3.1 minutes)
+
+best plays steady vs Nexto bot steady: 256 games, won 94, drew 46, lost 116
+Goal difference per game: -0.40 (95% interval -0.68 to -0.12)
+                                    Nexto bot steadybest plays steady
+  goals per game                                2.95            2.55
+    within 6 s of a kick-off                    0.78            0.06
+  ball touches per minute                       22.2           116.8
+  flips per minute                               9.0             2.2
+  clean landings                               92.2%           95.6%
+  time with wheels down                        76.7%           82.0%
+  time driving on walls                         4.2%            6.9%
+  time stuck on roof or side                    0.3%            0.1%
+  average speed (uu/s)                          1323            1287
+  average speed towards ball                     353             526
+  average boost                                   43              40
+  (3.1 minutes)
+
+no spin steady vs Nexto bot steady: 256 games, won 73, drew 58, lost 125
+Goal difference per game: -0.52 (95% interval -0.79 to -0.24)
+                                    Nexto bot steady  no spin steady
+  goals per game                                2.85            2.34
+    within 6 s of a kick-off                    0.35            0.09
+  ball touches per minute                       25.0           115.1
+  flips per minute                               8.9             2.5
+  clean landings                               91.6%           89.6%
+  time with wheels down                        77.3%           81.8%
+  time driving on walls                         4.3%            7.2%
+  time stuck on roof or side                    0.3%            0.2%
+  average speed (uu/s)                          1333            1272
+  average speed towards ball                     355             512
+  average boost                                   44              41
+  (3.1 minutes)
+
+no spin on time steady vs Nexto bot steady: 256 games, won 186, drew 24, lost 46

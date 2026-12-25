@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 78b12adf772ff3f94ec62db99af3e906665b19ce
-seconds: 1921
+seconds: 2564
 
 
 ##### Job 1 of 2: remote/train_on.py
@@ -41,3 +41,13 @@ Epoch 10 | Step 1,000 | Loss: 3.1987 | Acc: 28.43% | 29,897 samples/s
 Epoch 10 | Step 2,000 | Loss: 3.2013 | Acc: 28.39% | 29,812 samples/s
 Epoch 10 | Step 3,000 | Loss: 3.2038 | Acc: 28.35% | 29,649 samples/s
 Epoch 10 | Step 4,000 | Loss: 3.2044 | Acc: 28.35% | 29,566 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+Epoch 11 | Step 1,000 | Loss: 3.1828 | Acc: 28.69% | 30,167 samples/s
+Epoch 11 | Step 2,000 | Loss: 3.1879 | Acc: 28.63% | 30,130 samples/s
+Epoch 11 | Step 3,000 | Loss: 3.1895 | Acc: 28.60% | 30,154 samples/s
+Epoch 11 | Step 4,000 | Loss: 3.1909 | Acc: 28.57% | 30,197 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+Epoch 12 | Step 1,000 | Loss: 3.1747 | Acc: 28.82% | 30,424 samples/s
+Epoch 12 | Step 2,000 | Loss: 3.1760 | Acc: 28.80% | 30,425 samples/s
+Epoch 12 | Step 3,000 | Loss: 3.1778 | Acc: 28.77% | 30,352 samples/s
+Epoch 12 | Step 4,000 | Loss: 3.1787 | Acc: 28.76% | 30,327 samples/s

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 8866
+seconds: 9473
 
 
 === Checks before anything is written
@@ -375,3 +375,36 @@ Epoch 2 | Step 3,000 | Loss: 3.3474 | Acc: 26.93% | 33,162 samples/s
 Epoch 2 | Step 3,500 | Loss: 3.3440 | Acc: 26.99% | 33,164 samples/s
 Epoch 2 | Step 4,000 | Loss: 3.3404 | Acc: 27.05% | 33,162 samples/s
 Epoch 2 | Step 4,500 | Loss: 3.3373 | Acc: 27.11% | 33,164 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+Epoch 3 | Step 500 | Loss: 3.2868 | Acc: 27.94% | 33,029 samples/s
+Epoch 3 | Step 1,000 | Loss: 3.2857 | Acc: 27.98% | 33,100 samples/s
+Epoch 3 | Step 1,500 | Loss: 3.2848 | Acc: 28.00% | 33,119 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.2829 | Acc: 28.04% | 33,135 samples/s
+Epoch 3 | Step 2,500 | Loss: 3.2813 | Acc: 28.07% | 33,143 samples/s
+Epoch 3 | Step 3,000 | Loss: 3.2797 | Acc: 28.09% | 33,148 samples/s
+Epoch 3 | Step 3,500 | Loss: 3.2780 | Acc: 28.11% | 33,151 samples/s
+Epoch 3 | Step 4,000 | Loss: 3.2762 | Acc: 28.15% | 33,155 samples/s
+Epoch 3 | Step 4,500 | Loss: 3.2746 | Acc: 28.17% | 33,157 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+Epoch 4 | Step 500 | Loss: 3.2339 | Acc: 28.88% | 33,069 samples/s
+Epoch 4 | Step 1,000 | Loss: 3.2377 | Acc: 28.80% | 33,121 samples/s
+Epoch 4 | Step 1,500 | Loss: 3.2367 | Acc: 28.81% | 33,135 samples/s
+Epoch 4 | Step 2,000 | Loss: 3.2357 | Acc: 28.83% | 33,146 samples/s
+Epoch 4 | Step 2,500 | Loss: 3.2352 | Acc: 28.85% | 33,153 samples/s
+Epoch 4 | Step 3,000 | Loss: 3.2344 | Acc: 28.87% | 33,152 samples/s
+Epoch 4 | Step 3,500 | Loss: 3.2331 | Acc: 28.89% | 33,151 samples/s
+Epoch 4 | Step 4,000 | Loss: 3.2321 | Acc: 28.91% | 33,150 samples/s
+Epoch 4 | Step 4,500 | Loss: 3.2311 | Acc: 28.94% | 33,152 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+Took 19.5 minutes. Saved next to the data folder.
+
+=== Matches
+Change in steering when only the bot's own turn rate rises by 1 rad/s, on 20,000 floor rows:
+  today's V4            +0.37
+  Nexto bot             +0.01
+  shifted               +0.04
+  cleaned               +0.02
+  V2 labels             +0.13
+  best plays            +0.09
+  no spin               +0.00
+  no spin on time       +0.00

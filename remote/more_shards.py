@@ -74,7 +74,9 @@ def bigger(kind):
             (TAUGHT + C.KICKS, kind + WIDE + C.KICKS))
 
 
-MATCHES = (("no spin on time" + C.STEADY, BOTH + C.STEADY),
+MATCHES = ((TRAINED + C.STEADY, "no spin on time" + C.STEADY),  # the same network, taught by Nexto or by people
+           (TRAINED + C.SHARP, "no spin on time" + C.SHARP),
+           ("no spin on time" + C.STEADY, BOTH + C.STEADY),
            ("no spin on time" + C.SHARP, BOTH + C.SHARP),
            ("today's V4" + C.STEADY, BOTH + C.STEADY),
            (NEXTO + C.SHARP, BOTH + C.SHARP),

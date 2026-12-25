@@ -1,4 +1,4 @@
-"""Run equal_training.py, watch_longest.py and watch_flicks.py on a small copy of the PC, with the viewer."""
+"""Run equal_training.py, watch_longest.py, watch_flicks.py and kick_off_check.py on a small copy of the PC, with the viewer."""
 import os
 import subprocess
 import sys
@@ -44,6 +44,18 @@ class TestEqualTraining(unittest.TestCase):
         places = [done.stdout.index(f"BLUE = {a}    ORANGE = {b}\n")
                   for a, b in ((flicks, nexto + " steady"), (people + " steady", nexto + " steady"), (flicks, flicks))]
         self.assertEqual(places, sorted(places))
+
+    def test_kick_off_check(self):
+        """Scores and counts without a viewer, so that the next job can start. With a recorded run-up no car stops and all flip."""
+        done = self.run_job((1, 2, 3), "kick_off_check.py", "", 0, ("--device", "cpu", "--workers", "2", "--games", "4", "--count", "32"))
+        self.assertEqual(done.returncode, 0)
+        people, nexto = "no spin on time 39M rows", "Nexto bot 15M rows"
+        steady, kicks, flicks = " steady", " steady and recorded kick-offs", " lively with flicks and recorded kick-offs"
+        summary = done.stdout.split("=== Summary")[1].split("===")[0].strip().splitlines()
+        self.assertEqual([tuple(line.split(" won ")[0].split(" v ")) for line in summary],
+                         [(people + flicks, nexto + steady), (people + kicks, nexto + steady), (people + flicks, nexto + flicks)])
+        table = done.stdout.split(f"\n{people + kicks}, against {nexto + steady}\n")[1].split("\n\n")[0]
+        self.assertRegex(table, r"all +32 +\d+% +0% +- +100%")
 
     def run_job(self, epochs, script="equal_training.py", typed="q\n", watched=1, options=("--device", "cpu", "--workers", "2", "--games", "4")):
         import torch

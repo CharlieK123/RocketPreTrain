@@ -1,5 +1,5 @@
 {
-  "id": "011-watch-flicks",
-  "about": "Watch the shard bot flick (the viewer opens at once). After you type q the Decision Transformer trains, then the training to 155M rows, about 3 hours together",
-  "command": ["remote/in_turn.py", "remote/watch_flicks.py", "remote/decision_transformer.py", "remote/train_on.py"]
+  "id": "012-score-flicks",
+  "about": "Score the shard bot with flicks and recorded kick-offs against the Nexto bot (about 12 minutes). Then the Decision Transformer trains, then the training to 155M rows, about 3 hours together",
+  "command": ["remote/in_turn.py", "remote/kick_off_check.py", "remote/decision_transformer.py", "remote/train_on.py"]
 }

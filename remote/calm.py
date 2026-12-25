@@ -12,6 +12,7 @@ import numpy as np
 
 CONTACT, HAS_FLIP, JUMPING = 16, 17, 18  # of the 234 inputs
 BALL = slice(48, 54)  # ball position and speed relative to the car
+HIT = 59  # the ball has been hit since the kick-off
 
 
 class Calm:
@@ -81,6 +82,11 @@ def restarted(obs):
     """A kick-off is about to start: own car and ball both still, ball in the middle."""
     still = (np.abs(obs[:, 3:6]).max(1) < 1e-3) & (np.abs(obs[:, 51:54]).max(1) < 1e-3)
     return still & (np.abs(obs[:, 0]) < .55) & (np.abs(obs[:, 1]) > .3)
+
+
+def running_up(obs):
+    """On the way to a kick-off ball: nobody has hit it yet and it is more than 1,000 uu away."""
+    return (obs[:, HIT] < .5) & (np.linalg.norm(obs[:, BALL][:, :3], axis=1) * 5120 > 1000)
 
 
 def main():

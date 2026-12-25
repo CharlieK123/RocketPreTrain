@@ -108,6 +108,57 @@ class TestCleanShards(unittest.TestCase):
             self.assertGreater(len(same), .9 * len(found))
             self.assertGreater(np.mean(same), .98, pattern)  # early button labels move a little more
 
+    def check_average(self, path):
+        """The checkpoint holds the last weights and their mean, and a bot plays with the one it is asked to."""
+        import torch
+        from clean_shards import open_bot
+
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+        self.assertEqual(saved["average"].keys(), saved["model"].keys())
+        for name, weights in (("shifted", "average"), ("shifted last", "model")):
+            plays = open_bot(name, path, "cpu").model.state_dict()
+            self.assertTrue(all(torch.equal(plays[k], v) for k, v in saved[weights].items()))
+        self.assertFalse(all(torch.equal(v, saved["model"][k]) for k, v in saved["average"].items()))
+
+    def test_average(self):
+        """The mean of the weights follows its formula and leaves the training alone."""
+        import torch
+        from unittest import mock
+        from torch.optim.optimizer import register_optimizer_step_post_hook
+        import model.train as T
+
+        class Net(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.w = torch.nn.Parameter(torch.zeros(3, 5))
+
+            def forward(self, x):
+                return x @ self.w
+
+        def batches(*_, **__):
+            draw = torch.Generator().manual_seed(0)
+            for _ in range(20):
+                ids = torch.randint(5, (8, 1), generator=draw)
+                yield mock.Mock(objects=(torch.randn(8, 3, generator=draw),), top1=ids[:, 0], topk_ids=ids,
+                                soft_target_probs=torch.ones(8, 1))
+
+        seen, saved = [], {}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(T, "build_obs_loader", batches):
+            hook = register_optimizer_step_post_hook(
+                lambda opt, *_: seen.append(opt.param_groups[0]["params"][0].detach().clone()))
+            for share in (0., .1):
+                seen.clear()
+                T.Optimise(2, 8, [], Net(), "cpu", checkpoint_prefix=f"{tmp}/{share}", average=share)
+                saved[share] = torch.load(f"{tmp}/{share}_2.pt", weights_only=True)
+            hook.remove()
+        mean = torch.zeros(3, 5)
+        for n, w in enumerate(seen, 1):
+            mean += (w - mean) / (1 + .1 * n)
+        self.assertEqual(len(seen), 40)
+        self.assertTrue(torch.allclose(saved[.1]["average"]["w"], mean, atol=1e-6))
+        self.assertTrue(torch.equal(saved[.1]["model"]["w"], saved[0.]["model"]["w"]))
+        self.assertNotIn("average", saved[0.])
+
     def test_whole_job(self):
         args = "--device", "cpu", "--shards", "1", "--games", "64", "--steps", "6", "--workers", "2"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -120,14 +171,15 @@ class TestCleanShards(unittest.TestCase):
                          "Training: cleaned, 1 pass", "Training: V2 labels, 1 pass", "Training: best plays, 4 passes",
                          "Training: no spin, 4 passes", "Training: no spin on time, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 33)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 37)
             self.check_labels(root / "RocketPreTrain/data/processed")
+            self.check_average(next((root / "RocketPreTrain").glob("checkpoint_v4_shifted_*-mean_1.pt")))
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.
             again = self.run_job(root, "clean_shards.py", (*args, "--matches", "on time"))
             self.assertNotIn("Training: ", again)
-            self.assertEqual(again.split("=== Summary")[1].count("goals per game"), 6)
+            self.assertEqual(again.split("=== Summary")[1].count("goals per game"), 9)
             self.assertEqual(hashes(root), after)
 
 

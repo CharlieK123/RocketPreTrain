@@ -10,8 +10,10 @@
               input from that
   no spin on time   the same with labels from one row earlier. A later label keeps a bot from copying
               its own turning. One that can't see it may only act too early with it
-All get the same number of training steps as today's V4. In matches a bot draws each move from
-its odds, as before, or picks "calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both).
+All get the same number of training steps as today's V4. They play with the running mean of their
+weights. "last" bots play with the last weights, as every bot from this PC did so far. In matches a
+bot draws each move from its odds, as before, or picks "calm" (calm.py), "sharp" (from sharpened
+odds) or "steady" (both).
 With small bots the gains above are about three times as large when both pick sharp as when both
 pick calm, and every bot is strongest when it picks steady, so the main matches are played in
 several ways. Before that, the job prints how one shard is timed and where the V2 and V4 labels go
@@ -36,13 +38,15 @@ SHARDS = 10
 GOAL = 10  # ticks by which a label should run ahead of the car. A stored car is 7 ticks old, so 17 ahead of what the bot sees
 SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
+AVERAGE = .1  # the bots play with the mean of their weights over the last tenth of the training, about
+LAST = " last"  # plays with the last weights, not with their mean
 CALM = " calm"  # steers by the average of its odds and presses a button once it is sure (calm.py)
 SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
-           ("today's V4 calm", "shifted calm"),
+           ("today's V4 calm", "shifted last calm"),
            ("shifted calm", "cleaned calm"),
            ("shifted calm", "V2 labels calm"),
            ("V2 labels calm", "best plays calm"),
@@ -58,11 +62,13 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("Nexto bot calm", "no spin calm"),
            ("today's V4 calm", "today's V4 sharp"),
            ("no spin calm", "no spin sharp"),
-           ("today's V4 sharp", "shifted sharp"),
+           ("today's V4 sharp", "shifted last sharp"),
+           ("shifted last sharp", "shifted sharp"),
            ("V2 labels sharp", "best plays sharp"),
            ("best plays sharp", "no spin sharp"),
            ("today's V4 sharp", "no spin sharp"),
            ("no spin sharp", "no spin on time sharp"),
+           ("no spin on time last sharp", "no spin on time sharp"),
            ("Nexto bot", "today's V4 sharp"),
            ("Nexto bot", "best plays sharp"),
            ("Nexto bot", "no spin sharp"),
@@ -70,10 +76,12 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 steady", "no spin on time steady"),
            ("best plays steady", "no spin on time steady"),
            ("no spin steady", "no spin on time steady"),
+           ("no spin on time last steady", "no spin on time steady"),
            ("Nexto bot steady", "today's V4 steady"),
            ("Nexto bot steady", "best plays steady"),
            ("Nexto bot steady", "no spin steady"),
-           ("Nexto bot steady", "no spin on time steady"))
+           ("Nexto bot steady", "no spin on time steady"),
+           ("Nexto bot steady", "no spin on time last steady"))  # the Nexto bot has only last weights
 
 
 def stage(text):
@@ -382,7 +390,7 @@ def hide_spin(model):
 
 def open_bot(name, path, device):
     import compare_bots
-    bot = compare_bots.Bot(path, device)
+    bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
     return bot
@@ -429,7 +437,7 @@ def play_part(job):
         how = next((h for h in (CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
         bot = name.removesuffix(how)
         if bot not in _bots:
-            _bots[bot] = open_bot(bot, files[bot], device)
+            _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
         wait = how != EARLY and bot != "Nexto bot"
         players.append(picking(_bots[bot], how, 2 * seed + k, wait) if how else _bots[bot])
     return compare_bots.play(*players, games, seed, steps)
@@ -576,12 +584,12 @@ def main():
     training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best, "no spin on time": on_time}
     epochs = {name: PASSES if rows in (best, on_time) else 1 for name, rows in training.items()}
     bots = {"today's V4": today, "Nexto bot": exact, **{
-        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-{lead}_{epochs[name]}.pt" for name in training}}
+        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-{lead}-mean_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
         for name, rows in training.items():
             if name != "no spin":  # it reads the same as the best plays
-                smoke_test(rows[0], args.device)
+                smoke_test(rows[0], args.device, AVERAGE)
     for name, rows in training.items():
         if bots[name].exists():
             continue
@@ -594,7 +602,7 @@ def main():
         if name.startswith("no spin"):
             hide_spin(model)
         Optimise(epochs=n, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=500,
-                 checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4")
+                 checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4", average=AVERAGE)
         print(f"Took {minutes(start)}. Saved next to the data folder.", flush=True)
 
     stage("Matches")

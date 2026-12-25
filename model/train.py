@@ -15,8 +15,14 @@ def Optimise(
     compile_model=False,
     log_every=10,
     checkpoint_prefix="checkpoint",
-    label_version="v2"
+    label_version="v2",
+    average=0.0
 ):
+    """average: keep a running mean of the weights too, over this share of the steps so far. 0 for none.
+
+    The learning rate never falls, so the last weights still jump around with every batch. The
+    mean doesn't. It is saved next to them, as "average", and has no effect on the training.
+    """
     for epoch in range(1, epochs + 1):
         path = Path(f"{checkpoint_prefix}_{epoch}.pt")
         if path.exists():
@@ -48,6 +54,9 @@ def Optimise(
         f"Compiled: {compile_model} | "
         f"Fused AdamW: {using_cuda}"
     )
+
+    weights = list(model.parameters())
+    mean, updates = [w.detach().clone() for w in weights] if average else [], 0
 
     for epoch in range(epochs):
 
@@ -101,6 +110,10 @@ def Optimise(
 
             # Accumulate statistics on GPU
             with torch.no_grad():
+                if average:
+                    updates += 1
+                    torch._foreach_lerp_(mean, weights, 1 / (1 + average * updates))
+
                 B = targets.shape[0]
 
                 total_loss += loss.detach() * B
@@ -126,12 +139,16 @@ def Optimise(
 
         path = Path(f"{checkpoint_prefix}_{epoch + 1}.pt")
         temporary = path.with_suffix(".pt.part")
-        torch.save({
+        saved = {
             "epoch": epoch + 1,
             "model": model.state_dict(),
             "optimizer": optim.state_dict(),
             "idm_version": label_version
-        }, temporary)
+        }
+        if average:
+            names = (name for name, _ in model.named_parameters())
+            saved["average"] = {**saved["model"], **dict(zip(names, mean))}
+        torch.save(saved, temporary)
         _publish(temporary, path)
         print(f"Saved {path}", flush=True)
 

@@ -3,7 +3,8 @@
     python compare_bots.py checkpoint_v4_1.pt checkpoint_v4_orientfix_1.pt --games 16
 
 Each game is five simulated minutes with sides swapped every other game. Accepts
-279-action replay checkpoints and 90-action exact Nexto checkpoints.
+279-action replay checkpoints and 90-action exact Nexto checkpoints. A checkpoint that also
+holds the running mean of its weights plays with that.
 """
 import argparse
 import random
@@ -20,7 +21,7 @@ KICKOFF = 6 * FPS  # a goal within so many steps of a kick-off was decided by it
 
 
 class Bot:
-    def __init__(self, path, device, greedy=False):
+    def __init__(self, path, device, greedy=False, last=False):
         from bc_loader import load_action_table
         from main import Model
 
@@ -30,7 +31,7 @@ class Bot:
         if len(self.table) != actions:
             raise ValueError(f"{path}: {actions} outputs but {len(self.table)} actions")
         self.model = Model(action_space=actions).to(device).eval()
-        self.model.load_state_dict(saved["model"], strict=True)
+        self.model.load_state_dict(saved["model"] if last else saved.get("average", saved["model"]), strict=True)
         self.device, self.greedy = device, greedy
 
     @torch.inference_mode()

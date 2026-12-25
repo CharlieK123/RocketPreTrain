@@ -59,8 +59,9 @@ def key_pressed():
 def find_copies(folder):
     """Copies of people from clean_shards.py and more_shards.py, the best kind first."""
     copies = {}
-    for name in ("both plans usual network more games", "both plans more games wide", "both plans more games", "both plans",
-                 "both plans usual network", "boost plan", "no spin longer", "no spin on time"):
+    kinds = [kind + size for size in (" usual network more games", " more games wide", " more games", " usual network", "")
+             for kind in ("both plans all plays", "both plans")]
+    for name in (*kinds, "no spin longer", "no spin on time"):
         passes = {int(p.stem.rsplit("_", 1)[1]): p for p in folder.glob(f"checkpoint_v4_{name.replace(' ', '-')}_*-mean_*.pt")}
         if passes:
             copies[name] = passes[max(passes)]

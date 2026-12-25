@@ -35,9 +35,9 @@ class TestWatch(unittest.TestCase):
                                       "BLUE = new V4    ORANGE = Nexto BC"))
 
     def test_copies_of_people(self):
-        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "more-games_50-lead1-mean_6", "more-games_50-lead1-mean_7"), "9\n3\nq\n",
-                   ("type a number from 1 to 8", "BLUE = more games    ORANGE = Nexto BC", "2  no spin on time (blue) vs Nexto BC",
-                    "BLUE = more games    ORANGE = more games", "drive a person's run-up"))
+        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "both-plans-more-games_50-lead1-mean_6", "both-plans-more-games_50-lead1-mean_7"), "9\n3\nq\n",
+                   ("type a number from 1 to 8", "BLUE = both plans more games    ORANGE = Nexto BC", "2  no spin on time (blue) vs Nexto BC",
+                    "BLUE = both plans more games    ORANGE = both plans more games", "drive a person's run-up"))
 
     def watch(self, copies, typed, texts):
         """Play the first match and what is typed into the menu, with these copies of people next to the older bots."""

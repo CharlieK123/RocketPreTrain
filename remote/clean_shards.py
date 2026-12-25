@@ -410,6 +410,7 @@ def open_bot(name, path, device):
     if name.startswith("no spin"):
         hide_spin(bot.model)
     bot.told = "plan" in name  # more_shards.py. What such a bot isn't meant to know, its network doesn't see
+    bot.good = .75 if "all plays" in name else 0  # it learned from good and bad plays, and always plays the good kind
     return bot
 
 
@@ -431,6 +432,7 @@ def picking(bot, how, seed, wait):
     import touch
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
     from compare_bots import DIMS
+    from every_play import HOW_GOOD
     from kick_offs import KickOffs
 
     class Player:
@@ -444,6 +446,7 @@ def picking(bot, how, seed, wait):
             seen, new = obs, restarted(obs)
             if bot.told:
                 seen = touch.tell(errand.tell(obs, self.errands(obs, new)), self.touches(obs, new))
+                seen[:, HOW_GOOD] = bot.good
             odds = bot.model(*torch.from_numpy(seen).to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
             if wait:
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0

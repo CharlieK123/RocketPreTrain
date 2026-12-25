@@ -1,20 +1,18 @@
-"""A lighter network than main.Model, and main.Model with the inputs that make it strong.
+"""A lighter network than main.Model.
 
-A touch is decided by a few units, and inputs divided by 5,120 hardly show those. So both networks here also
-get every place and speed magnified 4, 16 and 64 times (with tanh, so far things don't grow), and the goals,
-the opponent and the ball as directions and log distance. Small bots of the light kind lose by 1.6 goals per 5
-minutes without them.
+Three wide layers on one row, so a row costs it a twelfth of what it costs main.Model. A touch is decided by a
+few units, and inputs divided by 5,120 hardly show those to so plain a network. So it also gets every place and
+speed magnified 4, 16 and 64 times (with tanh, so far things don't grow), and the goals, the opponent and the ball
+as directions and log distance. Without them small bots lose by 1.6 goals per 5 minutes. Small copies of main.Model
+gain nothing from them.
 
-Light is three wide layers on one row. A row costs it a twelfth of what it costs main.Model. What it isn't meant to
-see, usually clock and score, is saved with its weights: in a long training they would tell it which game a row
-comes from.
+What it isn't meant to see, usually clock and score, is saved with its weights: in a long training they would tell
+it which game a row comes from.
 """
 import math
 
 import torch
 import torch.nn as nn
-
-from model.modules import MLP, EntityEncoder
 
 GEOMETRY = [*range(0, 9), *range(20, 35), *range(48, 57)]  # of the 234 inputs: places, speeds, turn rates
 DIRECTIONS = 20, 23, 26, 48  # own goal, their goal, opponent, ball: ahead, right, up as seen from the car
@@ -66,37 +64,9 @@ class Light(nn.Module):
         return self.net(x)
 
 
-class MagnifiedEncoder(EntityEncoder):
-    """The encoder of main.Model, with more to see of the own car, the opponent and the ball."""
-
-    def __init__(self, dim=256, hidden_size=256):
-        super().__init__(dim, hidden_size)
-        self.self_encoder = MLP(26 + 3 * 15 + 2 * 3, hidden_size, dim)
-        self.opp_encoder = MLP(22 + 3 * 9 + 3, hidden_size, dim)
-        self.ball_encoder = MLP(9 + 3 * 9 + 3, hidden_size, dim)
-
-    def forward(self, own, opponent, ball, env, pads):
-        with torch.autocast(own.device.type, enabled=False):
-            own, opponent, ball = own.float(), opponent.float(), ball.float()
-            places = torch.cat([own[:, :9], own[:, 20:26]], 1)
-            own = torch.cat([own, magnified(places), direction(own[:, 20:23]), direction(own[:, 23:26])], 1)
-            opponent = torch.cat([opponent, magnified(opponent[:, :9]), direction(opponent[:, :3])], 1)
-            ball = torch.cat([ball, magnified(ball), direction(ball[:, :3])], 1)
-        return super().forward(own, opponent, ball, env, pads)
-
-
-def magnified_model(action_space=279):
-    from main import Model
-    model = Model(action_space)
-    model.encoder = MagnifiedEncoder()
-    return model
-
-
 def network_of(weights):
     """An untrained network of the kind that these weights belong to."""
-    from main import Model
     if "net.0.weight" in weights:
         return Light(len(weights["net.0.weight"]), len(weights["net.9.weight"]))
-    actions = len(weights["transformer.policy.fc2.weight"])
-    plain = weights["encoder.self_encoder.fc1.weight"].shape[1] == 26
-    return Model(actions) if plain else magnified_model(actions)
+    from main import Model
+    return Model(len(weights["transformer.policy.fc2.weight"]))

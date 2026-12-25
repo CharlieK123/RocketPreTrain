@@ -1,0 +1,114 @@
+"""All plays of a shard in two fifths of the space, with what the person was up to and how good each play was.
+
+136 of a prepared row's 234 numbers only say where the 34 boost pads lie as seen from the car. That follows from
+where the car is, so they are left out here and worked out again for each batch. Of a label the TOP likeliest moves
+stay. All plays of a shard then take 1 GB instead of 2.3, and every training can choose: the best quarter or all
+plays, told about plans or not.
+
+A bot that learns from all plays is told how good each one was, in input HOW_GOOD. In play it always hears .75,
+the middle of the best quarter. Bots that only learn from the best quarter don't need that.
+
+    keep(shard, labels, plans, how_good(value, gain), folder, about)
+    Optimise(shards=Plays([folder, ...], best=True), ...)
+"""
+import json
+import shutil
+
+import numpy as np
+import torch
+
+import errand
+import touch
+from bc_loader import IS_BIG, PAD_XY
+from loader import OBJ_LENGTHS, ObservationBatch, _publish, _signature
+from model.observation import POS_DIV, POS_SCALE
+from pick_plays import BINS, blocks_of
+
+TOP = 12  # moves of a label that stay. They hold 96% of its odds
+KEPT = [*range(64), *range(65, 234, 5)]  # everything but the pads, and of each pad how long until it is back
+HOW_GOOD = touch.KICK_OFF  # the input for it. The mirror leaves it alone
+BEST = .5  # a play is among the best quarter from here on
+PART, MIXED = 65536, 8  # rows that are read in one go, and how many such parts are shuffled together
+FILES = {"inputs": ("<f2", len(KEPT)), "moves": ("<i2", TOP), "odds": ("<f2", TOP)}
+
+
+def how_good(value, gain):
+    """From -1 (worst) to 1 (best): the rank of each play's gain among the shard's plays from as good a position."""
+    bins = np.searchsorted(np.quantile(value[::17], np.linspace(0, 1, BINS + 1)[1:-1]), value)
+    out = np.empty(len(value), np.float32)
+    for some in np.split(np.lexsort((gain, bins)), np.cumsum(np.bincount(bins, minlength=BINS))[:-1]):
+        out[some] = (np.arange(len(some)) + .5) / max(len(some), 1) * 2 - 1
+    return out
+
+
+def keep(shard, labels, plans, good, output, about):
+    """Write one shard's folder. labels: the targets to learn, per block. plans [n, 2]: the full tank that the player
+    is on the way to (errand.labels) and the rows until their next touch (touch.labels). good: how_good [n]."""
+    scratch = output.with_name(output.name + ".partial")
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True)
+    out = {name: open(scratch / f"{name}.npy", "wb") for name in FILES}
+    try:
+        for name, (kind, width) in FILES.items():
+            np.lib.format.write_array_header_1_0(out[name], {"descr": kind, "fortran_order": False, "shape": (shard.rows, width)})
+        for (x, _), y in zip(blocks_of(shard), labels, strict=True):
+            order = np.argsort(-y["topk_probs"], 1, kind="stable")[:, :TOP]
+            for name, rows in (("inputs", x[:, KEPT]), ("moves", np.take_along_axis(y["topk_ids"], order, 1)),
+                               ("odds", np.take_along_axis(y["topk_probs"], order, 1))):
+                out[name].write(rows.astype(FILES[name][0]).tobytes())
+    finally:
+        for file in out.values():
+            file.close()
+    np.save(scratch / "plans.npy", plans.astype(np.int8))
+    np.save(scratch / "how_good.npy", good.astype(np.float16))
+    (scratch / "manifest.json").write_text(json.dumps({"signature": _signature(), "rows": shard.rows, **about}, indent=2))
+    _publish(scratch, output)
+
+
+def unfold(x):
+    """The 234 inputs of rows, from the 98 that are kept."""
+    big, place = (torch.as_tensor(np.asarray(v), dtype=x.dtype, device=x.device) for v in (IS_BIG, PAD_XY))
+    ahead, up = x[:, 9:12], x[:, 12:15]
+    axes = torch.stack([ahead, torch.linalg.cross(up, ahead), up], 2)
+    way = torch.nn.functional.pad(place[:, :2], (0, 1)) - x[:, None, :3] * torch.from_numpy(POS_DIV).to(x)
+    pads = torch.cat([big.expand(len(x), -1)[..., None], x[:, 64:, None], way @ axes / POS_SCALE], 2)
+    return torch.cat([x[:, :64], pads.flatten(1)], 1)
+
+
+class Plays:
+    """The training batches of some shards' plays, for Optimise. best: only the best quarter, and it isn't told that."""
+
+    def __init__(self, folders, best=False, size=2048, device="cuda", seed=67):
+        self.best, self.size, self.device, self.seed = best, size, device, seed
+        self.shards, self.rows, self.parts = len(folders), 0, []
+        for folder in folders:
+            about = json.loads((folder / "manifest.json").read_text())
+            if about["signature"] != _signature():
+                raise ValueError(f"{folder} was made with other inputs or moves")
+            good = np.load(folder / "how_good.npy")
+            if len(good) != about["rows"]:
+                raise ValueError(f"{folder} is incomplete")
+            self.parts += [(folder, a) for a in range(0, len(good), PART)]
+            self.rows += int((good > BEST).sum()) if best else len(good)
+
+    def read(self, folder, a):
+        inputs, moves, odds, plans, good = (np.load(folder / f"{name}.npy", mmap_mode="r")[a:a + PART]
+                                            for name in (*FILES, "plans", "how_good"))
+        some = np.flatnonzero(good > BEST) if self.best else slice(None)
+        return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
+
+    def __call__(self, epoch):
+        rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
+        parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
+        for k in range(0, len(parts), count):
+            together = zip(*(self.read(*part) for part in parts[k:k + count]))
+            pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]
+            for n in torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device).split(self.size):
+                yield self.batch(*(v[n] for v in pool))
+
+    def batch(self, inputs, moves, odds, tank, span, good):
+        x = touch.tell(errand.tell(unfold(inputs.float()), tank), span)
+        if not self.best:
+            x[:, HOW_GOOD] = good.float()
+        moves = moves.long()
+        return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)

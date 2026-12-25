@@ -5,6 +5,7 @@ checkpoints are only read. Safe to run again: finished shards and a finished
 checkpoint are reused.
 """
 import argparse
+import itertools
 import json
 import shutil
 import sys
@@ -127,25 +128,30 @@ def compare_with_old(old, shards):
 
 
 def smoke_test(shard, device, average=0.0, mirror=False, make=None):
-    """A few real batches through the real training loop, checkpoint and reload. make: builds another network than Model."""
+    """A few real batches through the real training loop, checkpoint and reload. make: builds another network than Model.
+    shard: a prepared shard, or a function that gives the batches of an epoch."""
     import torch
     from loader import OBJ_LENGTHS, SCHEMA, PreparedShard, _signature
     from main import Model
     from model.train import Optimise
     make = make or Model
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        tiny, n = Path(tmp) / "shard", 8192
-        tiny.mkdir()
-        block = {"id": 0}
-        for key in ("obs", "targets"):
-            x = np.load(shard.path / f"00000.{key}.npy", mmap_mode="r")[:n]
-            np.save(tiny / f"00000.{key}.npy", x)
-            block[key + "_bytes"] = (tiny / f"00000.{key}.npy").stat().st_size
-        block["rows"] = n = len(x)
-        (tiny / "manifest.json").write_text(json.dumps({
-            "schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
-            "rows": n, "blocks": [block]}))
-        Optimise(epochs=1, minibatch_size=2048, shards=[PreparedShard(tiny, n)], model=make(), device=device,
+        if callable(shard):
+            some = lambda epoch: itertools.islice(shard(epoch), 4)
+        else:
+            tiny, n = Path(tmp) / "shard", 8192
+            tiny.mkdir()
+            block = {"id": 0}
+            for key in ("obs", "targets"):
+                x = np.load(shard.path / f"00000.{key}.npy", mmap_mode="r")[:n]
+                np.save(tiny / f"00000.{key}.npy", x)
+                block[key + "_bytes"] = (tiny / f"00000.{key}.npy").stat().st_size
+            block["rows"] = n = len(x)
+            (tiny / "manifest.json").write_text(json.dumps({
+                "schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
+                "rows": n, "blocks": [block]}))
+            some = [PreparedShard(tiny, n)]
+        Optimise(epochs=1, minibatch_size=2048, shards=some, model=make(), device=device,
                  log_every=2, checkpoint_prefix=str(Path(tmp) / "smoke"), label_version="v4", average=average, mirror=mirror)
         saved = torch.load(Path(tmp) / "smoke_1.pt", map_location="cpu", weights_only=True)
         for weights in ("model", "average") if average else ("model",):

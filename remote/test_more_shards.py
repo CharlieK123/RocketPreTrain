@@ -93,12 +93,65 @@ def collect_nexto(folder, shard):
     return x, table
 
 
+def torch_rows(x):
+    import torch
+    return torch.from_numpy(x.astype(np.float32))
+
+
 def rows_of(shard):
     from pick_plays import blocks_of
     return [np.concatenate(x) for x in zip(*blocks_of(shard))]
 
 
 class TestMoreShards(unittest.TestCase):
+    def check_plays(self, folder, full, picked):
+        """Every play of a shard is kept as it was. Its best quarter is what the first job picked, with the same labels."""
+        import errand
+        import touch
+        from every_play import HOW_GOOD, TOP, Plays, unfold
+        from model.mirror import Mirror
+        from bc_loader import PAD_XY, load_action_table
+
+        every, best = (Plays([folder / full.path.name], quarter, device="cpu") for quarter in (False, True))
+        (x, y), (_, labels) = rows_of(full), rows_of(picked)
+        inputs, moves, odds, tank, span, good = (np.concatenate(v) for v in zip(*(every.read(*part) for part in every.parts)))
+        same = unfold(torch_rows(inputs)).numpy()
+        self.assertEqual(len(same), len(x))
+        self.assertLess(np.abs(same - x).max(), .003)
+
+        key, wanted = (t["row"] * 2 + t["perspective"] for t in (y, labels))
+        order = key.argsort()
+        at = order[np.searchsorted(key, wanted, sorter=order)]
+        self.assertTrue(np.array_equal(key[at], wanted))
+        later = labels["row"] % FRAMES > 0  # the first job gives a game's first row the second one's label
+        self.assertGreater(later.mean(), .95)
+        likeliest = np.argsort(-labels["topk_probs"], 1, kind="stable")[:, :TOP]
+        for ours, theirs in ((moves, "topk_ids"), (odds, "topk_probs")):
+            theirs = np.take_along_axis(labels[theirs], likeliest, 1).astype(ours.dtype)
+            self.assertTrue(np.array_equal(ours[at][later], theirs[later]))
+        self.assertGreater((good[at] > .5).mean(), .99)
+        self.assertLess(abs(best.rows - len(wanted)), 41)
+
+        # Of all rows some have a pick-up or a touch ahead. The batches say so in place of the bot's own turning, and of
+        # clock and score. All plays also say how good they were. The mirror leaves that and the touches alone.
+        self.assertTrue(.01 < (tank >= 0).mean() < .2 and .002 < (span >= 0).mean() < .6)
+        mirror, where = Mirror(load_action_table(), PAD_XY), {tuple(v): k for k, v in enumerate(inputs[:, :6].tolist())}
+        for plays in every, best:
+            batches = list(plays(1))
+            self.assertEqual(sum(len(b.top1) for b in batches), plays.rows)
+            z = np.concatenate([np.concatenate(b.objects, 1) for b in batches])
+            k = np.array([where[tuple(v)] for v in z[:, :6].tolist()])
+            self.assertEqual(len(set(k)), len(k))
+            theirs = [*errand.FREE, *touch.INPUTS, touch.KICK_OFF]
+            self.assertTrue(np.array_equal(np.delete(z, theirs, 1), np.delete(same[k], theirs, 1)))
+            self.assertTrue(np.array_equal(np.concatenate([b.topk_ids for b in batches]), moves[k]))
+            self.assertTrue(np.array_equal((z[:, errand.FREE] != 0).any(1), tank[k] >= 0))
+            self.assertTrue(np.array_equal(z[:, touch.INPUTS], span[k][:, None] == np.arange(5)))
+            self.assertTrue(np.array_equal(z[:, HOW_GOOD], good[k] if plays is every else 0 * good[k]))
+            env = batches[0].objects[3]
+            self.assertTrue(np.array_equal(mirror.image(batches[0].objects)[3], env))
+        self.assertFalse(np.array_equal(*(np.concatenate([b.top1 for b in every(epoch)]) for epoch in (0, 1))))
+
     def run_job(self, root, *args, keys=KEYS, code=0):
         env = {k: v for k, v in os.environ.items() if not k.startswith("B2_")}
         env |= {"PYTHONPATH": os.pathsep.join((str(REPO), str(root.parent / "sdk"))), "PYTHONUTF8": "1",
@@ -113,12 +166,16 @@ class TestMoreShards(unittest.TestCase):
             self.assertNotIn(key, r.stdout)
         return r.stdout
 
+    def count_matches(self, out, bots):
+        """The last summary has every match of these bots, against each other and against the older ones."""
+        import clean_shards as C
+        from more_shards import MATCHES
+        there = {*bots, "today's V4", "no spin on time", "Nexto bot", "Nexto bot trained longest"}
+        self.assertEqual(out.split("=== Summary")[-1].count(" (SE "), sum(all(C.plain(b) in there for b in pair) for pair in MATCHES))
+
     def test_whole_job(self):
-        import errand
         import more_shards
-        import touch
         from bc_loader import load_action_table
-        from loader import PreparedShard
         from pick_plays import Value
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -141,25 +198,9 @@ class TestMoreShards(unittest.TestCase):
             self.assertIn("hardly show any full tanks", self.run_job(root, "--shards", "3", "--plans", ".9", code=1))
             self.assertEqual(hashes(root), before)
 
-            # The first job and this one pick the same plays of a shard, give them the same labels, and tell the same plans.
             with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
-                again = more_shards.best_plays(pool, Value.load(), data, full, 0, Path(tmp) / "again", 1, "cpu")
-            more_shards.with_plans(full, picked, Path(tmp) / "told", 1)
-            (x, labels), (y, others), (z, same) = map(rows_of, (picked, again, PreparedShard(Path(tmp) / "told", picked.rows)))
-            theirs = [*errand.FREE, *touch.INPUTS, touch.KICK_OFF]
-            self.assertTrue(np.array_equal(np.delete(x, theirs, 1), np.delete(y, theirs, 1)))
-            self.assertTrue(np.array_equal(y, z) and np.array_equal(labels, same))
-            later = labels["row"] % FRAMES > 0  # the first job gives a game's first row the second one's label
-            self.assertGreater(later.mean(), .95)
-            self.assertTrue(np.array_equal(labels[later], others[later]))
-            # Of all rows of a shard some have a pick-up or a touch ahead. The picked ones say so in place of their own
-            # turning, and of clock and score.
-            tank, left = np.load(Path(tmp) / "told/plans.npy").T
-            self.assertTrue(.01 < (tank >= 0).mean() < .2 and .002 < (left >= 0).mean() < .6)
-            self.assertTrue(np.array_equal((z[:, errand.FREE] != 0).any(1), tank >= 0))
-            self.assertTrue((z[:, 8] == 0).all() and (np.hypot(*z[:, 6:8].T.astype(float)) <= 1.001).all())
-            self.assertTrue(np.array_equal(z[:, touch.INPUTS], touch.spans(left)[:, None] == np.arange(5)))
-            self.assertTrue((z[:, touch.KICK_OFF] == 0).all())
+                more_shards.keep_plays(pool, Value.load(), data, full, 0, Path(tmp) / "kept", 1, "cpu")
+            self.check_plays(Path(tmp) / "kept", full, picked)
 
             # Without keys: four bots on the ten shards.
             out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
@@ -167,16 +208,18 @@ class TestMoreShards(unittest.TestCase):
             for text in ("No new shards", "0 new shards are too few", "main.Model is +0.00 goals per game ahead", "no bot is taught by it"):
                 self.assertIn(text, out)
             trained = "Training: (.*?), ([0-9,]+) rows, ([0-9]) passes"
-            self.assertEqual(re.findall(trained, out),
-                             [(name, f"{picked.rows:,}", "1") for name in ("both plans", "boost plan", "no plan", "both plans usual network")])
-            self.assertEqual(out.split("=== Summary")[-1].count(" (SE "),
-                             sum("more games" not in a + b and "bot light" not in a + b for a, b in more_shards.MATCHES))
+            names = [name for name, _, _ in re.findall(trained, out)]
+            self.assertEqual(names, ["both plans", "no plan", "both plans all plays", "both plans usual network"])
+            self.assertIn(f"Training: both plans all plays, {full.rows:,} rows, 2 passes", out)
+            self.count_matches(out, names)
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
             added = after.keys() - before.keys()
-            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"plans-v2-lead1"})
+            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})
             self.assertEqual(sorted(p.name for p in added if "processed" not in p.parts),
-                             [f"checkpoint_v4_{name}_1-lead1-mean_1.pt" for name in ("boost-plan", "both-plans-usual-network", "both-plans", "no-plan")])
+                             [f"checkpoint_v4_{name}_1-lead1-mean_{passes}.pt" for name, passes in (
+                                 ("both-plans-all-plays", 1), ("both-plans-all-plays", 2), ("both-plans-usual-network", 1),
+                                 ("both-plans", 1), ("no-plan", 1))])
 
             # Nexto's own play comes with other numbers for the same moves.
             x, table = collect_nexto(root / "data", full)
@@ -188,23 +231,23 @@ class TestMoreShards(unittest.TestCase):
             before = hashes(root)
 
             # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
-            out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", "--both", keys=("wrong id", "wrong key", *KEYS))
+            out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", "--both", "--all-plays", keys=("wrong id", "wrong key", *KEYS))
             for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
                          "Going on without shards [3]", "2/3 new shards"):
                 self.assertIn(text, out)
-            names = [name for name, _, _ in re.findall(trained, out)]
-            self.assertEqual(names, ["Nexto bot light", "both plans more games", "both plans more games wide",
-                                     "both plans usual network more games"])
-            self.assertEqual(out.split("=== Summary")[-1].count(" (SE "), len(more_shards.MATCHES))
+            new = [name for name, _, _ in re.findall(trained, out)]
+            self.assertEqual(new, ["Nexto bot light", *("both plans all plays" + size for size in (
+                " more games", " usual network", " usual network more games", " more games wide"))])
+            self.count_matches(out, [*names[:3], *new])
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))
             before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
             self.assertEqual({k: after[k] for k in before}, before)  # nothing else that was there has changed
             added = after.keys() - before.keys()
-            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"plans-v2-lead1"})
+            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"every-play-v2-lead1"})
             self.assertFalse([p for p in added if "gc" in p.parts and "processed" not in p.parts])  # the downloads are gone
             # Running it again reuses the finished work, without asking for keys.
-            again = self.run_job(root, "--shards", "3", keys=())
+            again = self.run_job(root, "--shards", "3", "--both", "--all-plays", keys=())
             self.assertNotIn("Paste", again)
             self.assertNotIn("Training: ", again)
             self.assertEqual(hashes(root), after)

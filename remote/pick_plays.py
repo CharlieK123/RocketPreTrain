@@ -124,14 +124,8 @@ def choose(values, gain, share, seed=0):
     return {"best": best, "random": control}
 
 
-def write(shard, mask, output, about, labels=None, plans=None):
-    """A new prepared shard with the chosen rows of one shard.
-
-    labels: other ones than its own, per block. plans: per row the full tank that its player is on the way to
-    (errand.py) and the rows until the player's next touch (touch.py). They are written into the rows, and kept.
-    """
-    import errand
-    import touch
+def write(shard, mask, output, about):
+    """A new prepared shard with the chosen rows of one shard."""
     from loader import BLOCK_ROWS, PreparedShard, _manifest
 
     if output.exists():
@@ -155,21 +149,15 @@ def write(shard, mask, output, about, labels=None, plans=None):
             waiting = [(x[BLOCK_ROWS:], t[BLOCK_ROWS:])] if len(x) > BLOCK_ROWS else []
 
     try:
-        for k, (obs, targets) in enumerate(blocks_of(shard)):
+        for obs, targets in blocks_of(shard):
             m = mask[at:at + len(obs)]
-            x = np.array(obs[m])
-            if plans is not None:
-                tank, left = plans[at:at + len(obs)][m].T
-                x = touch.tell(errand.tell(x, tank), touch.spans(left))
             at += len(obs)
-            waiting.append((x, np.array((labels[k] if labels else targets)[m])))
+            waiting.append((np.array(obs[m]), np.array(targets[m])))
             flush(BLOCK_ROWS)
         flush(1)
         rows = sum(b["rows"] for b in blocks)
         if at != len(mask) or rows != int(mask.sum()):
             raise ValueError(f"Wrote {rows:,} of {int(mask.sum()):,} chosen rows of {shard.path}")
-        if plans is not None:
-            np.save(scratch / "plans.npy", plans[mask], allow_pickle=False)
         (scratch / "manifest.json").write_text(
             json.dumps({**base, "rows": rows, "blocks": blocks, "pick": about}, indent=2))
         _manifest(scratch)

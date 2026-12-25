@@ -19,7 +19,9 @@ def Optimise(
     average=0.0,
     mirror=False
 ):
-    """average: keep a running mean of the weights too, over this share of the steps so far. 0 for none.
+    """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
+
+    average: keep a running mean of the weights too, over this share of the steps so far. 0 for none.
 
     The learning rate never falls, so the last weights still jump around with every batch. The
     mean doesn't. It is saved next to them, as "average", and has no effect on the training.
@@ -69,7 +71,7 @@ def Optimise(
 
     for epoch in range(epochs):
 
-        loader = build_obs_loader(
+        loader = shards(epoch) if callable(shards) else build_obs_loader(
             shards,
             batch_size=minibatch_size,
             epoch=epoch,

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f069c76e91e9bfdf3be59e6303cc73eebce715d0
-seconds: 1924
+seconds: 2539
 
 
 === Rows the older bots learned from, repeats included
@@ -84,3 +84,39 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_3.p
 3 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 4.1430, its likeliest move is the person's 26.6% of the time.
 BF16: True | Compiled: False | Muon
 Epoch 4 | Step 1,000 | Loss: 2.9617 | Acc: 33.03% | 26,556 samples/s
+Epoch 4 | Step 2,000 | Loss: 2.9558 | Acc: 33.13% | 26,556 samples/s
+Epoch 4 | Step 3,000 | Loss: 2.9510 | Acc: 33.23% | 26,464 samples/s
+Epoch 4 | Step 4,000 | Loss: 2.9468 | Acc: 33.31% | 26,498 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_4.pt
+4 of 4 quarters of the training, 6.2 minutes for this one. In games it hasn't seen: loss 4.7603, its likeliest move is the person's 26.5% of the time.
+
+=== The viewer
+The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and
+presses a button only once it is sure. No such word: it draws every move by chance.
+Loading...
+
+BLUE = all improvements 39M rows network alone at temperature 0.5    ORANGE = Nexto bot 15M rows network alone at temperature 0.5
+FAIR MATCH. Both sides: the network alone, no rules of ours.
+Press any key in THIS window to stop the match.
+GOAL   Blue 0 - 1 Orange  (4:18 left)
+GOAL   Blue 0 - 2 Orange  (4:15 left)
+GOAL   Blue 0 - 3 Orange  (3:35 left)
+FLICK by orange   Blue 0 - 3 Orange  (3:21 left)
+GOAL   Blue 0 - 4 Orange  (3:16 left)
+FLICK by orange   Blue 0 - 4 Orange  (3:08 left)
+FLICK by orange   Blue 0 - 4 Orange  (3:03 left)
+FLICK by blue   Blue 0 - 4 Orange  (2:46 left)
+GOAL   Blue 1 - 4 Orange  (2:45 left)
+FLICK by blue   Blue 1 - 4 Orange  (2:36 left)
+FLICK by orange   Blue 1 - 4 Orange  (2:26 left)
+GOAL   Blue 2 - 4 Orange  (2:21 left)
+FLICK by orange   Blue 2 - 4 Orange  (1:58 left)
+GOAL   Blue 3 - 4 Orange  (1:52 left)
+GOAL   Blue 3 - 5 Orange  (1:49 left)
+FLICK by orange   Blue 3 - 5 Orange  (1:36 left)
+GOAL   Blue 4 - 5 Orange  (1:17 left)
+GOAL   Blue 4 - 6 Orange  (0:55 left)
+GOAL   Blue 5 - 6 Orange  (0:40 left)
+FLICK by orange   Blue 5 - 6 Orange  (0:30 left)
+GOAL   Blue 5 - 7 Orange  (0:29 left)
+GOAL   Blue 5 - 8 Orange  (0:11 left)

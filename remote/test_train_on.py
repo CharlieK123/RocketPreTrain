@@ -104,11 +104,12 @@ class TestTrainOn(unittest.TestCase):
             self.assertIn("It has made 4 of 5 passes", out)
             self.assertIn("Training: passes 5 to 5", out)
             summary = out.split("=== Summary")[1].split("=== The viewer")[0].strip().splitlines()
+            flicks = " lively with flicks and recorded kick-offs"
             self.assertEqual([tuple(name.strip() for name in line.split(" won ")[0].split(" v ")) for line in summary],
-                             [(NEW + " calm", NEXTO + " calm"), (NEW + " steady", NEXTO + " steady"), (NEW + " steady", FORMER + " steady")])
-            self.assertIn(f"BLUE = {NEW} calm    ORANGE = {NEXTO} calm", out)
-            for number, how in (1, "calm"), (2, "steady"):
-                self.assertRegex(out, rf" {number}  {NEW} {how} \(blue\) vs {NEXTO} {how} \(orange\). In 256 games blue won \d+, drew \d+, lost \d+\n")
+                             [(NEW + flicks, NEXTO + " steady"), (NEW + flicks, NEXTO + flicks), (NEW + flicks, FORMER + flicks)])
+            self.assertIn(f"BLUE = {NEW}{flicks}    ORANGE = {NEXTO} steady", out)
+            for number, how in (1, " steady"), (2, flicks):
+                self.assertRegex(out, rf" {number}  {NEW}{flicks} \(blue\) vs {NEXTO}{how} \(orange\). In 256 games blue won \d+, drew \d+, lost \d+\n")
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
             self.assertEqual([p.name for p in after.keys() - before.keys()], [f"{prefix.name}_5.pt"])

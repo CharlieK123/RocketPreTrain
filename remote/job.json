@@ -1,10 +1,16 @@
 {
-  "id": "012-score-flicks",
-  "about": "Score the shard bot with flicks and recorded kick-offs against the Nexto bot (about 12 minutes). Then the Decision Transformer trains, then the training to 155M rows, about 3 hours together",
-  "command": ["remote/in_turn.py", "remote/kick_off_check.py", "remote/decision_transformer.py", "remote/train_on.py"],
+  "id": "014-train-on",
+  "about": "Train the shard bot on from 39M to 155M rows, score it and open the viewer (about 75 minutes). After the viewer the Decision Transformer goes on where it stopped",
+  "command": [
+    "remote/in_turn.py",
+    "remote/train_on.py",
+    "remote/decision_transformer.py"
+  ],
   "beside": {
     "id": "013-100-shards",
     "about": "Download 100 more shards (about 40 GB). It asks for the two Backblaze keys first",
-    "command": ["remote/get_shards.py"]
+    "command": [
+      "remote/get_shards.py"
+    ]
   }
 }

@@ -5,8 +5,8 @@ its weights, optimiser and running mean as they were, up to PASSES passes, 155M 
 mirror, so that it doesn't learn the games by heart. Every pass takes about 5 minutes and leaves a checkpoint. The job
 can be stopped at any time: run again, it goes on after the last whole pass.
 
-Then it plays the longest trained Nexto bot and its own former self, and the viewer opens with the first of these
-matches. Nothing is downloaded or deleted. Needs the finished job 007 (clean_shards.py).
+Then it plays the longest trained Nexto bot and its own former self, all as the bot plays best (recorded kick-offs and
+flicks), and the viewer opens with the first of these matches. Nothing is downloaded or deleted. Needs the finished job 007 (clean_shards.py).
 """
 import argparse
 import os
@@ -71,16 +71,16 @@ def main():
     files, _ = line_up()
     nexto, new = ([name for name in files if name.startswith(kind)][-1] for kind in ("Nexto bot", "no spin on time"))
     before = next(name for name, path in files.items() if path == old[0])
-    results = C.play_all([(nexto + C.CALM, new + C.CALM), (nexto + C.STEADY, new + C.STEADY), (before + C.STEADY, new + C.STEADY)], files,
-                         args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+    others = nexto + C.STEADY, nexto + C.FLICKS, before + C.FLICKS  # in job 012 the former self scored -0.85 and -1.21 against the first two
+    results = C.play_all([(other, new + C.FLICKS) for other in others], files, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
     C.stage("Summary")
     print("\n".join(results), flush=True)
 
     C.stage("The viewer")
     first = []
-    for how, line in zip((C.CALM, C.STEADY), results):
+    for other, line in zip(others[:2], results):
         result = " ".join(line[line.index("won "):line.index(", goals")].split())
-        first += ["--first", new + how, str(files[new]), nexto + how, str(files[nexto]), result]
+        first += ["--first", new + C.FLICKS, str(files[new]), other, str(files[nexto]), result]
     subprocess.run([sys.executable, str(Path(__file__).with_name("watch.py")), "--steps", str(args.steps), *first], check=True)
 
 

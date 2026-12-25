@@ -1,5 +1,6 @@
 """Run clean_shards.py end to end on a small simulated copy of the PC, on the CPU."""
 import itertools
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,6 +38,23 @@ def make_pc(root):
                 "action_table": torch.from_numpy(L.load_action_table()[:90])}, exact)
 
 
+class Habit:
+    """A bot that always has the same odds: mostly one move, sometimes full throttle and boost."""
+    device = "cpu"
+
+    def __init__(self, move):
+        import torch
+        import bc_loader as L
+
+        self.table = L.load_action_table()
+        self.odds = torch.full((len(self.table),), -30.)
+        for controls, x in (([1, 0, 0, 0, 0, 0, 1, 0], 0.), (move, 2.)):
+            self.odds[int(np.abs(self.table - controls).sum(1).argmin())] = x
+
+    def model(self, own, *_):
+        return self.odds.expand(len(own), -1)
+
+
 class TestCleanShards(unittest.TestCase):
     run_job = TestRetrain.run_job
 
@@ -64,25 +82,12 @@ class TestCleanShards(unittest.TestCase):
 
     def test_kick_off(self):
         """A bot that mostly wants to jump or brake drives on with its wheels down until the ball is near, if told to wait."""
-        import torch
-        import bc_loader as L
         from clean_shards import CALM, SHARP, STEADY, picking
         from nexto_bc import Match
 
-        class Bot:
-            table, device = L.load_action_table(), "cpu"
-
-            def __init__(self, habit):
-                self.odds = torch.full((len(self.table),), -30.)
-                for move, x in (([1, 0, 0, 0, 0, 0, 1, 0], 0.), (habit, 2.)):
-                    self.odds[int(np.abs(self.table - move).sum(1).argmin())] = x
-
-            def model(self, own, *_):
-                return self.odds.expand(len(own), -1)
-
         jump, brake = [1, 0, 0, 0, 0, 1, 1, 0], [-1, 0, 0, 0, 0, 0, 0, 0]
         for habit, how, wait in itertools.product((jump, brake), (CALM, SHARP, STEADY), (True, False)):
-            m, player, near = Match(), picking(Bot(habit), how, 0, wait), np.zeros(2, bool)
+            m, player, near = Match(), picking(Habit(habit), how, 0, wait), np.zeros(2, bool)
             early = later = False
             m.new_game()
             for _ in range(60):
@@ -97,6 +102,27 @@ class TestCleanShards(unittest.TestCase):
                 self.assertTrue(later)
             else:
                 self.assertEqual(near.all(), wait)
+
+    def test_recorded_kick_offs(self):
+        """From all five starting spots both cars drive a person's run-up to the ball. Then the bot takes over."""
+        from clean_shards import KICKS, picking
+        from nexto_bc import Match
+
+        np.random.seed(0)
+        random.seed(0)
+        brakes, spots, m = Habit([-1, 0, 0, 0, 0, 0, 0, 0]), set(), Match()
+        for seed in range(25):
+            player = picking(brakes, KICKS, seed, True)
+            m.new_game()
+            spots.add(tuple((m.observation()[0, :2] * [4096, 6000]).round().tolist()))
+            for _ in range(45):
+                m.step(player.act(m.observation()))
+                if m.hit:
+                    break
+            self.assertTrue(m.hit)
+            self.assertTrue((player.act(m.observation())[:, 0] < 0).all())
+        m.close()
+        self.assertEqual(len(spots), 5)
 
     def check_labels(self, processed):
         """Every bot's labels are those of the right IDM, from the right number of rows later."""
@@ -178,7 +204,7 @@ class TestCleanShards(unittest.TestCase):
                          "Training: cleaned, 1 pass", "Training: V2 labels, 1 pass", "Training: best plays, 4 passes",
                          "Training: no spin, 4 passes", "Training: no spin on time, 4 passes", "Training: no spin longer, 16 passes"):
                 self.assertIn(text, out)
-            self.assertEqual([part.count("goals per game") for part in out.split("=== Summary")[1:]], [37 + 5, 42])
+            self.assertEqual([part.count("goals per game") for part in out.split("=== Summary")[1:]], [38 + 7, 45])
             self.check_labels(root / "RocketPreTrain/data/processed")
             self.check_average(next((root / "RocketPreTrain").glob("checkpoint_v4_shifted_*-mean_1.pt")))
             after = hashes(root)
@@ -186,7 +212,7 @@ class TestCleanShards(unittest.TestCase):
             # Running it again reuses the finished work.
             again = self.run_job(root, "clean_shards.py", (*args, "--matches", "on time"))
             self.assertNotIn("Training: ", again)
-            self.assertEqual(again.split("=== Summary")[-1].count("goals per game"), 11)
+            self.assertEqual(again.split("=== Summary")[-1].count("goals per game"), 12)
             self.assertEqual(hashes(root), after)
 
 

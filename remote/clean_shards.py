@@ -15,7 +15,8 @@ All get the same number of training steps as today's V4 and play their matches. 
               mirror. Without the mirror small bots learned the games by heart and gained little
 Bots play with the running mean of their weights. "last" bots play with the last weights, as every
 bot from this PC did so far. In matches a bot draws each move from its odds, as before, or picks
-"calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both).
+"calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both). With "recorded kick-offs" it
+drives a person's run-up to the ball at each kick-off (kick_offs.py) and takes over after the hit.
 With small bots the gains above are about three times as large when both pick sharp as when both
 pick calm, and every bot is strongest when it picks steady, so the main matches are played in
 several ways. Before that, the job prints how one shard is timed and where the V2 and V4 labels go
@@ -46,6 +47,7 @@ LAST = " last"  # plays with the last weights, not with their mean
 CALM = " calm"  # steers by the average of its odds and presses a button once it is sure (calm.py)
 SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
+KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball has been hit it drives a run-up of a person (kick_offs.py)
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
@@ -85,11 +87,14 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("Nexto bot steady", "no spin steady"),
            ("Nexto bot steady", "no spin on time steady"),
            ("Nexto bot steady", "no spin on time last steady"),  # the Nexto bot has only last weights
+           ("Nexto bot steady", "no spin on time steady and recorded kick-offs"),
            ("no spin on time sharp", "no spin longer sharp"),
            ("no spin on time steady", "no spin longer steady"),
            ("today's V4 steady", "no spin longer steady"),
            ("Nexto bot", "no spin longer sharp"),
-           ("Nexto bot steady", "no spin longer steady"))
+           ("Nexto bot steady", "no spin longer steady"),
+           ("Nexto bot steady", "no spin longer steady and recorded kick-offs"),
+           ("Nexto bot steady and recorded kick-offs", "no spin longer steady and recorded kick-offs"))
 
 
 def stage(text):
@@ -414,9 +419,10 @@ def picking(bot, how, seed, wait):
     import torch
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
     from compare_bots import DIMS
+    from kick_offs import KickOffs
 
     class Player:
-        pick, rng = Calm(bot.table, seed=seed), np.random.default_rng(seed)
+        pick, rng, kick_off = Calm(bot.table, seed=seed), np.random.default_rng(seed), KickOffs(seed)
         not_yet = pick.jumps | (bot.table[:, 0] < .99)
 
         @torch.inference_mode()
@@ -426,9 +432,10 @@ def picking(bot, how, seed, wait):
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
-            if how == STEADY:
+            if how in (STEADY, KICKS):
                 odds = odds ** 2 / (odds ** 2).sum(1, keepdims=True)
-            return self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
+            controls = self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
+            return self.kick_off(controls, obs) if how == KICKS else controls
     return Player()
 
 
@@ -444,7 +451,7 @@ def play_part(job):
     names, files, device, games, seed, steps = job
     players = []
     for k, name in enumerate(names):
-        how = next((h for h in (CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
+        how = next((h for h in (CALM, SHARP, STEADY, EARLY, KICKS) if name.endswith(h)), "")
         bot = name.removesuffix(how)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)

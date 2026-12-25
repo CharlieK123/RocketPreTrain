@@ -26,8 +26,16 @@ jobs:
       - run: python -m unittest -v test_loader test_orientation test_nexto_bc test_compare_bots test_timing_repair test_mirror
       - if: "!cancelled()"
         run: python remote/test_retrain.py
-      - if: "!cancelled()"
-        run: python remote/test_clean_shards.py
+  copies:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_clean_shards.py
   viewer:
     runs-on: windows-latest
     timeout-minutes: 15

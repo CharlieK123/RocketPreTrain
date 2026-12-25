@@ -169,6 +169,8 @@ def report(games, events, starts, labels):
         hand = L.handbrakes(a, e) if len(e) else np.full((len(a), 2), -1)
         for k, o in enumerate(CARS):
             car = a[:, o:o + 26].astype(np.float64)
+            if not (car[1:, :18] != car[:-1, :18]).any():  # this player never moved
+                continue
             lead = R.input_lead(car, dt, R.body_ages(car, dt, R.frame_ticks(dt)))
             leads.append(lead)
             truth = answers(car, dt, lead)

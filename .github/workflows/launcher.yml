@@ -61,6 +61,16 @@ jobs:
         env:
           REAL_BACKBLAZE: 1
       - run: python remote/test_get_shards.py --speed 5
+  rows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy<2" torch zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_prepare_shards.py
   decision:
     runs-on: windows-latest
     timeout-minutes: 20

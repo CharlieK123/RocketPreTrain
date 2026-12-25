@@ -1,18 +1,17 @@
 {
   "id": "020-all-improvements",
-  "about": "One bot with every improvement so far, on the same 39M rows as the last one (about 35 minutes), then watch it play the Nexto bot. Please leave both windows open",
+  "about": "Watch the bot with every improvement so far play the Nexto bot",
   "command": [
     "remote/all_improvements.py"
   ],
   "repeat": true,
   "beside": {
-    "id": "021-all-improvements-scores",
-    "about": "Waits for that training, then plays the new bot's matches, about 10 minutes. You can watch meanwhile",
+    "id": "022-loss-check",
+    "about": "Did the new bot learn its games by heart? One minute, then the matches that are still missing, if any",
     "command": [
-      "remote/all_improvements.py",
-      "--scores",
-      "--workers",
-      "6"
+      "remote/in_turn.py",
+      "remote/first_touch.py",
+      "remote/all_improvements.py --scores --workers 6"
     ]
   }
 }

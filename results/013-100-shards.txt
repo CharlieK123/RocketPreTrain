@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 78b12adf772ff3f94ec62db99af3e906665b19ce
-seconds: 3074
+seconds: 3147
 
 
 === 100 more shards
@@ -226,3 +226,10 @@ Speed with 16 connections 13 MB/s, 32 connections 11 MB/s. Going on with 16. Wha
   95/100 shards | 38.5 of 39.6 GB | 15 MB/s | about 1 minutes left | 55 GB of the disk free
   96/100 shards | 38.7 of 39.6 GB | 11 MB/s | about 1 minutes left | 55 GB of the disk free
   97/100 shards | 38.8 of 39.6 GB | 12 MB/s | about 1 minutes left | 55 GB of the disk free
+  97/100 shards | 39.0 of 39.6 GB | 13 MB/s | about 1 minutes left | 55 GB of the disk free
+  97/100 shards | 39.2 of 39.6 GB | 9 MB/s | about 1 minutes left | 54 GB of the disk free
+  97/100 shards | 39.4 of 39.6 GB | 14 MB/s | about 0 minutes left | 54 GB of the disk free
+  97/100 shards | 39.6 of 39.6 GB | 15 MB/s | about 0 minutes left | 54 GB of the disk free
+
+39.6 GB in 52.0 minutes, 13 MB/s on average.
+100 of 100 new shards are complete, every file with Backblaze's checksum where it has one. Free on the disk: 54 GB.

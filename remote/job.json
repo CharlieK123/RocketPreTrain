@@ -1,5 +1,6 @@
 {
-  "id": "008-equal-training",
-  "about": "Play the shard bot against the Nexto bot at equal training (about 15 minutes), then open the viewer",
-  "command": ["remote/equal_training.py"]
+  "id": "009-watch-longest",
+  "about": "Watch the shard bot after all its training (39M rows, blue) against the Nexto bot at 15M rows (orange)",
+  "command": ["remote/watch_longest.py"],
+  "repeat": true
 }

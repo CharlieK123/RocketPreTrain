@@ -84,14 +84,14 @@ def drive(seed):
     return np.array(rows).astype("<f2")
 
 
-def write_shard(data, raw):
+def write_shard(data, raw, index=0):
     import zstandard as zstd
     import bc_loader as L
 
-    n, rng, stem = len(raw), np.random.default_rng(1), "shard_00000"
+    n, rng, stem = len(raw), np.random.default_rng(1 + index), f"shard_{index:05d}"
     states, v2, v4 = (data / "gc" / d for d in ("states", "labels", "labels_v4"))
     for d in (states, v2, v4):
-        d.mkdir(parents=True)
+        d.mkdir(parents=True, exist_ok=True)
 
     def save(path, content):
         path.write_bytes(content)

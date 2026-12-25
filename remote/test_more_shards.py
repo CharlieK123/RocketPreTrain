@@ -1,0 +1,151 @@
+"""Run more_shards.py end to end on a small simulated copy of the PC, on the CPU, with a folder instead of Backblaze."""
+import multiprocessing
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from test_clean_shards import make_late, make_pc
+from test_retrain import FRAMES, REPO, drive, hashes, write_shard
+
+KEYS = "004fake0key0id", "K004fake/secret"
+B2SDK = '''
+import os
+import shutil
+from pathlib import Path
+
+
+class File:
+    def __init__(self, path):
+        self.path, self.size = path, path.stat().st_size
+        self.file_name = path.relative_to(os.environ["FAKE_B2"]).as_posix()
+
+    def save_to(self, target):
+        shutil.copyfile(self.path, target)
+
+
+class Bucket:
+    def ls(self, folder):
+        return [(File(p), None) for p in sorted(Path(os.environ["FAKE_B2"], folder).iterdir())]
+
+    def download_file_by_name(self, name):
+        return File(Path(os.environ["FAKE_B2"], name))
+
+
+class InMemoryAccountInfo:
+    pass
+
+
+class B2Api:
+    def __init__(self, info):
+        pass
+
+    def authorize_account(self, realm, key_id, key):
+        if (key_id, key) != %r:
+            raise ValueError(f"no such key {key_id} {key}")
+
+    def get_bucket_by_name(self, name):
+        return Bucket()
+''' % (KEYS,)
+
+
+def finish_first_job(data):
+    """What clean_shards.py leaves behind for this job, and the full shard it came from."""
+    import torch
+    import clean_shards as C
+    from loader import open_prepared
+    from main import Model
+    from v4_targets import _load_ready
+
+    base, cleaned = _load_ready(open_prepared("gc", 0, data)), data / "processed/cleaned-cccccccc-lead21/gc"
+    with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
+        C.build_shard(pool, base, data, 0, cleaned, "c" * 64, {"v4": 2, "v2": 1})
+    v2 = C.with_labels(base, cleaned / "shard_00000.v2-labels")
+    best = C.best_plays([v2], data / "processed/best-plays-v2-lead21/gc", "cpu")[0]
+    weights = Model().state_dict()
+    for name in ("on-time_cccc-lead21-mean_4", "longer_cccc-lead21-mean_16"):
+        torch.save({"epoch": 1, "model": weights, "average": weights, "idm_version": "v4"},
+                   data.parent / f"checkpoint_v4_no-spin-{name}.pt")
+    return base, C.a_row_earlier(best, v2, 1)
+
+
+def rows_of(shard):
+    from pick_plays import blocks_of
+    return [np.concatenate(x) for x in zip(*blocks_of(shard))]
+
+
+class TestMoreShards(unittest.TestCase):
+    def run_job(self, root, *args, keys=KEYS, code=0):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("B2_")}
+        env |= {"PYTHONPATH": os.pathsep.join((str(REPO), str(root.parent / "sdk"))), "PYTHONUTF8": "1",
+                "FAKE_B2": str(root.parent / "b2")}
+        small = "--ten 1 --fewest 2 --passes 2 --games 64 --steps 6 --workers 2 --patience 0 --reserve 0 --device cpu".split()
+        r = subprocess.run([sys.executable, str(REPO / "remote/more_shards.py"), *small, *args], cwd=root, env=env, input="\n".join(keys) + "\n",
+                           text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
+        print(r.stdout)
+        self.assertEqual(r.returncode, code)
+        for key in filter(None, keys):
+            self.assertNotIn(key, r.stdout)
+        return r.stdout
+
+    def test_whole_job(self):
+        import more_shards
+        from pick_plays import Value
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp) / "RocketPreTrain"
+            make_pc(root)
+            data, away = root / "RocketPreTrain/data", Path(tmp) / "b2"
+            for i in (1, 2, 3):
+                write_shard(Path(tmp) / "away", make_late(drive(i)), i)
+            for ours, theirs in (("states", "v2-15hz"), ("labels", "v2-15hz-idm-v2")):
+                shutil.move(Path(tmp) / "away/gc" / ours, away / theirs / "gc")
+            (Path(tmp) / "sdk/b2sdk").mkdir(parents=True)
+            (Path(tmp) / "sdk/b2sdk/v2.py").write_text(B2SDK)
+            damaged = away / "v2-15hz/gc/shard_00003.zst"
+            damaged.write_bytes(damaged.read_bytes()[:-99])
+
+            self.assertIn("needs the finished job 007", self.run_job(root, "--shards", "3", code=1))
+            full, picked = finish_first_job(data)
+            # The first job and this one pick the same plays of a shard and give them the same labels.
+            with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
+                again = more_shards.best_plays(pool, Value.load(), data, full, 0, Path(tmp) / "again", 1, "cpu")
+            (x, labels), (y, others) = rows_of(picked), rows_of(again)
+            self.assertTrue(np.array_equal(x, y))
+            later = labels["row"] % FRAMES > 0  # the first job gives a game's first row the second one's label
+            self.assertGreater(later.mean(), .95)
+            self.assertTrue(np.array_equal(labels[later], others[later]))
+
+            before = hashes(root)
+            out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
+            self.assertEqual(out.count("did not accept the keys (ValueError)"), 3)
+            self.assertIn("No new shards", self.run_job(root, "--shards", "3", keys=("",)))
+            self.assertEqual(hashes(root), before)
+            # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
+            out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", keys=("wrong id", "wrong key", *KEYS))
+            for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
+                         "Going on without shards [3]", "2/3 new shards", "3 shards, "):
+                self.assertIn(text, out)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), len(more_shards.MATCHES))
+            after = hashes(root)
+            self.assertFalse(list((data / "processed").glob("cleaned-*")))
+            before = {k: v for k, v in before.items() if not any(part.startswith("cleaned-") for part in k.parts)}
+            self.assertEqual({k: after[k] for k in before}, before)  # nothing else that was there has changed
+            added = after.keys() - before.keys()
+            self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"more-plays-v2-lead1"})
+            self.assertFalse([p for p in added if "gc" in p.parts and "processed" not in p.parts])  # the downloads are gone
+            # Running it again reuses the finished work, without asking for keys.
+            again = self.run_job(root, "--shards", "3", keys=())
+            self.assertNotIn("Paste", again)
+            self.assertNotIn("Training: ", again)
+            self.assertEqual(hashes(root), after)
+
+
+if __name__ == "__main__":
+    unittest.main()

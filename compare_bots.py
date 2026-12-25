@@ -84,8 +84,12 @@ class Stats:
             self.bad |= stuck
 
 
-def play(a, b, games, seed=0, steps=STEPS):
-    """Return goals [games, 2] and Stats [games][2], always in (a, b) order."""
+def play(a, b, games, seed=0, steps=STEPS, watch=None):
+    """Return goals [games, 2] and Stats [games][2], always in (a, b) order.
+
+    watch: called at every step with what both bots see [games, 2, 234] and whether each car [games, 2] is on
+    the field and wasn't just put on a kick-off spot.
+    """
     np.random.seed(seed)
     random.seed(seed)
     torch.manual_seed(seed)
@@ -100,6 +104,9 @@ def play(a, b, games, seed=0, steps=STEPS):
             m.new_game()
         for step in range(steps):
             obs = np.stack([m.observation() for m in matches])
+            if watch:
+                watch(obs[rows[:, None], side], np.array([[not car.is_demoed and kickoff[g] < step for car in m.state.cars.values()]
+                                                          for g, m in enumerate(matches)])[rows[:, None], side])
             controls = np.empty((games, 2, 8), np.float32)
             for k, bot in enumerate((a, b)):
                 controls[rows, side[:, k]] = bot.act(obs[rows, side[:, k]])

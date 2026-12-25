@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 9473
+seconds: 10224
 
 
 === Checks before anything is written
@@ -408,3 +408,53 @@ Change in steering when only the bot's own turn rate rises by 1 rad/s, on 20,000
   best plays            +0.09
   no spin               +0.00
   no spin on time       +0.00
+
+today's V4 calm vs today's V4: 256 games, won 246, drew 8, lost 2
+Goal difference per game: +5.19 (95% interval +4.82 to +5.57)
+                                          today's V4 today's V4 calm
+  goals per game                                1.50            6.69
+    within 6 s of a kick-off                    0.07            0.50
+  ball touches per minute                       14.4            50.0
+  flips per minute                              10.9             4.0
+  clean landings                               84.2%           91.6%
+  time with wheels down                        65.0%           86.6%
+  time driving on walls                         4.9%            7.7%
+  time stuck on roof or side                    1.1%            0.2%
+  average speed (uu/s)                          1270            1384
+  average speed towards ball                     353             398
+  average boost                                   21              41
+  (3.2 minutes)
+
+shifted last calm vs today's V4 calm: 256 games, won 27, drew 28, lost 201
+Goal difference per game: -2.41 (95% interval -2.71 to -2.12)
+                                     today's V4 calmshifted last calm
+  goals per game                                4.37            1.96
+    within 6 s of a kick-off                    0.07            0.02
+  ball touches per minute                       59.8            59.8
+  flips per minute                               3.8             3.8
+  clean landings                               91.4%           84.2%
+  time with wheels down                        87.6%           75.4%
+  time driving on walls                         7.3%            6.8%
+  time stuck on roof or side                    0.2%            0.8%
+  average speed (uu/s)                          1314            1195
+  average speed towards ball                     297             294
+  average boost                                   42              37
+  (3.1 minutes)
+
+cleaned calm vs shifted calm: 256 games, won 32, drew 51, lost 173
+Goal difference per game: -1.54 (95% interval -1.78 to -1.30)
+                                        shifted calm    cleaned calm
+  goals per game                                2.57            1.03
+    within 6 s of a kick-off                    0.05            0.10
+  ball touches per minute                       79.8            58.2
+  flips per minute                               2.5             3.6
+  clean landings                               92.3%           91.9%
+  time with wheels down                        82.5%           77.7%
+  time driving on walls                         5.3%            5.3%
+  time stuck on roof or side                    0.3%            0.5%
+  average speed (uu/s)                          1056            1008
+  average speed towards ball                     202             174
+  average boost                                   48              40
+  (3.1 minutes)
+
+V2 labels calm vs shifted calm: 256 games, won 207, drew 22, lost 27

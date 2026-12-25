@@ -91,6 +91,14 @@ class TestLauncher(unittest.TestCase):
         self.assertTrue(self.result("t2").startswith("status: ok"))
         self.assertIn("local data", self.result("t1"))
 
+        # Keys that a job was given in the window never reach the public results.
+        made_up = "K004" + "aB3+/" * 5 + "xy", "004" + "0a1b2c3d4e5f" + "0000000001"
+        made_up += f"4_{made_up[1]}_01a2b3c4_d5e6f7_acct_Ab-c_9=",
+        self.queue("t6", "".join(f"print('before', {x!r}, 'after')\n" for x in made_up) + "print('a' * 64, '0' * 64)\n")
+        self.assertIn("SENT", self.click())
+        self.assertEqual(self.result("t6").count("before [hidden] after"), 3)
+        self.assertIn("a" * 64 + " " + "0" * 64, self.result("t6"))
+
         self.queue("t5", "print('again')\n", repeat=True)
         for _ in range(2):
             self.assertIn("SENT", self.click())

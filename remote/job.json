@@ -1,6 +1,6 @@
 {
   "id": "015-network-alone",
-  "about": "Score the shard bot by its network alone, without our kick-off recordings and rules (about 13 minutes). If the training to 155M rows isn't done yet, that goes on first",
+  "about": "Has the long training levelled off? Every checkpoint on games it has never seen, then matches by the network alone, without our kick-off recordings and rules (about 25 minutes)",
   "command": [
     "remote/train_on.py",
     "--alone"

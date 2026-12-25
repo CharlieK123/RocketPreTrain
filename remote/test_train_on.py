@@ -1,5 +1,7 @@
 """Run train_on.py on a small copy of the PC: it stops after a pass, goes on, and ends in the viewer."""
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -127,10 +129,25 @@ class TestTrainOn(unittest.TestCase):
             steps = [int(torch.load(f"{prefix}_{k}.pt", weights_only=True)["optimizer"]["state"][0]["step"]) for k in (4, 5, 6)]
             self.assertEqual(steps[2] - steps[1], steps[1] - steps[0])
 
-            out = run(6, "--alone")  # trained already: only the matches without our rules, and no viewer
+            cool = " network alone at temperature 0.5"
+            out = run(16, "--alone")  # trains nothing more, and no viewer. Without new shards only the matches
             self.assertNotIn("Training: ", out)
             self.assertNotIn("=== The viewer", out)
-            self.assertEqual(played(out), alone)
+            self.assertIn("this check is left out", out)
+            self.assertEqual(played(out), [(NEW + cool, NEXTO + cool), (FORMER + cool, NEXTO + cool), (NEW, NEXTO), (FORMER, NEXTO)])
+            for path in (inner / "data/gc").glob("*/shard_00000.*"):  # another shard
+                shutil.copy(path, path.with_name(path.name.replace("shard_00000", "shard_00012")))
+            about = inner / "data/gc/labels/shard_00012.idm.json"
+            about.write_text(about.read_text().replace("shard_00000", "shard_00012"))
+            last = hashes(root)
+            out = run(16, "--alone")
+            self.assertIn("shards [0], which it learned from, and of shards [12], which it has never seen", out)
+            rows = re.findall(r"^no spin on time (\d+M) rows +(\d\.\d{4}) +\d+\.\d% +(\d\.\d{4}) +\d+\.\d%$", out, re.M)
+            self.assertEqual([name for name, *_ in rows], ["10M", "20M", "30M", "39M", "40M"])
+            self.assertTrue(all(a == b and float(a) < 5.7 for _, a, b in rows))  # the same games under another number
+            best = min(rows, key=lambda row: float(row[2]))[0]
+            self.assertIn(f"Lowest loss on new games: no spin on time {best} rows", out)
+            self.assertIn((f"no spin on time {best} rows{cool}", NEXTO + cool), played(out))
             self.assertEqual(hashes(root), last)
 
 

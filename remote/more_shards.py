@@ -16,7 +16,8 @@ raises the odds to the power of 1.4 instead of squaring them, which small bots w
   Nexto bot light          only to measure against: the same network, taught as long by the play of Nexto itself
                            that the Nexto bot learned from
 Then come up to SHARDS shards, and whichever of the first and the third won goes on:
-  ... more games           small bots gain most when the games and the training grow together: about PASSES passes
+  ... more games           small bots gain most when the games and the training grow together: PASSES passes, or 4
+                           if it learns from all plays
   ... usual network        main.Model, ten shards
   ... usual network more games   if it beat the light network, main.Model with all shards
   ... more games wide      if not, the light network with all shards, twice as wide
@@ -46,6 +47,7 @@ import clean_shards as C
 
 SHARDS, FEWEST = 50, 20  # in all, the ten of clean_shards.py included. With fewer than FEWEST it isn't worth a training
 PASSES = 7  # over the plays of all shards
+MOST = 8e8  # rows a training goes through at most: 4 passes over all plays of 50 shards, about 3 hours for the wide one
 AT_ONCE = 2  # shards that are downloaded and prepared together
 GB = {"on the way": 3.3, "kept": 1, "Nexto's play": 3}  # per shard: download and prepared rows, and what stays
 NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
@@ -479,17 +481,19 @@ def main():
         add_shards(b2, data, missing[:fits], folder, lead, args)
     every = ten + ready(added)
     enough = len(every) >= args.fewest
+    more = plays(every, kind)
+    passes = max(1, min(args.passes, int(MOST / more.rows)))
     if enough:
-        train(kind + MORE, plays(every, kind), args.passes, light)
+        train(kind + MORE, more, passes, light)
     else:
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
     train(kind + USUAL, plays(ten, kind), max(1, round(args.ten_passes / as_long)), usual)
     better = ahead(kind, kind + USUAL)
     print(f"\nOn the same plays main.Model is {better:+.2f} goals per game ahead of the light network.", flush=True)
     if enough and (better > 0 or args.both):
-        train(kind + USUAL + MORE, plays(every, kind), max(1, round(args.passes / as_long)), usual)
+        train(kind + USUAL + MORE, more, max(1, round(args.passes / as_long)), usual)
     if enough and (better <= 0 or args.both):
-        train(kind + WIDE, plays(every, kind), args.passes, partial(light, width=2048))
+        train(kind + WIDE, more, passes, partial(light, width=2048))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 """Four bots that copy people from ten shards, against today's V4 and the Nexto bot.
 
 Each bot changes one thing more than the one before:
-  shifted     every V4 label comes from one row ahead, so the bot acts before its own car shows the input
+  shifted     every V4 label comes from a later row, so the bot acts before its own car shows the input.
+              How much later, one row or more, follows from how late V4's labels are (rows_ahead)
   cleaned     the rows' timing is repaired too (timing_repair.py)
   best plays  only the quarter of the rows after which the player's position improved most (pick_plays.py), four times
   no spin     the bot can't see how fast its own car turns, so it can't copy its last input from that
@@ -25,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 SHARDS = 10
-LEAD = 1  # rows by which a label runs ahead of the row it is learned on
+GOAL = 12  # ticks by which a label should run ahead of the car. Small bots played alike at 9 and 17, and far worse at 1
 SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # picks its moves calmly instead of drawing one at random
@@ -37,6 +38,7 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("best plays calm", "no spin calm"),
            ("today's V4 calm", "no spin calm"),
            ("Nexto bot", "today's V4 calm"),
+           ("Nexto bot", "cleaned calm"),
            ("Nexto bot", "best plays calm"),
            ("Nexto bot", "no spin calm"),
            ("Nexto bot calm", "no spin calm"))
@@ -126,32 +128,43 @@ def travel(rows, meta):
 
 
 def steering_clock(rows, ids, meta, table):
-    """Ticks by which the steering labels run ahead of the car, on the floor. 0 is on time.
+    """Ticks by which the steering labels run ahead of the car, on the floor, and how well the two match.
 
-    The turn rate follows the steering within a few ticks, so the lag at which the two
-    match best gives the labels' clock. Measured 3.9 ticks for true inputs in simulation.
+    The turn rate follows the steering within a few ticks, so the lag at which they match
+    best gives the labels' clock. Measured 3.9 ticks for true inputs in simulation. On 32
+    real games with labels like V2's: 1.3 ticks ahead, match 0.90.
     """
     from bc_loader import fix_orientation
-    from timing_repair import CARS, body_ages, frame_ticks, row_offsets
+    from timing_repair import CARS, body_ages, frame_ticks, row_clock, row_offsets
     lags, total = np.arange(-16, 25), 0
     for r in meta["replays"][:40]:
         s = slice(r["start"], r["start"] + r["length"])
-        a, dt = fix_orientation(rows[s].astype(np.float32)).astype(np.float64), rows[s, 69].astype(np.float64)
+        a = fix_orientation(rows[s].astype(np.float32)).astype(np.float64)
+        dt, offset = row_clock(a), row_offsets(a[:, 69])
         for k, o in enumerate(CARS):
             car = a[:, o:o + 26]
-            at = np.arange(len(a)) * 8 - body_ages(car, dt, frame_ticks(dt)) - row_offsets(dt)
+            at = np.arange(len(a)) * 8 - body_ages(car, dt, frame_ticks(dt)) - offset
             speed = (car[:, 3:6] / 10 * car[:, 9:12]).sum(1)
             use = (car[:, 2] < 20) & (car[:, 17] > .99) & (speed > 500)
             use[1:] &= (car[1:, :18] != car[:-1, :18]).any(1)
             use[:8] = use[-8:] = False
             row = np.floor((at[use, None] - lags) / 8).astype(int)
-            label = np.where(ids[row, k] < 279, table[np.minimum(ids[row, k], 278), 1], 0)
+            y = ids[s][row, k]
+            label = np.where(y < 279, table[np.minimum(y, 278), 1], 0)
             turn = (car[use, 6:9] * car[use, 15:18]).sum(1) / 1000
             total = total + np.stack([(label * turn[:, None]).sum(0), (label ** 2).sum(0), np.full(len(lags), turn @ turn)])
     c = total[0] / np.sqrt(total[1] * total[2])
     top, level = c.argmax(), .2 * min(c[0], c[-1]) + .8 * c.max()
     left, right = np.interp(level, c[:top + 1], lags[:top + 1]), np.interp(-level, -c[top:], lags[top:])
-    return (left + right) / 2 - 3.9
+    return (left + right) / 2 - 3.9, c[top]
+
+
+def rows_ahead(clock, match):
+    """How many rows later a row's label must come from to run about GOAL ticks ahead of the car.
+
+    2 if the clock can't be read: right for late labels like V4's seem to be, and no worse than 1 for V2's.
+    """
+    return min(max(round((GOAL - clock) / 8), 1), 3) if match > .6 else 2
 
 
 def move_labels(targets, back):
@@ -176,7 +189,7 @@ def open_cleaned(folder, i):
 
 def with_labels_of(base, cleaned):
     """The stored rows of one shard with the labels of its cleaned twin, as a V4 label overlay."""
-    from loader import PreparedShard
+    from loader import PreparedShard, _manifest
     from v4_targets import check_overlay
 
     folder = cleaned.path.with_name(cleaned.path.name + ".stored-rows")
@@ -189,7 +202,8 @@ def with_labels_of(base, cleaned):
             except OSError:
                 shutil.copyfile(file, folder / file.name)
         m = json.loads((base.targets_path / "manifest.json").read_text())
-        (folder / "manifest.json").write_text(json.dumps({**m, "label_lead": LEAD}, indent=2))
+        m["label_lead"] = _manifest(cleaned.path)["label_lead"]
+        (folder / "manifest.json").write_text(json.dumps(m, indent=2))
     shard = PreparedShard(base.path, base.rows, folder)
     check_overlay(shard)
     return shard
@@ -209,15 +223,13 @@ def read_shard(data, i):
     return raw, meta, load_events(states.with_suffix(".events.bin"), meta), ids
 
 
-def describe(raw, rows, back, mechanics, ids, meta, events, moved):
+def describe(raw, rows, back, mechanics, meta, events, moved):
     """What the first shard's rows look like, before and after the repair."""
     import shard_clock
     import touch_clock
-    from bc_loader import load_action_table
 
     print("  Row times, as stored:")
     only_prints(shard_clock.report, raw, meta, events)
-    print(f"  V4's steering labels run {steering_clock(raw, ids, meta, load_action_table()):+.1f} ticks ahead of the car (0 is on time)")
     before, after = travel(raw, meta), travel(rows, meta)
     for name, t in (("stored", before), ("repaired", after)):
         print(f"  Ticks each car travels per row, {name:8s}: " + " / ".join(f"{v:.1f}" for v in t))
@@ -230,8 +242,8 @@ def describe(raw, rows, back, mechanics, ids, meta, events, moved):
         stop("the repair did not make the cars' movement more even.")
 
 
-def build_shard(pool, base, data, i, folder, code):
-    """One shard: repaired observations, and V4's labels from LEAD rows ahead."""
+def build_shard(pool, base, data, i, folder, code, lead):
+    """One shard: repaired observations, and V4's labels from lead rows ahead."""
     from loader import _manifest, _publish
     from timing_repair import fix_replays
 
@@ -243,8 +255,8 @@ def build_shard(pool, base, data, i, folder, code):
     targets = [np.load(base.targets_path / f"{b['id']:05d}.targets.npy") for b in blocks]
     targets, moved = move_labels(targets, back)
     if i == 0:
-        describe(raw, rows, back, mechanics, ids, meta, events, moved)
-    targets, _ = move_labels(targets, np.full_like(back, -LEAD))
+        describe(raw, rows, back, mechanics, meta, events, moved)
+    targets, _ = move_labels(targets, np.full_like(back, -lead))
 
     scratch = folder / f"shard_{i:05d}.partial-{uuid.uuid4().hex}"
     scratch.mkdir(parents=True)
@@ -261,7 +273,7 @@ def build_shard(pool, base, data, i, folder, code):
                            "targets_bytes": (scratch / f"{name}.targets.npy").stat().st_size})
         np.save(scratch / "rows.npy", rows, allow_pickle=False)  # so that later jobs need not repeat the repair
         np.save(scratch / "mechanics.npy", mechanics, allow_pickle=False)
-        m = {**_manifest(base.path), "blocks": listed, "targets": "v4", "label_lead": LEAD, "timing_repair_sha256": code}
+        m = {**_manifest(base.path), "blocks": listed, "targets": "v4", "label_lead": lead, "timing_repair_sha256": code}
         (scratch / "manifest.json").write_text(json.dumps(m, indent=2))
         _manifest(scratch)
         _publish(scratch, folder / f"shard_{i:05d}")
@@ -406,6 +418,7 @@ def main():
     import compare_bots
     import score_idm_labels
     import timing_repair
+    from bc_loader import load_action_table
     from check_orientation import check_prepared
     from loader import OBS_DIM, TARGET_DTYPE, open_prepared
     from main import Model
@@ -430,8 +443,15 @@ def main():
     if exact is None or not today.is_file():
         stop("a checkpoint to compare with is missing (checkpoint_v4_orientfix_1.pt or nexto_exact/epoch_001.pt).")
 
+    raw, meta, _, ids = read_shard(data, 0)
+    clock, match = steering_clock(raw, ids, meta, load_action_table())
+    lead = rows_ahead(clock, match)
+    del raw, ids
+    print(f"V4's steering labels run {clock:+.1f} ticks ahead of the car (0 is on time; match {match:.2f}, unclear below 0.6), "
+          f"so each row gets the label from {lead} row{'s' if lead > 1 else ''} later.", flush=True)
+
     code = file_sha(timing_repair.__file__)
-    folder = data / "processed" / f"cleaned-{code[:8]}-lead{LEAD}" / "gc"
+    folder = data / "processed" / f"cleaned-{code[:8]}-lead{lead}" / "gc"
     missing = [i for i in indices if not (folder / f"shard_{i:05d}").exists()]
     row = 2 * OBS_DIM + TARGET_DTYPE.itemsize
     need = sum(bases[i].rows for i in missing) * (row + 150 + row / PASSES) + 2e9
@@ -455,7 +475,7 @@ def main():
         # Windows always starts workers this way, so the tests should too.
         with ProcessPoolExecutor(args.workers, multiprocessing.get_context("spawn")) as pool:
             for k, i in enumerate(missing, 1):
-                build_shard(pool, bases[i], data, i, folder, code)
+                build_shard(pool, bases[i], data, i, folder, code, lead)
                 left = (time.monotonic() - start) / k * (len(missing) - k) / 60
                 print(f"  Shard {i:05d} done | {k}/{len(missing)} | {minutes(start)}, about {left:.0f} left", flush=True)
     shards = [open_cleaned(folder, i) for i in indices]
@@ -471,7 +491,7 @@ def main():
                 "best plays": best, "no spin": best}
     epochs = {"shifted": 1, "cleaned": 1, "best plays": PASSES, "no spin": PASSES}
     bots = {"today's V4": today, "Nexto bot": exact, **{
-        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}_{epochs[name]}.pt" for name in training}}
+        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-lead{lead}_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
         for name in ("shifted", "cleaned", "best plays"):

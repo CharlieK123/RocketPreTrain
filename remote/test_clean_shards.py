@@ -39,6 +39,28 @@ def make_pc(root):
 class TestCleanShards(unittest.TestCase):
     run_job = TestRetrain.run_job
 
+    def test_label_clock(self):
+        """Two cars on the floor turn one row after each random input. Labels one row late must read 8 ticks later."""
+        import bc_loader as L
+        from clean_shards import rows_ahead, steering_clock
+
+        n, rng, table = 4000, np.random.default_rng(0), L.load_action_table()
+        wheel, rows = rng.integers(-1, 2, (n, 2)), np.zeros((n, 70), np.float32)
+        rows[:, 69] = 1 / 15
+        for k, o in enumerate((10, 36)):
+            turn = np.r_[0, wheel[:-1, k]] * 2.
+            angle = np.cumsum(turn) / 15
+            way = np.stack([np.cos(angle), np.sin(angle), 0 * angle], 1)
+            rows[:, o:o + 3] = np.cumsum(way, 0) * 1000 / 15 + [0, 0, 17]
+            rows[:, o + 3:o + 6], rows[:, o + 8], rows[:, o + 9:o + 12], rows[:, o + 17] = way * 10000, turn * 1000, way, 1
+        ids = np.array([np.flatnonzero(table[:, 1] == w)[0] for w in (-1, 0, 1)])[wheel + 1]
+        games = {"replays": [{"start": 0, "length": n // 2}, {"start": n // 2, "length": n // 2}]}
+        (now, match), (late, _) = (steering_clock(rows, np.roll(ids, k, 0), games, table) for k in (0, 1))
+        self.assertAlmostEqual(now - late, 8, delta=1)
+        self.assertGreater(match, .6)
+        self.assertLess(steering_clock(rows, rng.permutation(ids), games, table)[1], .6)
+        self.assertEqual([rows_ahead(c, .9) for c in (1.3, -7, -30)] + [rows_ahead(1.3, .1)], [1, 2, 3, 2])
+
     def test_whole_job(self):
         args = "--device", "cpu", "--shards", "1", "--games", "64", "--steps", "6", "--workers", "2"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -47,10 +69,10 @@ class TestCleanShards(unittest.TestCase):
             before = hashes(root)
             out = self.run_job(root, "clean_shards.py", args)
             self.assertNotIn("Traceback", out)
-            for text in (": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
+            for text in ("so each row gets the label from 2 rows later", ": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
                          "Training: best plays, 4 passes", "Training: no spin, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 10)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 11)
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.

@@ -158,11 +158,23 @@ def offsets(pressed, rows, ok):
     return [min((x - r for x in starts[abs(starts - r) <= 3]), key=abs, default=9) for r in rows]
 
 
+def ahead(wheel, turns):
+    """Rows by which a wheel runs ahead of the car's turning (best match, to a fraction of a row), and
+    the share of it that the turn rate at the same row already gives away.
+
+    wheel [n], turns [n,5] the car's turn rate 0 to 4 rows later."""
+    r = np.array([np.corrcoef(wheel, turn)[0, 1] for turn in turns.T])
+    k = min(max(int(r.argmax()), 1), len(r) - 2)
+    a, b, c = r[k - 1:k + 2]
+    return k + (a - c) / (2 * (a - 2 * b + c)), r[0] ** 2
+
+
 def report(games, events, starts, labels):
     """games: rows [n,70] per game in true orientation. events: per game. starts: first row of each game in the label files. labels: {name: load_labels(...)}."""
     table = L.load_action_table()
     clock = getattr(R, "row_clock", lambda rows: rows[:, 69])
     found = {name: {} for name in labels}
+    wheels = {name: {} for name in labels}
     leads = []
     for a, e, start in zip(games, events, starts):
         dt = np.asarray(clock(a), np.float64)
@@ -176,6 +188,7 @@ def report(games, events, starts, labels):
             truth = answers(car, dt, lead)
             now = np.cumsum(dt) * 120
             # These read times match the recorded button on 99% of floor rows of public games.
+            turn = spin(car)[:, 1]
             slide = hand[np.minimum(np.searchsorted(now, now + (5 - lead if lead else 13)), len(a) - 1), k]
             for name, y in labels.items():
                 sl = slice(start, start + len(a))
@@ -190,6 +203,11 @@ def report(games, events, starts, labels):
                 m = f & (abs(truth["steer"]) > .5)
                 add("floor steering, right side", np.sign(u[m, 1]) == np.sign(truth["steer"][m]))
                 add("floor steering, wrong side", np.sign(u[m, 1]) == -np.sign(truth["steer"][m]))
+                t = np.flatnonzero(f)
+                t = t[t + 4 < len(f)]
+                t = t[f[t[:, None] + np.arange(1, 5)].all(1)]
+                wheels[name].setdefault("early" if lead > 0 else "in step", []).append(
+                    np.c_[u[t, 1], truth["steer"][t], turn[t[:, None] + np.arange(5)]])
                 m = f & (abs(truth["steer"]) < .15)
                 add("floor steering, centred when it is", abs(u[m, 1]) < .35)
                 m = ok & truth["throttle_known"] & (u[:, 5] < .5)
@@ -220,6 +238,11 @@ def report(games, events, starts, labels):
         merged = {kind: {w: np.concatenate(v) for w, v in s.items()} for kind, s in kinds.items()}
         for what in dict.fromkeys(w for s in merged.values() for w in s if "against" not in w):
             print(f"  {what:38s}" + "    ".join(share(s[what]) for s in merged.values()))
+        for kind, w in wheels[name].items():
+            w = np.concatenate(w)
+            if len(w) > 1000:
+                (label, tied), (car_does, true_tied) = ahead(w[:, 0], w[:, 2:]), ahead(w[:, 1], w[:, 2:])
+                print(f"  {kind:8s} the wheel runs {8 * (label - car_does):+.1f} ticks ahead of the car, and the car's own turning gives away {tied:.0%} of it (true wheel {true_tied:.0%}), {len(w):,} rows")
         print("  Rows from the true press to the label's press (negative: label first; none: no press within 3 rows)")
         for kind, s in merged.items():
             for what in ("jump press against the car", "jump press against the counter", "dodge press against the car", "dodge press against the counter"):

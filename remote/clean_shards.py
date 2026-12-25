@@ -49,7 +49,7 @@ SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
 KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball has been hit it drives a run-up of a person (kick_offs.py)
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
-FETCH, MORE = "fetches boost", "more games"  # bots of more_shards.py. Both are told when to go for which full tank (errand.py)
+FETCH, MORE, LIGHT = "fetches boost", "more games", "light network"  # more_shards.py. All are told when to go for which full tank (errand.py)
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted last calm"),
@@ -407,7 +407,7 @@ def open_bot(name, path, device):
     bot = compare_bots.Bot(path, device, last=name.endswith(LAST))
     if name.startswith("no spin"):
         hide_spin(bot.model)
-    bot.fetches = name.startswith((FETCH, MORE))
+    bot.fetches = name.startswith((FETCH, MORE, LIGHT))
     return bot
 
 

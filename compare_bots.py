@@ -24,13 +24,15 @@ class Bot:
     def __init__(self, path, device, greedy=False, last=False):
         from bc_loader import load_action_table
         from main import Model
+        from model.light import Light
 
         saved = torch.load(path, map_location="cpu", weights_only=True)
-        actions = saved["model"]["transformer.policy.fc2.weight"].shape[0]
+        light = saved["model"].get("net.0.weight")
+        actions = saved["model"]["transformer.policy.fc2.weight" if light is None else "net.9.weight"].shape[0]
         self.table = saved["action_table"].numpy() if "action_table" in saved else load_action_table()
         if len(self.table) != actions:
             raise ValueError(f"{path}: {actions} outputs but {len(self.table)} actions")
-        self.model = Model(action_space=actions).to(device).eval()
+        self.model = (Model(actions) if light is None else Light(len(light), actions)).to(device).eval()
         self.model.load_state_dict(saved["model"] if last else saved.get("average", saved["model"]), strict=True)
         self.device, self.greedy = device, greedy
 

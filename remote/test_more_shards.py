@@ -136,26 +136,27 @@ class TestMoreShards(unittest.TestCase):
             self.assertTrue(.01 < told.mean() < .2)
             self.assertTrue((z[:, 8] == 0).all() and (np.hypot(*z[:, 6:8].T.astype(float)) <= 1.001).all())
 
-            # Without keys: one more bot, on the ten shards.
+            # Without keys: two more bots, on the ten shards.
             out = self.run_job(root, "--shards", "3", keys=("wrong id", "wrong key") * 3)
             self.assertEqual(out.count("did not accept the keys (ValueError)"), 3)
-            for text in ("No new shards", "0 new shards are too few", "Training: fetches boost, 1 shards"):
+            for text in ("No new shards", "0 new shards are too few", "Training: fetches boost, 1 shards", "Training: light network, 1 shards"):
                 self.assertIn(text, out)
-            self.assertEqual(out.count("Training: "), 1)  # "no spin longer" is there
-            self.assertEqual(out.split("=== Summary")[-1].count("goals per game"), len(more_shards.MATCHES) - 7)
+            self.assertEqual(out.count("Training: "), 2)  # "no spin longer" is there
+            self.assertEqual(out.split("=== Summary")[-1].count("goals per game"), sum("more games" not in a + b for a, b in more_shards.MATCHES))
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)
             added = after.keys() - before.keys()
             self.assertEqual({p.parts[3] for p in added if "processed" in p.parts}, {"fetch-plays-v2-lead1"})
-            self.assertEqual([p.name for p in added if "processed" not in p.parts], ["checkpoint_v4_fetches-boost_1-lead1-mean_1.pt"])
+            self.assertEqual(sorted(p.name for p in added if "processed" not in p.parts),
+                             ["checkpoint_v4_fetches-boost_1-lead1-mean_1.pt", "checkpoint_v4_light-network_1-lead1-mean_1.pt"])
             before = after
 
             # There is no fifth shard, the fourth one is damaged, and the first pair of keys is wrong.
             out = self.run_job(root, "--shards", "5", "--delete-repaired-rows", keys=("wrong id", "wrong key", *KEYS))
             for text in ("Backblaze has 3 labelled shards", "Of the 4 wanted ones 3 are there", "enough for", "Shards [3] failed",
-                         "Going on without shards [3]", "2/3 new shards", "Training: more games, 3 shards"):
+                         "Going on without shards [3]", "2/3 new shards", "Training: more games, 3 shards", "Training: light network, 3 shards"):
                 self.assertIn(text, out)
-            self.assertEqual(out.count("Training: "), 1)
+            self.assertEqual(out.count("Training: "), 2)
             self.assertEqual(out.split("=== Summary")[-1].count("goals per game"), len(more_shards.MATCHES))
             after = hashes(root)
             self.assertFalse(list((data / "processed").glob("cleaned-*")))

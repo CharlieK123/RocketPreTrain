@@ -1,4 +1,4 @@
-"""Three bots that copy people, each with one thing more than the one before. The first builds on
+"""Four bots that copy people, each with one thing more than the one before. The first builds on
 "no spin on time" of clean_shards.py: the best plays of ten shards, labels on time, own turning hidden.
 
   no spin longer   trained four times as long, with half of the plays seen in the mirror
@@ -6,6 +6,9 @@
                    In matches a small network guesses when a person would go
   more games       the same with the best plays of up to SHARDS shards. Small bots gain most when the
                    games and the training grow together: about PASSES passes over the best plays
+  light network    learns from the same plays as the last one, but with the kind of network that all the
+                   small bots have (model/light.py). It trains several times as fast. If it plays as
+                   well, the next runs can use far more games
 
 First it asks for Backblaze's two keys. Without them it only trains on the ten shards. Each new shard is
 downloaded and prepared, its best plays are kept (0.6 GB instead of 3 GB), and what this job wrote on the
@@ -20,6 +23,7 @@ import sys
 import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -38,8 +42,13 @@ MATCHES = ((C.FETCH + C.STEADY, C.MORE + C.STEADY),
            (NEXTO + C.STEADY, C.MORE + C.KICKS),
            (NEXTO + C.KICKS, C.MORE + C.KICKS),
            (TRAINED + C.KICKS, C.MORE + C.KICKS),
+           (C.MORE + C.STEADY, C.LIGHT + C.STEADY),
+           (C.MORE + C.SHARP, C.LIGHT + C.SHARP),
+           (NEXTO + C.SHARP, C.LIGHT + C.SHARP),
+           (NEXTO + C.KICKS, C.LIGHT + C.KICKS),
            (C.LONG + C.STEADY, C.FETCH + C.STEADY),
            (C.LONG + C.SHARP, C.FETCH + C.SHARP),
+           (C.FETCH + C.STEADY, C.LIGHT + C.STEADY),
            (NEXTO + C.SHARP, C.FETCH + C.SHARP),
            (NEXTO + C.KICKS, C.FETCH + C.KICKS),
            *(pair for pair in C.MATCHES if C.plain(pair[1]) == C.LONG))
@@ -159,6 +168,16 @@ def best_plays(pool, judge, data, shard, i, folder, lead, device):
     mask = choose([value], [gains(value, row, view)], 1 / C.PASSES)["best"][0]
     about = {"share": 1 / C.PASSES, "labels": "v2", "label_lead": lead - 1, "errands": True}
     return write(shard, mask, folder / shard.path.name, about, labels, errands(shard))
+
+
+def light(rows):
+    """The light network, its inputs scaled to some of the training rows."""
+    import torch
+    from model.light import Light
+    from pick_plays import blocks_of
+
+    firsts = [next(blocks_of(shard))[0] for shard in rows]
+    return Light().scale_to(torch.from_numpy(np.concatenate([x[::max(1, len(x) // 2048)] for x in firsts])))
 
 
 def files_of(data, i):
@@ -306,10 +325,11 @@ def main():
         print(f"Free disk space: {free():.0f} GB, enough for {fits} new shards.", flush=True)
         add_shards(b2, data, missing[:fits], folder, lead, args)
 
-    plan = {C.FETCH: (ten, args.ten_passes), C.LONG: (ten, args.ten_passes)}
-    if len(ten + ready(added)) >= args.fewest:
-        plan = {C.MORE: (ten + ready(added), args.passes), **plan}  # the best one first, in case the job is stopped early
+    plan, every = {C.FETCH: (ten, args.ten_passes), C.LONG: (ten, args.ten_passes)}, ten + ready(added)
+    if len(every) >= args.fewest:  # the best ones first, in case the job is stopped early
+        plan = {C.LIGHT: (every, args.passes), C.MORE: (every, args.passes), **plan}
     else:
+        plan = {C.LIGHT: (ten, args.ten_passes), **plan}
         print(f"{len(ready(added))} new shards are too few to train on. They are kept for the next time.")
     matches, summary = list(MATCHES), []
     for name, (indices, passes) in plan.items():
@@ -319,11 +339,12 @@ def main():
             path = max(home.glob(f"{stem}*-mean_{passes}.pt"), default=path)
         if not path.exists():
             C.stage(f"Training: {name}, {len(rows)} shards, {sum(s.rows for s in rows):,} best plays, {passes} passes")
-            smoke_test(rows[-1], args.device, C.AVERAGE, mirror=True)
+            make = partial(light, rows) if name == C.LIGHT else Model
+            smoke_test(rows[-1], args.device, C.AVERAGE, True, make)
             for epoch in range(1, passes):  # left by a run that was stopped halfway
                 path.with_name(path.name.replace(f"_{passes}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
             torch.manual_seed(67)
-            model, start = Model(), time.monotonic()
+            model, start = make(), time.monotonic()
             if name == C.LONG:
                 C.hide_spin(model)  # and with it the errands
             Optimise(epochs=passes, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=2000,

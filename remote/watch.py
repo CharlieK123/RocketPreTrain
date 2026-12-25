@@ -143,11 +143,12 @@ def main():
         play([blue, orange], (blue_path, orange_path), args.greedy, args.steps)
         return
 
-    from clean_shards import KICKS, plain
+    from clean_shards import KICKS, STEADY, plain
     from retrain_v4 import find_data
     find_viewer()
     files, new = find_files(find_data().parent)
-    pairs = [*((name + KICKS, "Nexto bot" + KICKS, "") for name in new), *SCORED,
+    pairs = [*(("decision transformer" + STEADY, name + STEADY, "") for name in ("no spin on time", "Nexto bot")),
+             *((name + KICKS, "Nexto bot" + KICKS, "") for name in new), *SCORED,
              ("today's V4", "today's V4", ""), ("today's V4", "old V4", ""), ("today's V4", "Nexto bot", ""), ("old V4", "Nexto bot", "")]
     for i, (blue, blue_path, orange, orange_path, result) in enumerate(args.first):
         files |= {plain(blue): blue_path, plain(orange): orange_path}

@@ -1,6 +1,5 @@
 {
-  "id": "009-watch-longest",
-  "about": "Watch the shard bot after all its training (39M rows, blue) against the Nexto bot at 15M rows (orange)",
-  "command": ["remote/watch_longest.py"],
-  "repeat": true
+  "id": "010-decision-transformer",
+  "about": "Train the Decision Transformer and play it (about 1.5 hours), then train the best shard bot on to 155M rows and open the viewer (about 1.5 hours more)",
+  "command": ["remote/in_turn.py", "remote/decision_transformer.py", "remote/train_on.py"]
 }

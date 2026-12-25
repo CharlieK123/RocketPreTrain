@@ -47,11 +47,17 @@ class TestWatch(unittest.TestCase):
                    ("type a number from 1 to 8", f"BLUE = {name}    ORANGE = Nexto bot steady and recorded kick-offs",
                     "BLUE = no spin calm    ORANGE = Nexto bot calm"))
 
+    def test_decision_transformer(self):
+        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "decision-transformer_10-lead1-back16-mean_4"), "2\nq\n",
+                   ("BLUE = decision transformer steady    ORANGE = no spin on time steady",
+                    "BLUE = decision transformer steady    ORANGE = Nexto bot steady"))
+
     def watch(self, copies, typed, texts):
         """Play the first match and what is typed into the menu, with these copies of people next to the older bots."""
         import torch
         from bc_loader import load_action_table
         from main import Model
+        from model.history import History
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root, env = Path(tmp) / "RocketPreTrain", {**os.environ, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"}
             inner, nexto = root / "RocketPreTrain", root / "checkpoints/nexto_exact"
@@ -61,7 +67,8 @@ class TestWatch(unittest.TestCase):
             for name in ("checkpoint_v4_1", "checkpoint_v4_orientfix_1"):
                 torch.save({"model": Model().state_dict()}, inner / f"{name}.pt")
             for name in copies:
-                torch.save({"model": Model().state_dict()}, inner / f"checkpoint_v4_{name}.pt")
+                bot = History() if name.startswith("decision") else Model()
+                torch.save({"model": bot.state_dict()}, inner / f"checkpoint_v4_{name}.pt")
             table = torch.from_numpy(load_action_table()[:90])
             torch.save({"model": Model(action_space=90).state_dict(), "action_table": table}, nexto / "epoch_001.pt")
             if os.name != "nt":

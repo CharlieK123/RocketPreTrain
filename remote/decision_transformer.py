@@ -66,14 +66,16 @@ def cut(stretch, piece, rng):
 
 class Games:
     """All plays of some shards as training batches for Optimise, in pieces of games. A stretch of play is shown in the
-    mirror as a whole or not at all. history: whether the batches say which rows belong together, for model/history.py."""
+    mirror as a whole or not at all. history: whether the batches say which rows belong together, for model/history.py.
+    most: this many batches a pass at most."""
 
-    def __init__(self, folders, history=True, size=2048, piece=PIECE, device="cuda", seed=67):
+    def __init__(self, folders, history=True, size=2048, piece=PIECE, device="cuda", seed=67, most=None):
         from bc_loader import PAD_XY, load_action_table
         from loader import _signature
         from model.mirror import Mirror
 
-        self.folders, self.history, self.size, self.piece, self.device, self.seed = folders, history, size, piece, device, seed
+        self.folders, self.history, self.size, self.piece = folders, history, size, piece
+        self.device, self.seed, self.most = device, seed, most
         self.mirror = Mirror(load_action_table(), PAD_XY, device)
         about = [json.loads((f / "manifest.json").read_text()) for f in folders]
         if any(a["signature"] != _signature() for a in about):
@@ -94,6 +96,9 @@ class Games:
         return [torch.from_numpy(np.ascontiguousarray(v)).to(self.device) for v in parts], stretch
 
     def __call__(self, epoch):
+        return itertools.islice(self.all(epoch), self.most)
+
+    def all(self, epoch):
         import torch
 
         rng = np.random.default_rng([self.seed, epoch])
@@ -179,6 +184,7 @@ def main():
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
+    p.add_argument("--batches", type=int, help="Shorter passes, for testing only")
     p.add_argument("--reserve", type=float, default=RESERVE, help="GB of the disk that stay free")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
@@ -223,7 +229,8 @@ def main():
                 M.keep_plays(pool, judge, data, open_prepared("gc", i, data), i, folder, lead, args.device)
                 left = (time.monotonic() - start) / k * (len(missing) - k) / 60
                 print(f"  Shard {i:05d} done | {k}/{len(missing)} | {C.minutes(start)}, about {left:.0f} left", flush=True)
-    games = {name: Games([folder / f"shard_{i:05d}" for i in indices], name == BOT, device=args.device) for name in (BOT, TWIN)}
+    games = {name: Games([folder / f"shard_{i:05d}" for i in indices], name == BOT, device=args.device, most=args.batches)
+             for name in (BOT, TWIN)}
 
     def path(name, passes):
         return home / f"checkpoint_v4_{name.replace(' ', '-')}_{args.shards}-lead{lead}-back{BACK}-mean_{passes}.pt"

@@ -1,0 +1,22 @@
+status: failed
+exit code: 1
+code: 8f6b0db0c93bcac988c52f0877b32e9126aafc47
+seconds: 85
+
+
+=== 100 more shards
+Free on the disk: 65 GB. A shard takes about 0.4 GB, so 100 take 40. It stops by itself before less than 12 GB are left.
+In data/processed:
+   27.0 GB  3049ab4ffcfc4d005342: stays
+   27.0 GB  4724b301bccf53c49342: stays
+    6.8 GB  best-plays-v2-lead21: stays
+   31.4 GB  cleaned-5d253ccc-lead21: deleted, job 007's rows with repaired timing. The bot that learned from them lost, and no job reads them
+    2.5 GB  every-play-v2-lead1: stays
+Free on the disk now: 97 GB.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+Got 25 characters.
+
+>>> Paste the Backblaze application key and press Enter. The window doesn't show it: 
+Got 0 characters.
+STOPPED: without keys there is nothing to download. Double-click again when you have them.

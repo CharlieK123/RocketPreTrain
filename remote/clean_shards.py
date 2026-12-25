@@ -421,12 +421,13 @@ def plain(name):
     return name.removesuffix(how).removesuffix(LAST)
 
 
-def picking(bot, how, seed, wait):
+def picking(bot, how, seed, wait, drive=True):
     """The same network, picking its moves in another way. One per match, because calm keeps memory per game.
 
     wait: no jumps on the way to a kick-off ball, and full throttle. People flip there to gain speed.
     Their copies learn the jump but often not the flip, and then float. Kept on the ground they look
     like someone who fakes the kick-off, and after long training they brake as those do.
+    drive: False leaves the throttle to the bot, as in job 007.
     """
     import torch
     import errand
@@ -440,7 +441,7 @@ def picking(bot, how, seed, wait):
         pick, rng, kick_off = Calm(bot.table, seed=seed), np.random.default_rng(seed), KickOffs(seed)
         if bot.told:
             plans = errand.Errands(device=bot.device), touch.Touches(device=bot.device)
-        not_yet = pick.jumps | (bot.table[:, 0] < .99)
+        not_yet = pick.jumps | (drive & (bot.table[:, 0] < .99))
 
         @torch.inference_mode()
         def act(self, obs):
@@ -464,6 +465,16 @@ def picking(bot, how, seed, wait):
 _bots = {}
 
 
+def player(name, files, device, seed, drive=True):
+    """A bot as it plays in a match, from a name such as "no spin calm"."""
+    how = next((h for h in WAYS if name.endswith(h)), "")
+    bot = name.removesuffix(how)
+    if bot not in _bots:
+        _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
+    wait = how != EARLY and not bot.startswith("Nexto bot")
+    return picking(_bots[bot], how, seed, wait, drive) if how else _bots[bot]
+
+
 def play_part(job):
     """Worker: some games of one match."""
     import torch
@@ -471,14 +482,7 @@ def play_part(job):
 
     torch.set_num_threads(1)
     names, files, device, games, seed, steps = job
-    players = []
-    for k, name in enumerate(names):
-        how = next((h for h in WAYS if name.endswith(h)), "")
-        bot = name.removesuffix(how)
-        if bot not in _bots:
-            _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
-        wait = how != EARLY and not bot.startswith("Nexto bot")
-        players.append(picking(_bots[bot], how, 2 * seed + k, wait) if how else _bots[bot])
+    players = [player(name, files, device, 2 * seed + k) for k, name in enumerate(names)]
     return compare_bots.play(*players, games, seed, steps)
 
 

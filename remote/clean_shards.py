@@ -1,4 +1,4 @@
-"""Five bots that copy people from ten shards, against today's V4 and the Nexto bot.
+"""Six bots that copy people from ten shards, against today's V4 and the Nexto bot.
 
   shifted     every V4 label comes from a later row, so the bot acts before its own car shows the input.
               How much later, one row or more, follows from how late V4's labels are (rows_ahead)
@@ -8,12 +8,15 @@
               most (pick_plays.py), four times
   no spin     best plays, and the bot can't see how fast its own car turns, so it can't copy its last
               input from that
+  no spin on time   the same with labels from one row earlier. A later label keeps a bot from copying
+              its own turning. One that can't see it may only act too early with it
 All get the same number of training steps as today's V4. In matches a bot draws each move from
-its odds, as before, or picks "calm" (calm.py) or "sharp" (from sharpened odds). With small bots
-the gains above are about three times as large when both pick sharp as when both pick calm, so the
-main matches are played both ways. Before that, the job prints how one shard is timed and where
-the V2 and V4 labels go wrong. Existing data and checkpoints are only read. Safe to run again:
-finished shards and checkpoints are reused.
+its odds, as before, or picks "calm" (calm.py), "sharp" (from sharpened odds) or "steady" (both).
+With small bots the gains above are about three times as large when both pick sharp as when both
+pick calm, and every bot is strongest when it picks steady, so the main matches are played in
+several ways. Before that, the job prints how one shard is timed and where the V2 and V4 labels go
+wrong. Existing data and checkpoints are only read. Safe to run again: finished shards and
+checkpoints are reused.
 """
 import argparse
 import json
@@ -35,7 +38,8 @@ SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # steers by the average of its odds and presses a button once it is sure (calm.py)
 SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
-EARLY = " early jumps"  # calm. Other copies of people that pick calm or sharp don't jump on their way to a kick-off ball
+STEADY = " steady"  # calm, with its odds squared first
+EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted calm"),
@@ -58,9 +62,18 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("V2 labels sharp", "best plays sharp"),
            ("best plays sharp", "no spin sharp"),
            ("today's V4 sharp", "no spin sharp"),
+           ("no spin sharp", "no spin on time sharp"),
            ("Nexto bot", "today's V4 sharp"),
            ("Nexto bot", "best plays sharp"),
-           ("Nexto bot", "no spin sharp"))
+           ("Nexto bot", "no spin sharp"),
+           ("Nexto bot", "no spin on time sharp"),
+           ("today's V4 steady", "no spin on time steady"),
+           ("best plays steady", "no spin on time steady"),
+           ("no spin steady", "no spin on time steady"),
+           ("Nexto bot steady", "today's V4 steady"),
+           ("Nexto bot steady", "best plays steady"),
+           ("Nexto bot steady", "no spin steady"),
+           ("Nexto bot steady", "no spin on time steady"))
 
 
 def stage(text):
@@ -206,14 +219,19 @@ def open_cleaned(folder, i):
     return PreparedShard(path, _manifest(path)["rows"])
 
 
-def write_labels(folder, base, targets, lead):
-    """Other labels for the stored rows of one shard, in the form of a V4 label overlay."""
+def write_labels(folder, shard, targets, about, lead):
+    """Other labels for the rows of a prepared shard, in the form of a V4 label overlay. about: such an overlay's folder."""
     from loader import _manifest
+    from v4_targets import _base_identity
+    m, blocks = _manifest(shard.path), []
     folder.mkdir(parents=True, exist_ok=True)
-    for b, t in zip(_manifest(base.path)["blocks"], targets):
-        np.save(folder / f"{b['id']:05d}.targets.npy", t, allow_pickle=False)
-    m = json.loads((base.targets_path / "manifest.json").read_text())
-    (folder / "manifest.json").write_text(json.dumps({**m, "labels": folder.suffix[1:], "label_lead": lead}, indent=2))
+    for b, t in zip(m["blocks"], targets):
+        path = folder / f"{b['id']:05d}.targets.npy"
+        np.save(path, t, allow_pickle=False)
+        blocks.append({"id": b["id"], "rows": b["rows"], "bytes": path.stat().st_size})
+    about = json.loads((about / "manifest.json").read_text())
+    (folder / "manifest.json").write_text(json.dumps({**about, "rows": shard.rows, "base": _base_identity(shard, m),
+                                                      "blocks": blocks, "labels": folder.suffix[1:], "label_lead": lead}, indent=2))
 
 
 def with_labels(base, folder):
@@ -282,7 +300,7 @@ def build_shard(pool, base, data, i, folder, code, leads):
     if i == 0:
         describe(raw, rows, back, mechanics, meta, events, moved)
     stored, _ = move_labels(targets, np.full_like(back, -leads["v4"]))
-    write_labels(folder / f"shard_{i:05d}.v4-labels", base, stored, leads["v4"])
+    write_labels(folder / f"shard_{i:05d}.v4-labels", base, stored, base.targets_path, leads["v4"])
     targets, _ = move_labels(targets, np.full_like(back, -leads["v4"] - 1))
 
     # V2's button labels were made from the same early flags as V4's.
@@ -293,7 +311,7 @@ def build_shard(pool, base, data, i, folder, code, leads):
             back[s, k] = label_rows(ids[s, k], table, int(back[s, k].max()))
     stored, _ = move_labels([np.load(base.path / f"{b['id']:05d}.targets.npy") for b in blocks], back)
     stored, _ = move_labels(stored, np.full_like(back, -leads["v2"]))
-    write_labels(folder / f"shard_{i:05d}.v2-labels", base, stored, leads["v2"])
+    write_labels(folder / f"shard_{i:05d}.v2-labels", base, stored, base.targets_path, leads["v2"])
 
     scratch = folder / f"shard_{i:05d}.partial-{uuid.uuid4().hex}"
     scratch.mkdir(parents=True)
@@ -334,6 +352,24 @@ def best_plays(shards, folder, device):
             for s, m in zip(shards, masks)]
 
 
+def a_row_earlier(picked, shard, lead):
+    """The picked rows of a shard, with the label each row before them has in that shard."""
+    from loader import _manifest
+
+    folder = picked.path.with_name(picked.path.name + ".on-time")
+    if not (folder / "manifest.json").exists():
+        targets = [np.load(shard.targets_path / f"{b['id']:05d}.targets.npy") for b in _manifest(shard.path)["blocks"]]
+        moved, _ = move_labels(targets, np.ones((max(t["row"].max() for t in targets) + 1, 2), np.int8))
+        y = np.concatenate(moved)
+        key = y["row"] * 2 + y["perspective"]
+        order, new = key.argsort(), []
+        for b in _manifest(picked.path)["blocks"]:
+            t = np.load(picked.path / f"{b['id']:05d}.targets.npy")
+            new.append(y[order[np.searchsorted(key, t["row"] * 2 + t["perspective"], sorter=order)]])
+        write_labels(folder, picked, new, shard.targets_path, lead - 1)
+    return with_labels(picked, folder)
+
+
 def hide_spin(model):
     """The model gets zeros for its own turn rates, in training and in play."""
     def hide(_, inputs):
@@ -347,13 +383,13 @@ def hide_spin(model):
 def open_bot(name, path, device):
     import compare_bots
     bot = compare_bots.Bot(path, device)
-    if name == "no spin":
+    if name.startswith("no spin"):
         hide_spin(bot.model)
     return bot
 
 
 def picking(bot, how, seed, wait):
-    """The same network, picking its moves CALM or SHARP. One per match, because calm keeps memory per game.
+    """The same network, picking its moves in another way. One per match, because calm keeps memory per game.
 
     wait: no jumps on the way to a kick-off ball. People flip there to gain speed. Their copies
     learn the jump but often not the flip, and then float.
@@ -372,6 +408,8 @@ def picking(bot, how, seed, wait):
                 odds[np.ix_(running_up(obs), self.pick.jumps)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
+            if how == STEADY:
+                odds = odds ** 2 / (odds ** 2).sum(1, keepdims=True)
             return self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
     return Player()
 
@@ -388,7 +426,7 @@ def play_part(job):
     names, files, device, games, seed, steps = job
     players = []
     for k, name in enumerate(names):
-        how = next((h for h in (CALM, SHARP, EARLY) if name.endswith(h)), "")
+        how = next((h for h in (CALM, SHARP, STEADY, EARLY) if name.endswith(h)), "")
         bot = name.removesuffix(how)
         if bot not in _bots:
             _bots[bot] = open_bot(bot, files[bot], device)
@@ -397,11 +435,11 @@ def play_part(job):
     return compare_bots.play(*players, games, seed, steps)
 
 
-def play_all(files, device, games, steps, workers):
+def play_all(matches, files, device, games, steps, workers):
     """All matches, with the games of each split over several processes. Returns a line for each."""
     import compare_bots
 
-    left, summary = list(MATCHES), []
+    left, summary = list(matches), []
     for at_once in (min(8, workers), 3, 1):
         parts = max(1, min(games // PART, 2 * at_once))  # fewer games if they have to be played in turn
         pool = ProcessPoolExecutor(at_once, multiprocessing.get_context("spawn"))
@@ -454,6 +492,7 @@ def main():
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
+    p.add_argument("--matches", nargs="*", default=[""], help="Play only matches with one of these in a bot's name")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
 
@@ -531,16 +570,18 @@ def main():
     start = time.monotonic()
     shifted, v2 = ([with_labels(b, folder / f"shard_{i:05d}.{version}-labels") for i, b in zip(indices, bases)] for version in leads)
     best = best_plays(v2, folder.parent.with_name(f"best-plays-v2-{lead}") / "gc", args.device)
+    on_time = [a_row_earlier(picked, shard, leads["v2"]) for picked, shard in zip(best, v2)]
     print(f"Took {minutes(start)}", flush=True)
 
-    training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best}
-    epochs = {name: PASSES if rows is best else 1 for name, rows in training.items()}
+    training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best, "no spin on time": on_time}
+    epochs = {name: PASSES if rows in (best, on_time) else 1 for name, rows in training.items()}
     bots = {"today's V4": today, "Nexto bot": exact, **{
         name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-{lead}_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
-        for name in ("shifted", "cleaned", "V2 labels", "best plays"):
-            smoke_test(training[name][0], args.device)
+        for name, rows in training.items():
+            if name != "no spin":  # it reads the same as the best plays
+                smoke_test(rows[0], args.device)
     for name, rows in training.items():
         if bots[name].exists():
             continue
@@ -550,7 +591,7 @@ def main():
         stage(f"Training: {name}, {n} pass{'es' if n > 1 else ''}")
         torch.manual_seed(67)  # same first weights and batches as today's V4
         model, start = Model(), time.monotonic()
-        if name == "no spin":
+        if name.startswith("no spin"):
             hide_spin(model)
         Optimise(epochs=n, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=500,
                  checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4")
@@ -563,7 +604,8 @@ def main():
     print("\n".join(f"  {name:21s} {steering_habit(open_bot(name, path, args.device), obs):+.2f}"
                     for name, path in bots.items()), flush=True)
     torch.cuda.empty_cache()  # the processes that play need the room
-    summary = play_all(bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
+    matches = [m for m in MATCHES if any(word in name for word in args.matches for name in m)]
+    summary = play_all(matches, bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
     stage("Summary")
     print("\n".join(summary))
 

@@ -1,5 +1,5 @@
 {
   "id": "007-human-copies",
-  "about": "Train five copies of human play on the 10 shards, then play them (about 3.5 hours)",
+  "about": "Train six copies of human play on the 10 shards, then play them (about 4.5 hours)",
   "command": ["remote/clean_shards.py"]
 }

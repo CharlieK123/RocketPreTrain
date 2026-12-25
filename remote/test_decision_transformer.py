@@ -95,7 +95,7 @@ class TestDecisionTransformer(unittest.TestCase):
         x, _ = rows_of(shard)
         moves, good, row, view = (np.load(folder / f"{name}.npy") for name in ("moves", "how_good", "row", "perspective"))
         mirror = Mirror(load_action_table(), PAD_XY, "cpu")
-        plain = [tuple(v) for v in np.round(x[:, 48:54], 2).tolist()]
+        plain = [tuple(v) for v in x[:, :6].astype(np.float32).tolist()]  # where the own car is and how fast
         times = Counter(plain)
         where = {v: k for k, v in enumerate(plain) if times[v] == 1}
         batches = list(D.Games([folder], device="cpu")(0))
@@ -108,7 +108,7 @@ class TestDecisionTransformer(unittest.TestCase):
         seen = np.zeros(len(z), int)
         for flipped in (False, True):
             rows = torch.cat(mirror.image(z.split([26, 22, 9, 7, 170], 1)), 1) if flipped else z
-            k = np.array([where.get(tuple(v), -1) for v in np.round(rows[:, 48:54].numpy(), 2).tolist()])
+            k = np.array([where.get(tuple(v), -1) for v in rows[:, :6].tolist()])
             seen += k >= 0
             at, k = np.flatnonzero(k >= 0), k[k >= 0]
             self.assertTrue(.4 < len(k) / len(z) < .6)

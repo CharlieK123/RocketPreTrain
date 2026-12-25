@@ -1,11 +1,13 @@
-"""Four bots that copy people from ten shards, against today's V4 and the Nexto bot.
+"""Five bots that copy people from ten shards, against today's V4 and the Nexto bot.
 
-Each bot changes one thing more than the one before:
   shifted     every V4 label comes from a later row, so the bot acts before its own car shows the input.
               How much later, one row or more, follows from how late V4's labels are (rows_ahead)
-  cleaned     the rows' timing is repaired too (timing_repair.py)
-  best plays  only the quarter of the rows after which the player's position improved most (pick_plays.py), four times
-  no spin     the bot can't see how fast its own car turns, so it can't copy its last input from that
+  cleaned     shifted, and the rows' timing is repaired (timing_repair.py)
+  V2 labels   shifted, but with V2's labels
+  best plays  V2 labels, and only the quarter of the rows after which the player's position improved
+              most (pick_plays.py), four times
+  no spin     best plays, and the bot can't see how fast its own car turns, so it can't copy its last
+              input from that
 All get the same number of training steps as today's V4. In matches a bot draws each move from
 its odds, as before, or picks calmly (calm.py). Before that, the job prints how one shard is
 timed and where the V2 and V4 labels go wrong. Existing data and checkpoints are only read.
@@ -26,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 SHARDS = 10
-GOAL = 12  # ticks by which a label should run ahead of the car. Small bots played alike at 9 and 17, and far worse at 1
+GOAL = 10  # ticks by which a label should run ahead of the car. A stored car is 7 ticks old, so 17 ahead of what the bot sees
 SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # picks its moves calmly instead of drawing one at random
@@ -34,12 +36,14 @@ PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted calm"),
            ("shifted calm", "cleaned calm"),
-           ("cleaned calm", "best plays calm"),
+           ("shifted calm", "V2 labels calm"),
+           ("V2 labels calm", "best plays calm"),
            ("best plays calm", "no spin calm"),
            ("today's V4 calm", "no spin calm"),
            ("Nexto bot", "today's V4 calm"),
            ("Nexto bot", "shifted calm"),
            ("Nexto bot", "cleaned calm"),
+           ("Nexto bot", "V2 labels calm"),
            ("Nexto bot", "best plays calm"),
            ("Nexto bot", "no spin calm"),
            ("Nexto bot calm", "no spin calm"))
@@ -161,7 +165,7 @@ def steering_clock(rows, ids, meta, table):
 
 
 def rows_ahead(clock, match):
-    """How many rows later a row's label must come from to run about GOAL ticks ahead of the car.
+    """How many rows later a stored row's label must come from to run about GOAL ticks ahead of the car.
 
     2 if the clock can't be read: right for late labels like V4's seem to be, and no worse than 1 for V2's.
     """
@@ -188,40 +192,40 @@ def open_cleaned(folder, i):
     return PreparedShard(path, _manifest(path)["rows"])
 
 
-def with_labels_of(base, cleaned):
-    """The stored rows of one shard with the labels of its cleaned twin, as a V4 label overlay."""
-    from loader import PreparedShard, _manifest
-    from v4_targets import check_overlay
+def write_labels(folder, base, targets, lead):
+    """Other labels for the stored rows of one shard, in the form of a V4 label overlay."""
+    from loader import _manifest
+    folder.mkdir(parents=True, exist_ok=True)
+    for b, t in zip(_manifest(base.path)["blocks"], targets):
+        np.save(folder / f"{b['id']:05d}.targets.npy", t, allow_pickle=False)
+    m = json.loads((base.targets_path / "manifest.json").read_text())
+    (folder / "manifest.json").write_text(json.dumps({**m, "labels": folder.suffix[1:], "label_lead": lead}, indent=2))
 
-    folder = cleaned.path.with_name(cleaned.path.name + ".stored-rows")
-    if not (folder / "manifest.json").is_file():
-        folder.mkdir(exist_ok=True)
-        for file in cleaned.path.glob("*.targets.npy"):
-            (folder / file.name).unlink(missing_ok=True)
-            try:
-                os.link(file, folder / file.name)  # the same bytes on disk, not a second copy
-            except OSError:
-                shutil.copyfile(file, folder / file.name)
-        m = json.loads((base.targets_path / "manifest.json").read_text())
-        m["label_lead"] = _manifest(cleaned.path)["label_lead"]
-        (folder / "manifest.json").write_text(json.dumps(m, indent=2))
+
+def with_labels(base, folder):
+    from loader import PreparedShard
+    from v4_targets import check_overlay
     shard = PreparedShard(base.path, base.rows, folder)
     check_overlay(shard)
     return shard
 
 
+def read_labels(data, version, i, n):
+    """The IDM's label for every row and player. 65535 where there is none."""
+    from bc_loader import read_targets
+    y = read_targets(data / "gc" / {"v2": "labels", "v4": "labels_v4"}[version] / f"shard_{i:05d}.idm.npz.zst", n)
+    return np.where(y["valid"][:, None], y["top1"], 65535).astype(np.uint16)
+
+
 def read_shard(data, i):
-    """A stored shard: rows, metadata, events and V4's label for every row (65535 where there is none)."""
-    from bc_loader import decompress, load_events, read_meta, read_targets
+    """A stored shard: rows, metadata and events."""
+    from bc_loader import decompress, load_events, read_meta
     from loader import _paths
 
     states = _paths(data, "gc", i)[0] / f"shard_{i:05d}.zst"
     meta = read_meta(states)
-    n = meta["shape"][0]
-    raw = np.frombuffer(decompress(states), "<f2").reshape(n, 70)
-    y = read_targets(data / "gc/labels_v4" / f"shard_{i:05d}.idm.npz.zst", n)
-    ids = np.where(y["valid"][:, None], y["top1"], 65535).astype(np.uint16)
-    return raw, meta, load_events(states.with_suffix(".events.bin"), meta), ids
+    raw = np.frombuffer(decompress(states), "<f2").reshape(meta["shape"][0], 70)
+    return raw, meta, load_events(states.with_suffix(".events.bin"), meta)
 
 
 def describe(raw, rows, back, mechanics, meta, events, moved):
@@ -243,12 +247,18 @@ def describe(raw, rows, back, mechanics, meta, events, moved):
         stop("the repair did not make the cars' movement more even.")
 
 
-def build_shard(pool, base, data, i, folder, code, lead):
-    """One shard: repaired observations, and V4's labels from lead rows ahead."""
-    from loader import _manifest, _publish
-    from timing_repair import fix_replays
+def build_shard(pool, base, data, i, folder, code, leads):
+    """One shard: V4's and V2's labels from later rows for the stored rows, and the repaired rows.
 
-    raw, meta, events, ids = read_shard(data, i)
+    A repaired car is about 7 ticks younger than a stored one. Its labels come from one row later still,
+    so that the bot learns to act equally far ahead of the car it sees.
+    """
+    from bc_loader import load_action_table
+    from loader import _manifest, _publish
+    from timing_repair import fix_replays, label_rows
+
+    raw, meta, events = read_shard(data, i)
+    ids = read_labels(data, "v4", i, len(raw))
     done = list(pool.map(fix_replays, replay_jobs(raw, ids, meta, events)))
     rows, mechanics, back = (np.concatenate(x) for x in zip(*done))
     del done
@@ -257,7 +267,19 @@ def build_shard(pool, base, data, i, folder, code, lead):
     targets, moved = move_labels(targets, back)
     if i == 0:
         describe(raw, rows, back, mechanics, meta, events, moved)
-    targets, _ = move_labels(targets, np.full_like(back, -lead))
+    stored, _ = move_labels(targets, np.full_like(back, -leads["v4"]))
+    write_labels(folder / f"shard_{i:05d}.v4-labels", base, stored, leads["v4"])
+    targets, _ = move_labels(targets, np.full_like(back, -leads["v4"] - 1))
+
+    # V2's button labels were made from the same early flags as V4's.
+    ids, table = read_labels(data, "v2", i, len(raw)), load_action_table()
+    for r in meta["replays"]:
+        s = slice(r["start"], r["start"] + r["length"])
+        for k in range(2):
+            back[s, k] = label_rows(ids[s, k], table, int(back[s, k].max()))
+    stored, _ = move_labels([np.load(base.path / f"{b['id']:05d}.targets.npy") for b in blocks], back)
+    stored, _ = move_labels(stored, np.full_like(back, -leads["v2"]))
+    write_labels(folder / f"shard_{i:05d}.v2-labels", base, stored, leads["v2"])
 
     scratch = folder / f"shard_{i:05d}.partial-{uuid.uuid4().hex}"
     scratch.mkdir(parents=True)
@@ -272,9 +294,7 @@ def build_shard(pool, base, data, i, folder, code, lead):
             np.save(scratch / f"{name}.targets.npy", t, allow_pickle=False)
             listed.append({"id": b["id"], "rows": b["rows"], "obs_bytes": size.result(),
                            "targets_bytes": (scratch / f"{name}.targets.npy").stat().st_size})
-        np.save(scratch / "rows.npy", rows, allow_pickle=False)  # so that later jobs need not repeat the repair
-        np.save(scratch / "mechanics.npy", mechanics, allow_pickle=False)
-        m = {**_manifest(base.path), "blocks": listed, "targets": "v4", "label_lead": lead, "timing_repair_sha256": code}
+        m = {**_manifest(base.path), "blocks": listed, "targets": "v4", "label_lead": leads["v4"] + 1, "timing_repair_sha256": code}
         (scratch / "manifest.json").write_text(json.dumps(m, indent=2))
         _manifest(scratch)
         _publish(scratch, folder / f"shard_{i:05d}")
@@ -282,24 +302,21 @@ def build_shard(pool, base, data, i, folder, code, lead):
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def best_plays(bases, shards, folder, device):
-    """The repaired rows after which the player's position improved most, 1 in PASSES of all rows.
-
-    They are judged on the stored rows, because the judge learned from rows like those.
-    """
+def best_plays(shards, folder, device):
+    """The rows after which the player's position improved most, 1 in PASSES of all rows."""
     from pick_plays import Value, choose, gains, score, write
 
     if not all((folder / s.path.name).exists() for s in shards):
         judge, values, gain = Value.load().to(device), [], []
-        for base in bases:
-            value, row, view = score(base, judge, device)
+        for s in shards:
+            value, row, view = score(s, judge, device)
             values.append(value)
             gain.append(gains(value, row, view))
         masks = choose(values, gain, 1 / PASSES)["best"]
         print(f"Kept {sum(m.sum() for m in masks):,} of {sum(map(len, masks)):,} rows", flush=True)
     else:
         masks = [None] * len(shards)
-    return [write(s, m, folder / s.path.name, {"share": 1 / PASSES, "source": s.path.parent.parent.name})
+    return [write(s, m, folder / s.path.name, {"share": 1 / PASSES, "rows": str(s.path), "labels": str(s.targets_path)})
             for s, m in zip(shards, masks)]
 
 
@@ -445,18 +462,20 @@ def main():
     if exact is None or not today.is_file():
         stop("a checkpoint to compare with is missing (checkpoint_v4_orientfix_1.pt or nexto_exact/epoch_001.pt).")
 
-    raw, meta, _, ids = read_shard(data, 0)
-    clock, match = steering_clock(raw, ids, meta, load_action_table())
-    lead = rows_ahead(clock, match)
-    del raw, ids
-    print(f"V4's steering labels run {clock:+.1f} ticks ahead of the car (0 is on time; match {match:.2f}, unclear below 0.6), "
-          f"so each row gets the label from {lead} row{'s' if lead > 1 else ''} later.", flush=True)
+    raw, meta, _ = read_shard(data, 0)
+    leads = {}
+    for version in ("v4", "v2"):
+        clock, match = steering_clock(raw, read_labels(data, version, 0, len(raw)), meta, load_action_table())
+        leads[version] = rows_ahead(clock, match)
+        print(f"{version.upper()}'s steering labels run {clock:+.1f} ticks ahead of the car (0 is on time; match {match:.2f}, unclear "
+              f"below 0.6), so a row gets the label from {leads[version]} row{'s' if leads[version] > 1 else ''} later.", flush=True)
+    del raw
 
-    code = file_sha(timing_repair.__file__)
-    folder = data / "processed" / f"cleaned-{code[:8]}-lead{lead}" / "gc"
+    code, lead = file_sha(timing_repair.__file__), f"lead{leads['v4']}{leads['v2']}"
+    folder = data / "processed" / f"cleaned-{code[:8]}-{lead}" / "gc"
     missing = [i for i in indices if not (folder / f"shard_{i:05d}").exists()]
     row = 2 * OBS_DIM + TARGET_DTYPE.itemsize
-    need = sum(bases[i].rows for i in missing) * (row + 150 + row / PASSES) + 2e9
+    need = sum(bases[i].rows for i in missing) * (row + 2 * TARGET_DTYPE.itemsize + row / PASSES) + 2e9
     free = shutil.disk_usage(data).free
     print(f"Training rows: {sum(b.rows for b in bases):,}. Free disk space: {free / 1e9:.0f} GB. This needs up to {need / 1e9:.0f} GB.")
     if free < need + 5e9:
@@ -477,7 +496,7 @@ def main():
         # Windows always starts workers this way, so the tests should too.
         with ProcessPoolExecutor(args.workers, multiprocessing.get_context("spawn")) as pool:
             for k, i in enumerate(missing, 1):
-                build_shard(pool, bases[i], data, i, folder, code, lead)
+                build_shard(pool, bases[i], data, i, folder, code, leads)
                 left = (time.monotonic() - start) / k * (len(missing) - k) / 60
                 print(f"  Shard {i:05d} done | {k}/{len(missing)} | {minutes(start)}, about {left:.0f} left", flush=True)
     shards = [open_cleaned(folder, i) for i in indices]
@@ -486,17 +505,17 @@ def main():
 
     stage(f"Picking the best plays, 1 in {PASSES}")
     start = time.monotonic()
-    best = best_plays(bases, shards, folder.parent.with_name(folder.parent.name + "-best") / "gc", args.device)
+    shifted, v2 = ([with_labels(b, folder / f"shard_{i:05d}.{version}-labels") for i, b in zip(indices, bases)] for version in leads)
+    best = best_plays(v2, folder.parent.with_name(f"best-plays-v2-{lead}") / "gc", args.device)
     print(f"Took {minutes(start)}", flush=True)
 
-    training = {"shifted": [with_labels_of(b, c) for b, c in zip(bases, shards)], "cleaned": shards,
-                "best plays": best, "no spin": best}
-    epochs = {"shifted": 1, "cleaned": 1, "best plays": PASSES, "no spin": PASSES}
+    training = {"shifted": shifted, "cleaned": shards, "V2 labels": v2, "best plays": best, "no spin": best}
+    epochs = {name: PASSES if rows is best else 1 for name, rows in training.items()}
     bots = {"today's V4": today, "Nexto bot": exact, **{
-        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-lead{lead}_{epochs[name]}.pt" for name in training}}
+        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}-{lead}_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
-        for name in ("shifted", "cleaned", "best plays"):
+        for name in ("shifted", "cleaned", "V2 labels", "best plays"):
             smoke_test(training[name][0], args.device)
     for name, rows in training.items():
         if bots[name].exists():

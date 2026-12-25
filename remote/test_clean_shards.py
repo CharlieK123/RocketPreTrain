@@ -61,6 +61,22 @@ class TestCleanShards(unittest.TestCase):
         self.assertLess(steering_clock(rows, rng.permutation(ids), games, table)[1], .6)
         self.assertEqual([rows_ahead(c, .9) for c in (1.3, -7, -30)] + [rows_ahead(1.3, .1)], [1, 2, 3, 2])
 
+    def check_labels(self, processed):
+        """Every bot's labels are those of the right IDM, from the right number of rows later."""
+        def labels(pattern):
+            t = np.concatenate([np.load(f) for f in sorted(processed.glob(pattern + "/*.targets.npy"))])
+            return {(row, view): y for row, view, y in zip(t["row"].tolist(), t["perspective"].tolist(), t["topk_ids"])}
+
+        v4 = next(processed.glob("*/gc/shard_00000.idm-v4")).relative_to(processed).as_posix()
+        stored = {"v2": labels(v4.removesuffix(".idm-v4")), "v4": labels(v4)}
+        for pattern, version, later in (("cleaned-*/gc/shard_00000.v4-labels", "v4", 2), ("cleaned-*/gc/shard_00000", "v4", 3),
+                                        ("cleaned-*/gc/shard_00000.v2-labels", "v2", 2), ("best-plays-*/gc/shard_00000", "v2", 2)):
+            found = labels(pattern)
+            same = [np.array_equal(y, stored[version][row + later, view]) for (row, view), y in found.items()
+                    if (row + later, view) in stored[version]]
+            self.assertGreater(len(same), .9 * len(found))
+            self.assertGreater(np.mean(same), .98, pattern)  # early button labels move a little more
+
     def test_whole_job(self):
         args = "--device", "cpu", "--shards", "1", "--games", "64", "--steps", "6", "--workers", "2"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -69,10 +85,12 @@ class TestCleanShards(unittest.TestCase):
             before = hashes(root)
             out = self.run_job(root, "clean_shards.py", args)
             self.assertNotIn("Traceback", out)
-            for text in ("so each row gets the label from 2 rows later", ": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
-                         "Training: best plays, 4 passes", "Training: no spin, 4 passes"):
+            for text in ("so a row gets the label from 2 rows later", ": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass",
+                         "Training: cleaned, 1 pass", "Training: V2 labels, 1 pass", "Training: best plays, 4 passes",
+                         "Training: no spin, 4 passes"):
                 self.assertIn(text, out)
-            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 12)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 14)
+            self.check_labels(root / "RocketPreTrain/data/processed")
             after = hashes(root)
             self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
             # Running it again reuses the finished work.

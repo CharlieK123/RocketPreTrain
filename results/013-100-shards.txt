@@ -1,16 +1,15 @@
-status: failed
-exit code: 1
-code: 8f6b0db0c93bcac988c52f0877b32e9126aafc47
-seconds: 85
+status: running
+exit code: 
+code: 78b12adf772ff3f94ec62db99af3e906665b19ce
+seconds: 611
 
 
 === 100 more shards
-Free on the disk: 65 GB. A shard takes about 0.4 GB, so 100 take 40. It stops by itself before less than 12 GB are left.
+Free on the disk: 97 GB. A shard takes about 0.4 GB, so 100 take 40. It stops by itself before less than 12 GB are left.
 In data/processed:
    27.0 GB  3049ab4ffcfc4d005342: stays
    27.0 GB  4724b301bccf53c49342: stays
     6.8 GB  best-plays-v2-lead21: stays
-   31.4 GB  cleaned-5d253ccc-lead21: deleted, job 007's rows with repaired timing. The bot that learned from them lost, and no job reads them
     2.5 GB  every-play-v2-lead1: stays
 Free on the disk now: 97 GB.
 
@@ -18,5 +17,48 @@ Free on the disk now: 97 GB.
 Got 25 characters.
 
 >>> Paste the Backblaze application key and press Enter. The window doesn't show it: 
-Got 0 characters.
-STOPPED: without keys there is nothing to download. Double-click again when you have them.
+Got 31 characters.
+Signed in. Nothing more to type.
+Backblaze has 1,083 shards of this rank with labels, 439 GB.
+100 shards wanted, 0 are complete already. To download: 39.6 GB.
+Backblaze gives three times what you keep there for free each month, so 1,317 GB. This costs nothing.
+Speed with 16 connections 13 MB/s, 32 connections 11 MB/s. Going on with 16. What holds it back is the internet connection: writing to the disk takes 0% of the time, and the program uses 16% of one processor core.
+  0/100 shards | 0.1 of 39.6 GB | 13 MB/s | about 51 minutes left | 96 GB of the disk free
+  0/100 shards | 0.3 of 39.6 GB | 12 MB/s | about 55 minutes left | 96 GB of the disk free
+  0/100 shards | 0.5 of 39.6 GB | 13 MB/s | about 50 minutes left | 96 GB of the disk free
+  0/100 shards | 0.7 of 39.6 GB | 11 MB/s | about 58 minutes left | 95 GB of the disk free
+  0/100 shards | 0.9 of 39.6 GB | 13 MB/s | about 49 minutes left | 95 GB of the disk free
+  0/100 shards | 1.1 of 39.6 GB | 13 MB/s | about 50 minutes left | 95 GB of the disk free
+  1/100 shards | 1.2 of 39.6 GB | 11 MB/s | about 58 minutes left | 95 GB of the disk free
+  1/100 shards | 1.4 of 39.6 GB | 12 MB/s | about 54 minutes left | 95 GB of the disk free
+  1/100 shards | 1.6 of 39.6 GB | 11 MB/s | about 57 minutes left | 95 GB of the disk free
+  4/100 shards | 1.7 of 39.6 GB | 10 MB/s | about 61 minutes left | 94 GB of the disk free
+  4/100 shards | 1.9 of 39.6 GB | 11 MB/s | about 59 minutes left | 94 GB of the disk free
+  4/100 shards | 2.1 of 39.6 GB | 12 MB/s | about 52 minutes left | 94 GB of the disk free
+  4/100 shards | 2.2 of 39.6 GB | 9 MB/s | about 70 minutes left | 94 GB of the disk free
+  4/100 shards | 2.4 of 39.6 GB | 12 MB/s | about 53 minutes left | 94 GB of the disk free
+  4/100 shards | 2.6 of 39.6 GB | 14 MB/s | about 45 minutes left | 94 GB of the disk free
+  5/100 shards | 2.7 of 39.6 GB | 10 MB/s | about 62 minutes left | 93 GB of the disk free
+  5/100 shards | 2.9 of 39.6 GB | 11 MB/s | about 56 minutes left | 93 GB of the disk free
+  5/100 shards | 3.1 of 39.6 GB | 13 MB/s | about 49 minutes left | 93 GB of the disk free
+  6/100 shards | 3.3 of 39.6 GB | 13 MB/s | about 47 minutes left | 93 GB of the disk free
+  6/100 shards | 3.4 of 39.6 GB | 11 MB/s | about 55 minutes left | 93 GB of the disk free
+  6/100 shards | 3.6 of 39.6 GB | 9 MB/s | about 64 minutes left | 92 GB of the disk free
+  7/100 shards | 3.7 of 39.6 GB | 7 MB/s | about 82 minutes left | 92 GB of the disk free
+  7/100 shards | 3.8 of 39.6 GB | 9 MB/s | about 65 minutes left | 92 GB of the disk free
+  8/100 shards | 4.0 of 39.6 GB | 11 MB/s | about 53 minutes left | 92 GB of the disk free
+  8/100 shards | 4.2 of 39.6 GB | 11 MB/s | about 54 minutes left | 92 GB of the disk free
+  9/100 shards | 4.4 of 39.6 GB | 14 MB/s | about 42 minutes left | 91 GB of the disk free
+  10/100 shards | 4.6 of 39.6 GB | 15 MB/s | about 39 minutes left | 91 GB of the disk free
+  10/100 shards | 4.8 of 39.6 GB | 12 MB/s | about 47 minutes left | 91 GB of the disk free
+  11/100 shards | 5.0 of 39.6 GB | 12 MB/s | about 46 minutes left | 91 GB of the disk free
+  11/100 shards | 5.2 of 39.6 GB | 12 MB/s | about 46 minutes left | 91 GB of the disk free
+  11/100 shards | 5.3 of 39.6 GB | 12 MB/s | about 47 minutes left | 90 GB of the disk free
+  12/100 shards | 5.5 of 39.6 GB | 12 MB/s | about 48 minutes left | 90 GB of the disk free
+  12/100 shards | 5.7 of 39.6 GB | 13 MB/s | about 44 minutes left | 90 GB of the disk free
+  13/100 shards | 5.9 of 39.6 GB | 12 MB/s | about 47 minutes left | 90 GB of the disk free
+  13/100 shards | 6.1 of 39.6 GB | 12 MB/s | about 48 minutes left | 90 GB of the disk free
+  13/100 shards | 6.2 of 39.6 GB | 12 MB/s | about 46 minutes left | 89 GB of the disk free
+  13/100 shards | 6.4 of 39.6 GB | 12 MB/s | about 45 minutes left | 89 GB of the disk free
+  14/100 shards | 6.6 of 39.6 GB | 13 MB/s | about 42 minutes left | 89 GB of the disk free
+  14/100 shards | 6.8 of 39.6 GB | 13 MB/s | about 43 minutes left | 89 GB of the disk free

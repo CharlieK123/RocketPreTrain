@@ -49,9 +49,11 @@ SHARP = " sharp"  # draws each move, from its odds squared (temperature 0.5)
 STEADY = " steady"  # calm, with its odds squared first
 KICKS = " steady and recorded kick-offs"  # steady, but until a kick-off ball has been hit it drives a run-up of a person (kick_offs.py)
 SOFTER = " steady but softer"  # steady, with less sharpened odds
+LIVELY = " lively and recorded kick-offs"  # the same as KICKS, but boost, slide, jumps and flips come as often as the bot itself asks for them
+FLICKS = " lively with flicks and recorded kick-offs"  # lively, and while the ball lies on the car the odds of a jump add up until it comes, then those of a flip
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
-WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, EARLY
-POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4}
+WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, EARLY
+POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4, LIVELY: 2, FLICKS: 2}
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted last calm"),
@@ -433,7 +435,7 @@ def picking(bot, how, seed, wait, drive=True):
     import torch
     import errand
     import touch
-    from calm import CONTACT, HAS_FLIP, JUMPING, Calm, restarted, running_up
+    from calm import CONTACT, HAS_FLIP, JUMPING, Calm, carrying, restarted, running_up
     from compare_bots import DIMS
     from every_play import tell
     from kick_offs import KickOffs
@@ -456,11 +458,13 @@ def picking(bot, how, seed, wait, drive=True):
                 odds[np.ix_(running_up(obs), self.not_yet)] = 0
             if how == SHARP:
                 return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
+            own = odds if how in (LIVELY, FLICKS) else None
+            carry = carrying(obs) if how == FLICKS else None
             if how in POWER:
                 odds = odds ** POWER[how]
                 odds /= odds.sum(1, keepdims=True)
-            controls = self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, new)
-            return self.kick_off(controls, obs) if how == KICKS else controls
+            controls = self.pick(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, new, own, carry)
+            return self.kick_off(controls, obs) if how in (KICKS, LIVELY, FLICKS) else controls
     return Player()
 
 

@@ -48,7 +48,7 @@ class TestCleanShards(unittest.TestCase):
             out = self.run_job(root, "clean_shards.py", args)
             self.assertNotIn("Traceback", out)
             for text in (": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
-                         "Training: best plays, 4 passes"):
+                         "Training: best plays, 4 passes", "Training: no spin, 4 passes"):
                 self.assertIn(text, out)
             self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 10)
             after = hashes(root)

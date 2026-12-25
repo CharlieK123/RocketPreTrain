@@ -1,13 +1,14 @@
-"""Three bots that copy people from ten shards, against today's V4 and the Nexto bot.
+"""Four bots that copy people from ten shards, against today's V4 and the Nexto bot.
 
-All three learn each V4 label from one row ahead, so they act before their own car shows the
-input. "shifted" sees the rows as they are stored. "cleaned" sees them after their timing is
-repaired (timing_repair.py). "best plays" sees only the quarter of the repaired rows after
-which the player's position improved most (pick_plays.py), four times. Every bot gets the same
-number of training steps. In matches a bot draws each move from its odds, as before, or picks
-calmly (calm.py). Before that, the job prints how one shard is timed and where the V2 and V4
-labels go wrong. Existing data and checkpoints are only read. Safe to run again: finished
-shards and checkpoints are reused.
+Each bot changes one thing more than the one before:
+  shifted     every V4 label comes from one row ahead, so the bot acts before its own car shows the input
+  cleaned     the rows' timing is repaired too (timing_repair.py)
+  best plays  only the quarter of the rows after which the player's position improved most (pick_plays.py), four times
+  no spin     the bot can't see how fast its own car turns, so it can't copy its last input from that
+All get the same number of training steps as today's V4. In matches a bot draws each move from
+its odds, as before, or picks calmly (calm.py). Before that, the job prints how one shard is
+timed and where the V2 and V4 labels go wrong. Existing data and checkpoints are only read.
+Safe to run again: finished shards and checkpoints are reused.
 """
 import argparse
 import json
@@ -25,7 +26,7 @@ import numpy as np
 
 SHARDS = 10
 LEAD = 1  # rows by which a label runs ahead of the row it is learned on
-YAW_RATE = 8  # the bot's own, among the 234 numbers it sees
+SPIN = slice(6, 9)  # the bot's own turn rates, the last one yaw, among the 234 numbers it sees
 PASSES = 4  # over the best plays, which are 1 in PASSES of all rows
 CALM = " calm"  # picks its moves calmly instead of drawing one at random
 PART = 32  # games of a match that one process plays
@@ -33,12 +34,12 @@ MATCHES = (("today's V4", "today's V4 calm"),
            ("today's V4 calm", "shifted calm"),
            ("shifted calm", "cleaned calm"),
            ("cleaned calm", "best plays calm"),
-           ("today's V4 calm", "best plays calm"),
+           ("best plays calm", "no spin calm"),
+           ("today's V4 calm", "no spin calm"),
            ("Nexto bot", "today's V4 calm"),
-           ("Nexto bot", "cleaned calm"),
            ("Nexto bot", "best plays calm"),
-           ("Nexto bot calm", "best plays calm"),
-           ("Nexto bot", "best plays"))
+           ("Nexto bot", "no spin calm"),
+           ("Nexto bot calm", "no spin calm"))
 
 
 def stage(text):
@@ -289,6 +290,24 @@ def best_plays(bases, shards, folder, device):
             for s, m in zip(shards, masks)]
 
 
+def hide_spin(model):
+    """The model gets zeros for its own turn rates, in training and in play."""
+    def hide(_, inputs):
+        own = inputs[0].clone()
+        own[..., SPIN] = 0
+        return own, *inputs[1:]
+    model.register_forward_pre_hook(hide)
+    return model
+
+
+def open_bot(name, path, device):
+    import compare_bots
+    bot = compare_bots.Bot(path, device)
+    if name == "no spin":
+        hide_spin(bot.model)
+    return bot
+
+
 def calmly(bot, seed):
     """The same network with calmer picking. One per match, because it keeps memory per game."""
     import torch
@@ -319,7 +338,7 @@ def play_part(job):
     for k, name in enumerate(names):
         bot = name.removesuffix(CALM)
         if bot not in _bots:
-            _bots[bot] = compare_bots.Bot(files[bot], device)
+            _bots[bot] = open_bot(bot, files[bot], device)
         players.append(calmly(_bots[bot], 2 * seed + k) if name.endswith(CALM) else _bots[bot])
     return compare_bots.play(*players, games, seed, steps)
 
@@ -328,8 +347,9 @@ def play_all(files, device, games, steps, workers):
     """All matches, with the games of each split over several processes. Returns a line for each."""
     import compare_bots
 
-    parts, left, summary = max(1, games // PART), list(MATCHES), []
+    left, summary = list(MATCHES), []
     for at_once in (min(8, workers), 3, 1):
+        parts = max(1, min(games // PART, 2 * at_once))  # fewer games if they have to be played in turn
         pool = ProcessPoolExecutor(at_once, multiprocessing.get_context("spawn"))
         try:
             jobs = {pair: [pool.submit(play_part, (pair, files, device, games // parts, seed, steps))
@@ -365,7 +385,7 @@ def steering_habit(bot, obs):
     steer = []
     for change in (.5, -.5):
         x = obs.copy()
-        x[:, YAW_RATE] += change / 5.5  # the unit of the observation
+        x[:, SPIN.stop - 1] += change / 5.5  # the unit of the observation
         with torch.inference_mode():
             odds = torch.cat([bot.model(*part.to(bot.device).split(DIMS, -1)).float().softmax(-1).cpu()
                               for part in torch.from_numpy(x).split(4096)])
@@ -447,14 +467,15 @@ def main():
     best = best_plays(bases, shards, folder.parent.with_name(folder.parent.name + "-best") / "gc", args.device)
     print(f"Took {minutes(start)}", flush=True)
 
-    training = {"shifted": [with_labels_of(b, c) for b, c in zip(bases, shards)], "cleaned": shards, "best plays": best}
-    epochs = {"shifted": 1, "cleaned": 1, "best plays": PASSES}
-    bots = {"today's V4": today, "Nexto bot": exact,
-            **{name: home / f"checkpoint_v4_{name.split()[0]}_{code[:4]}_{epochs[name]}.pt" for name in training}}
+    training = {"shifted": [with_labels_of(b, c) for b, c in zip(bases, shards)], "cleaned": shards,
+                "best plays": best, "no spin": best}
+    epochs = {"shifted": 1, "cleaned": 1, "best plays": PASSES, "no spin": PASSES}
+    bots = {"today's V4": today, "Nexto bot": exact, **{
+        name: home / f"checkpoint_v4_{name.replace(' ', '-')}_{code[:4]}_{epochs[name]}.pt" for name in training}}
     if not all(bots[name].exists() for name in training):
         stage("Short training test")
-        for rows in training.values():
-            smoke_test(rows[0], args.device)
+        for name in ("shifted", "cleaned", "best plays"):
+            smoke_test(training[name][0], args.device)
     for name, rows in training.items():
         if bots[name].exists():
             continue
@@ -463,8 +484,10 @@ def main():
             bots[name].with_name(bots[name].name.replace(f"_{n}.pt", f"_{epoch}.pt")).unlink(missing_ok=True)
         stage(f"Training: {name}, {n} pass{'es' if n > 1 else ''}")
         torch.manual_seed(67)  # same first weights and batches as today's V4
-        start = time.monotonic()
-        Optimise(epochs=n, minibatch_size=2048, shards=rows, model=Model(), device=args.device, log_every=500,
+        model, start = Model(), time.monotonic()
+        if name == "no spin":
+            hide_spin(model)
+        Optimise(epochs=n, minibatch_size=2048, shards=rows, model=model, device=args.device, log_every=500,
                  checkpoint_prefix=str(bots[name]).removesuffix(f"_{n}.pt"), label_version="v4")
         print(f"Took {minutes(start)}. Saved next to the data folder.", flush=True)
 
@@ -472,7 +495,7 @@ def main():
     obs = np.concatenate([np.load(f, mmap_mode="r")[::4] for f in sorted(shards[0].path.glob("*.obs.npy"))[:8]]).astype(np.float32)
     obs = obs[(obs[:, 16] > .5) & (obs[:, 2] < .02) & (abs(obs[:, 14]) > .99)][:20000]  # wheels on the flat floor
     print(f"Change in steering when only the bot's own turn rate rises by 1 rad/s, on {len(obs):,} floor rows:")
-    print("\n".join(f"  {name:21s} {steering_habit(compare_bots.Bot(path, args.device), obs):+.2f}"
+    print("\n".join(f"  {name:21s} {steering_habit(open_bot(name, path, args.device), obs):+.2f}"
                     for name, path in bots.items()), flush=True)
     torch.cuda.empty_cache()  # the processes that play need the room
     summary = play_all(bots, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)

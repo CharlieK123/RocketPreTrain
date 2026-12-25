@@ -133,6 +133,7 @@ def play(names, paths, greedy, steps):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--play", nargs=4, metavar=("BLUE", "BLUE_PATH", "ORANGE", "ORANGE_PATH"))
+    p.add_argument("--first", nargs=5, metavar=("BLUE", "BLUE_PATH", "ORANGE", "ORANGE_PATH", "RESULT"), help="Open with this match")
     p.add_argument("--greedy", action="store_true")
     p.add_argument("--steps", type=int, default=0, help="Stop early, for testing only")
     args = p.parse_args()
@@ -147,6 +148,10 @@ def main():
     files, new = find_files(find_data().parent)
     pairs = [*((name + KICKS, "Nexto bot" + KICKS, "") for name in new), *SCORED,
              ("today's V4", "today's V4", ""), ("today's V4", "old V4", ""), ("today's V4", "Nexto bot", ""), ("old V4", "Nexto bot", "")]
+    if args.first:
+        blue, blue_path, orange, orange_path, result = args.first
+        files |= {plain(blue): blue_path, plain(orange): orange_path}
+        pairs.insert(0, (blue, orange, result))
     pairs = [(a, b, result) for a, b, result in pairs if plain(a) in files and plain(b) in files]
     if not pairs:
         sys.exit("No two bots to play against each other.")

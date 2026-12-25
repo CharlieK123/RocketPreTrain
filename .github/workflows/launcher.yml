@@ -60,3 +60,4 @@ jobs:
       - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
         shell: bash
       - run: python remote/test_watch.py
+      - run: python remote/test_equal_training.py

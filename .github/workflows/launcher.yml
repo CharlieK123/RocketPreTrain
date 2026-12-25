@@ -50,7 +50,7 @@ jobs:
       - run: python remote/test_more_shards.py
   viewer:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,3 +61,4 @@ jobs:
         shell: bash
       - run: python remote/test_watch.py
       - run: python remote/test_equal_training.py
+      - run: python remote/test_train_on.py

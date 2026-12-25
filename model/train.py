@@ -18,7 +18,8 @@ def Optimise(
     label_version="v2",
     average=0.0,
     mirror=False,
-    lr=3e-4
+    lr=3e-4,
+    go_on=None
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -29,8 +30,14 @@ def Optimise(
 
     mirror: show a random half of every batch in the mirror, left and right swapped in the inputs
     and the moves. It keeps a long training from learning the games by heart.
+
+    go_on: a checkpoint of an earlier training, which goes on after its last epoch with the same weights,
+    optimiser and running mean. `epochs` counts from the start of that training.
     """
-    for epoch in range(1, epochs + 1):
+    saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
+    first = saved["epoch"]
+
+    for epoch in range(first + 1, epochs + 1):
         path = Path(f"{checkpoint_prefix}_{epoch}.pt")
         if path.exists():
             raise FileExistsError(f"Refusing to overwrite checkpoint: {path}. Use a new checkpoint prefix or move the old run first.")
@@ -70,7 +77,13 @@ def Optimise(
     weights = list(model.parameters())
     mean, updates = [w.detach().clone() for w in weights] if average else [], 0
 
-    for epoch in range(epochs):
+    if go_on:
+        model.load_state_dict(saved["model"])
+        optim.load_state_dict(saved["optimizer"])
+        updates = int(saved["optimizer"]["state"][0]["step"])
+        mean = [saved["average"][name].to(device) for name, _ in model.named_parameters()] if average else []
+
+    for epoch in range(first, epochs):
 
         loader = shards(epoch) if callable(shards) else build_obs_loader(
             shards,

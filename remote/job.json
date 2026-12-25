@@ -1,6 +1,5 @@
 {
-  "id": "004-watch-v4",
-  "about": "Watch the new V4 play itself, then pick other matches",
-  "command": ["remote/watch.py"],
-  "repeat": true
+  "id": "007-human-copies",
+  "about": "Train five copies of human play on the 10 shards, then play them (about 3 hours)",
+  "command": ["remote/clean_shards.py"]
 }

@@ -471,8 +471,11 @@ def play_part(job):
     return compare_bots.play(*players, games, seed, steps)
 
 
-def play_all(matches, files, device, games, steps, workers):
-    """All matches, with the games of each split over several processes. Returns a line for each."""
+def play_all(matches, files, device, games, steps, workers, means=None):
+    """All matches, with the games of each split over several processes. Returns a line for each.
+
+    means: a dict that gets the second bot's mean goal difference of every match.
+    """
     import compare_bots
 
     left, summary = list(matches), []
@@ -491,6 +494,8 @@ def play_all(matches, files, device, games, steps, workers):
                 summary.append(f"{b:16s} v {a:16s} won {(d > 0).sum():3d}, drew {(d == 0).sum():3d}, lost {(d < 0).sum():3d}, "
                                f"goals per game {d.mean():+.2f} (SE {d.std(ddof=1) / len(d) ** .5:.2f}), "
                                f"{quick:+.2f} of it within 6 s of a kick-off")
+                if means is not None:
+                    means[a, b] = d.mean()
                 left.remove((a, b))
                 print(f"  ({minutes(start)})", flush=True)
             return summary

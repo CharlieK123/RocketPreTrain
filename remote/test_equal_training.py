@@ -37,12 +37,15 @@ class TestEqualTraining(unittest.TestCase):
         self.assertIn(f"{people} steady v {nexto} steady won ", done.stdout)
 
     def test_watch_flicks(self):
-        done = self.run_job((1, 2, 3), "watch_flicks.py", "2\n3\nq\n", 3, ())
+        done = self.run_job((1, 2, 3), "watch_flicks.py", "2\n3\n4\nq\n", 4, ())
         self.assertEqual(done.returncode, 0)
         people, nexto = "no spin on time 39M rows", "Nexto bot 15M rows"
-        flicks = people + " lively with flicks and recorded kick-offs"
-        places = [done.stdout.index(f"BLUE = {a}    ORANGE = {b}\n")
-                  for a, b in ((flicks, nexto + " steady"), (people + " steady", nexto + " steady"), (flicks, flicks))]
+        flicks, alone, rules = " lively with flicks and recorded kick-offs", " network alone at temperature 0.5", "our rules (recorded kick-offs and the flick rule)"
+        places = [done.stdout.index(f"BLUE = {a}    ORANGE = {b}\n{words}\n") for a, b, words in (
+            (people + flicks, nexto + flicks, f"FAIR MATCH. Both sides: {rules}."),
+            (people + alone, nexto + alone, "FAIR MATCH. Both sides: the network alone, no rules of ours."),
+            (people + flicks, nexto + " steady", f"NOT A FAIR MATCH. Blue: {rules}. Orange: the steady rule only."),
+            (people + flicks, people + flicks, f"FAIR MATCH. Both sides: {rules}."))]
         self.assertEqual(places, sorted(places))
 
     def test_kick_off_check(self):

@@ -1,9 +1,10 @@
 {
-  "id": "017-watch-155m",
-  "about": "Watch the bot after 155M rows play the Nexto bot. The viewer opens straight away",
+  "id": "019-watch-fair",
+  "about": "Watch the 155M bot play the Nexto bot, with the same rules on both sides",
   "command": [
     "remote/watch_flicks.py"
   ],
+  "repeat": true,
   "beside": {
     "id": "018-fair-scores",
     "about": "Score the 155M bot against the Nexto bot, first with the same rules on both sides, then by the network alone (about 18 minutes). You can watch meanwhile",

@@ -16,12 +16,16 @@ def Optimise(
     log_every=10,
     checkpoint_prefix="checkpoint",
     label_version="v2",
-    average=0.0
+    average=0.0,
+    mirror=False
 ):
     """average: keep a running mean of the weights too, over this share of the steps so far. 0 for none.
 
     The learning rate never falls, so the last weights still jump around with every batch. The
     mean doesn't. It is saved next to them, as "average", and has no effect on the training.
+
+    mirror: show a random half of every batch in the mirror, left and right swapped in the inputs
+    and the moves. It keeps a long training from learning the games by heart.
     """
     for epoch in range(1, epochs + 1):
         path = Path(f"{checkpoint_prefix}_{epoch}.pt")
@@ -55,6 +59,11 @@ def Optimise(
         f"Fused AdamW: {using_cuda}"
     )
 
+    if mirror:
+        from bc_loader import PAD_XY, load_action_table
+        from model.mirror import Mirror
+        in_mirror = Mirror(load_action_table(), PAD_XY, device)
+
     weights = list(model.parameters())
     mean, updates = [w.detach().clone() for w in weights] if average else [], 0
 
@@ -79,9 +88,14 @@ def Optimise(
 
         for step, batch in enumerate(loader):
 
+            objects = batch.objects
             targets = batch.top1
             topk_ids = batch.topk_ids
             topk_probs = batch.soft_target_probs
+
+            if mirror:
+                objects, topk_ids, topk_probs = in_mirror(objects, topk_ids, topk_probs)
+                targets = topk_ids.gather(-1, topk_probs.argmax(-1, keepdim=True)).squeeze(-1)
 
             optim.zero_grad(set_to_none=True)
 
@@ -91,7 +105,7 @@ def Optimise(
                 dtype=torch.bfloat16,
                 enabled=use_bf16
             ):
-                logits = model(*batch.objects)
+                logits = model(*objects)
 
             # FP32 soft cross-entropy
             log_probs = F.log_softmax(logits.float(), dim=-1)

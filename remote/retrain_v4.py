@@ -126,7 +126,7 @@ def compare_with_old(old, shards):
     print(f"Old training rows with the ball direction off by over 15 degrees: {aimed_wrong / rows:.1%}")
 
 
-def smoke_test(shard, device, average=0.0):
+def smoke_test(shard, device, average=0.0, mirror=False):
     """A few real batches through the real training loop, checkpoint and reload."""
     import torch
     from loader import OBJ_LENGTHS, SCHEMA, PreparedShard, _signature
@@ -145,7 +145,7 @@ def smoke_test(shard, device, average=0.0):
             "schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
             "rows": n, "blocks": [block]}))
         Optimise(epochs=1, minibatch_size=2048, shards=[PreparedShard(tiny, n)], model=Model(), device=device,
-                 log_every=2, checkpoint_prefix=str(Path(tmp) / "smoke"), label_version="v4", average=average)
+                 log_every=2, checkpoint_prefix=str(Path(tmp) / "smoke"), label_version="v4", average=average, mirror=mirror)
         saved = torch.load(Path(tmp) / "smoke_1.pt", map_location="cpu", weights_only=True)
         for weights in ("model", "average") if average else ("model",):
             Model().load_state_dict(saved[weights], strict=True)

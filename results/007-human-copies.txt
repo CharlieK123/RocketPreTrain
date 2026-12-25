@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 6399
+seconds: 7014
 
 
 === Checks before anything is written
@@ -283,3 +283,24 @@ Epoch 2 | Step 1,000 | Loss: 3.3813 | Acc: 26.35% | 33,162 samples/s
 Epoch 2 | Step 1,500 | Loss: 3.3757 | Acc: 26.46% | 33,174 samples/s
 Epoch 2 | Step 2,000 | Loss: 3.3700 | Acc: 26.53% | 33,182 samples/s
 Epoch 2 | Step 2,500 | Loss: 3.3647 | Acc: 26.64% | 33,187 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.3595 | Acc: 26.73% | 33,185 samples/s
+Epoch 2 | Step 3,500 | Loss: 3.3560 | Acc: 26.79% | 33,186 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.3524 | Acc: 26.85% | 33,184 samples/s
+Epoch 2 | Step 4,500 | Loss: 3.3494 | Acc: 26.90% | 33,186 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_best-plays_5d25-lead21-mean_2.pt
+Epoch 3 | Step 500 | Loss: 3.3027 | Acc: 27.66% | 33,070 samples/s
+Epoch 3 | Step 1,000 | Loss: 3.2991 | Acc: 27.73% | 33,133 samples/s
+Epoch 3 | Step 1,500 | Loss: 3.2979 | Acc: 27.74% | 33,155 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.2959 | Acc: 27.79% | 33,168 samples/s
+Epoch 3 | Step 2,500 | Loss: 3.2941 | Acc: 27.82% | 33,174 samples/s
+Epoch 3 | Step 3,000 | Loss: 3.2925 | Acc: 27.84% | 33,179 samples/s
+Epoch 3 | Step 3,500 | Loss: 3.2911 | Acc: 27.86% | 33,180 samples/s
+Epoch 3 | Step 4,000 | Loss: 3.2891 | Acc: 27.90% | 33,182 samples/s
+Epoch 3 | Step 4,500 | Loss: 3.2872 | Acc: 27.93% | 33,184 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_best-plays_5d25-lead21-mean_3.pt
+Epoch 4 | Step 500 | Loss: 3.2467 | Acc: 28.60% | 33,138 samples/s
+Epoch 4 | Step 1,000 | Loss: 3.2495 | Acc: 28.55% | 33,167 samples/s
+Epoch 4 | Step 1,500 | Loss: 3.2484 | Acc: 28.56% | 33,178 samples/s
+Epoch 4 | Step 2,000 | Loss: 3.2478 | Acc: 28.57% | 33,184 samples/s
+Epoch 4 | Step 2,500 | Loss: 3.2473 | Acc: 28.59% | 33,184 samples/s
+Epoch 4 | Step 3,000 | Loss: 3.2464 | Acc: 28.61% | 33,181 samples/s

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 11712
+seconds: 12451
 
 
 === Checks before anything is written
@@ -586,3 +586,67 @@ Goal difference per game: -1.46 (95% interval -1.69 to -1.22)
   (3.1 minutes)
 
 V2 labels calm vs Nexto bot: 256 games, won 208, drew 24, lost 24
+Goal difference per game: +2.53 (95% interval +2.25 to +2.81)
+                                           Nexto bot  V2 labels calm
+  goals per game                                1.74            4.27
+    within 6 s of a kick-off                    0.35            0.16
+  ball touches per minute                       19.1           108.3
+  flips per minute                              10.8             2.0
+  clean landings                               90.9%           96.2%
+  time with wheels down                        71.6%           82.6%
+  time driving on walls                         4.0%            7.1%
+  time stuck on roof or side                    0.5%            0.1%
+  average speed (uu/s)                          1273            1267
+  average speed towards ball                     292             396
+  average boost                                   26              48
+  (3.1 minutes)
+
+best plays calm vs Nexto bot: 256 games, won 221, drew 17, lost 18
+Goal difference per game: +3.07 (95% interval +2.78 to +3.36)
+                                           Nexto bot best plays calm
+  goals per game                                2.16            5.22
+    within 6 s of a kick-off                    0.39            0.14
+  ball touches per minute                       14.6            94.3
+  flips per minute                              12.0             3.2
+  clean landings                               90.9%           95.8%
+  time with wheels down                        68.2%           74.4%
+  time driving on walls                         3.9%            5.1%
+  time stuck on roof or side                    0.5%            0.2%
+  average speed (uu/s)                          1306            1294
+  average speed towards ball                     346             536
+  average boost                                   23              35
+  (3.1 minutes)
+
+no spin calm vs Nexto bot: 256 games, won 220, drew 14, lost 22
+Goal difference per game: +2.98 (95% interval +2.68 to +3.30)
+                                           Nexto bot    no spin calm
+  goals per game                                2.09            5.07
+    within 6 s of a kick-off                    0.21            0.25
+  ball touches per minute                       15.7            96.5
+  flips per minute                              12.0             3.8
+  clean landings                               91.5%           85.6%
+  time with wheels down                        68.2%           73.9%
+  time driving on walls                         3.8%            5.4%
+  time stuck on roof or side                    0.5%            0.8%
+  average speed (uu/s)                          1287            1241
+  average speed towards ball                     334             485
+  average boost                                   23              34
+  (3.1 minutes)
+
+no spin calm vs Nexto bot calm: 256 games, won 173, drew 36, lost 47
+Goal difference per game: +1.70 (95% interval +1.39 to +2.02)
+                                      Nexto bot calm    no spin calm
+  goals per game                                2.64            4.35
+    within 6 s of a kick-off                    0.21            0.50
+  ball touches per minute                       25.2            95.7
+  flips per minute                               9.9             3.8
+  clean landings                               93.5%           85.6%
+  time with wheels down                        74.6%           73.3%
+  time driving on walls                         4.1%            5.4%
+  time stuck on roof or side                    0.3%            0.8%
+  average speed (uu/s)                          1323            1243
+  average speed towards ball                     351             495
+  average boost                                   34              34
+  (3.1 minutes)
+
+today's V4 sharp vs today's V4 calm: 256 games, won 24, drew 23, lost 209

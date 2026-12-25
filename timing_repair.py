@@ -1,22 +1,32 @@
-"""Move replay cars on to the moment their row stands for.
+"""Move replay cars and the ball on to the moment their row stands for.
 
 A row of a v2-15hz shard holds the last car bodies the replay had received. They are
 about 1 to 12 ticks old, by a different amount in every row, while live play is always
 up to date. repair() recovers how old each body is, then drives the car on from there
-in RocketSim under the controls labelled for the two rows before.
+in RocketSim under the controls labelled for the two rows before. The ball is a few
+ticks old too, so it moves on by its own age. Moving only the cars puts them about
+2 ticks ahead of the ball.
+
+The player who saved a replay has their own inputs recorded at once, while their car comes
+back from the server 7 to 17 ticks later. Their jump, dodge and boost flags are moved back
+by whole rows to where their car shows them, and so are the labels made from those flags.
+
+A shard's row times can be too short, because the export lost some. If every spacing is short
+by the same share, the bodies' own travel shows it and row_clock() puts it back.
 
 A row never uses its own label or a later state. Placing rows on an even 15 Hz grid uses
-the row spacing (dt) of up to 20 rows either side.
+the row spacing (dt) of up to 20 rows either side, and row_clock() one factor per replay.
 """
 import numpy as np
 import RocketSim as rs
 
 import bc_loader as L
 
-VERSION = 1
+VERSION = 4  # 2: the ball's age too. 3: inputs that were recorded before their car. 4: row times that are too short
 CARS = (10, 36)
 MAX_ROLL = 16  # ticks, two decisions
 AGES = np.arange(0, 16, .25)
+FLAGS = slice(19, 23)  # of a car's 26 columns: jump, dodge and double-jump counters, boost flag
 
 
 def frame_ticks(dt):
@@ -32,7 +42,10 @@ def frame_ticks(dt):
 
 def row_offsets(dt, window=20):
     """Ticks from the frame each row shows to the row's place on the even 15 Hz grid."""
-    behind = np.arange(len(dt)) * 8 - np.cumsum(dt) * 120
+    spacing = dt[(dt > 0) & (dt < .2)] * 120
+    step = spacing.mean() if len(spacing) else 8  # 8, unless every time is off by the same share
+    step = 8 if abs(step - 8) < .08 else step
+    behind = np.arange(len(dt)) * step - np.cumsum(dt) * 120
     near = np.lib.stride_tricks.sliding_window_view(np.pad(behind, window, mode="edge"), 2 * window + 1)
     return np.clip(behind - near.min(1), 0, 8)
 
@@ -49,29 +62,105 @@ def travel_ticks(car):
     return np.r_[0, arc / np.maximum(mean, 1) * 120], np.r_[False, (mean > 300) & (chord < 450) & (cos > .7)]
 
 
-def body_ages(car, dt, frame, sigma=.45):
+def clock_factor(rows):
+    """Time that really passed between rows, over the time stored. 1.00 when the clock is right.
+
+    The real time is each body's arc length over speed from one of its updates to the next.
+    """
+    now, passed, stored = np.cumsum(rows[:, 69].astype(np.float64)) * 120, 0, 0
+    for x in (rows[:, :9], rows[:, 10:28], rows[:, 36:54]):
+        new = np.flatnonzero(np.r_[True, (x[1:] != x[:-1]).any(1)])
+        ticks, trusted = travel_ticks(x[new].astype(np.float64))
+        gap = np.diff(now[new], prepend=now[0])
+        trusted &= (gap > 0) & (gap < 30)
+        passed += ticks[trusted].sum()
+        stored += gap[trusted].sum()
+    return passed / stored / .999 if stored > 5000 else 1.
+
+
+def row_clock(rows, check=1200):
+    """Seconds between rows, corrected if one factor explains the motion better than the stored times.
+
+    It does when every spacing is short by the same share. Time lost with single frames does
+    not fit one factor, and does little harm to the ages, so those times stay as stored.
+    """
+    dt, factor = rows[:, 69].astype(np.float64), clock_factor(rows)
+    if abs(factor - 1) < .012:
+        return dt
+    moving = np.convolve(np.linalg.norm(rows[:, 3:6], axis=1) > 3000, np.ones(check), "valid")
+    s = slice(int(moving.argmax()), int(moving.argmax()) + check)
+    ball, frame = rows[s, :9].astype(np.float64), frame_ticks(dt)
+    fit = [body_ages(ball, dt[s] * f, frame * f, frame * f, fit=True)[1] for f in (1, factor)]
+    return dt * factor if fit[1] > fit[0] + .02 else dt
+
+
+def body_ages(car, dt, frame, oldest=16, sigma=.45, fit=False):
     """Ticks from each stored body to the frame its row shows.
 
     A forward filter over possible ages. Distance over speed gives the time between two
-    bodies, and a new body cannot be older than the frame the previous row showed.
+    bodies, and a new body cannot be older than the frame the previous row showed, or
+    than oldest ticks. fit=True also returns how well the times suit the motion (mean log
+    likelihood per new body).
     """
     now = np.cumsum(dt) * 120
     same = np.r_[False, (car[1:, :18] == car[:-1, :18]).all(1)]
     ticks, trusted = travel_ticks(car)
     p = (AGES < 2 * frame) + 1e-6
     p = p / p.sum()
-    seen, out = now[0], np.empty(len(car))
+    seen, out, score, scored = now[0], np.empty(len(car)), 0, 0
     out[0] = p @ AGES
     for t in range(1, len(car)):
         if not same[t]:
-            q = (AGES < now[t] - now[t - 1] + .25) + 1e-6
+            q = (AGES < min(now[t] - now[t - 1], oldest) + .25) + 1e-6
             if trusted[t]:
                 expected = AGES + (now[t] - seen) - ticks[t]
                 z = (AGES[:, None] - expected[None]) / (sigma + .03 * ticks[t])
-                q = q * ((np.exp(-.5 * z ** 2) + 2e-3) @ p)
+                q = q / q.sum() * ((np.exp(-.5 * z ** 2) + 2e-3) @ p)
+                score, scored = score + np.log(q.sum() / (sigma + .03 * ticks[t])), scored + 1
             p, seen = q / q.sum(), now[t]
         out[t] = min(now[t] - seen + p @ AGES, 24)
-    return out
+    return (out, score / max(scored, 1)) if fit else out
+
+
+def input_lead(car, dt, age):
+    """Ticks by which a player's inputs run ahead of their car: 0, or 7 to 17 for the player who saved the replay.
+
+    From take-offs: the row where the jump counter goes up, against the moment the car's
+    height says it left the floor. The two kinds of player never overlap (252 checked).
+    """
+    now, count = np.cumsum(dt) * 120, np.round(car[:, 19])
+    new = np.r_[True, (car[1:, :18] != car[:-1, :18]).any(1)]
+    found = []
+    for i in np.flatnonzero((np.diff(count) > 0) & (count[1:] % 2 == 1)) + 1:
+        if i < 3 or i > len(car) - 5 or (car[i - 2:i, 2] > 18.5).any() or car[i - 1, 17] < .99:
+            continue
+        up = next((j for j in range(i, i + 4) if new[j] and car[j, 5] > 2000), None)
+        if up is not None and 0 < car[up, 2] - 17 < 90:
+            # A held jump leaves at 292 uu/s and gains 808 uu/s2.
+            air = (np.sqrt(292 ** 2 + 1616 * (car[up, 2] - 17)) - 292) / 808 * 120
+            found.append(now[up] - age[up] - air - now[i])
+    lead = np.median(found) + 5 if len(found) >= 3 else 0
+    return float(lead) if lead > 3.5 else 0.
+
+
+def later(x, n):
+    """Rows [T,...] moved n rows later."""
+    return np.concatenate((np.repeat(x[:1], n, 0), x[:-n])) if n else x
+
+
+def label_rows(ids, table, n):
+    """How many rows back each label must come from when the inputs of its player ran n rows early.
+
+    Only labels that press jump or change the boost come from the flags. The rest were
+    read off the car's motion, and stay.
+    """
+    if not n:
+        return np.zeros(len(ids), np.int8)
+    u = np.where((ids < 279)[:, None], table[np.minimum(ids, 278)], 0)
+    old = later(u, n)
+    moved = (u[:, 5] > .5) | (old[:, 5] > .5) | (u[:, 6] != old[:, 6])
+    moved[:n] = False
+    return np.where(moved & (later(ids, n) < 279), n, 0).astype(np.int8)
 
 
 def coast(car, ticks):
@@ -131,20 +220,23 @@ class Roller:
                      s.rot_mat.as_numpy().reshape(-1)]
 
 
-def repair(rows, controls, mechanics, rollers):
+def repair(rows, controls, mechanics, rollers, dt=None):
     """One replay's rows [T,70], in true orientation, with each car (and the ball) brought up to date.
 
     controls [T,2,8] are the labelled inputs, mechanics and rollers one Reconstructor
-    output and one Roller per car.
+    output and one Roller per car. dt: row_clock(rows), if known.
     """
     a = np.asarray(rows, np.float64)
     out = a.copy()
     if len(a) < 3:
         return out.astype(np.float32)
-    dt, frame, offset = a[:, 69], frame_ticks(a[:, 69]), row_offsets(a[:, 69])
-    s = offset / 120
+    dt, offset = row_clock(a) if dt is None else dt, row_offsets(a[:, 69])
+    frame = frame_ticks(dt)
+    s = (body_ages(a[:, :9], dt, frame, frame) + offset) / 120  # every frame has a new ball
+    fall = 650 * s * (a[:, 2] > 100)
     out[:, :3] += a[:, 3:6] / 10 * s[:, None]
-    out[:, 2] = np.maximum(out[:, 2] - 325 * s * s * (a[:, 2] > 100), 92.75)
+    out[:, 2] = np.maximum(out[:, 2] - fall * s / 2, 92.75)
+    out[:, 5] -= fall * 10
     for k, o in enumerate(CARS):
         car, m = a[:, o:o + 26], mechanics[k]
         age = body_ages(car, dt, frame) + offset
@@ -168,7 +260,8 @@ _tools = None
 
 
 def fix_replays(job):
-    """Worker: whole replays in, repaired rows and mechanics [n,60] out, both FP16.
+    """Worker: whole replays in. Repaired rows and mechanics [n,60] out, both FP16, and how many
+    rows back each label must come from [n,2].
 
     job: stored rows [n,70], labelled action ids [n,2] (above 278 means no label) and each
     replay's (length, car bodies, events). Rows come back in the shards' own orientation
@@ -181,23 +274,32 @@ def fix_replays(job):
     reconstruct, rollers, table = _tools
     stored, ids, replays = job
     rows, mechanics = np.empty_like(stored), np.empty((len(stored), 60), np.float16)
+    back = np.zeros((len(stored), 2), np.int8)
     start = 0
     for length, bodies, events in replays:
         s = slice(start, start + length)
         a = L.fix_orientation(stored[s].astype(np.float32))
         handbrake = L.handbrakes(a, events)
+        label, dt = ids[s].copy(), row_clock(a)
+        frame = frame_ticks(dt)
+        for k, o in enumerate(CARS):
+            n = round(input_lead(a[:, o:o + 26].astype(np.float64), dt, body_ages(a[:, o:o + 26], dt, frame)) / 8)
+            a[:, o:o + 26][:, FLAGS] = later(a[:, o:o + 26][:, FLAGS], n)
+            handbrake[:, k] = later(handbrake[:, k], n)
+            back[s, k] = label_rows(label[:, k], table, n)
+            label[:, k] = label[np.arange(length) - back[s, k], k]
         pair = []
         for b in bodies:
             name = reconstruct.templates.get(b, "OCTANE")
             if name not in rollers:
                 rollers[name] = Roller(getattr(rs.CarConfig, name))
             pair.append(rollers[name])
-        fixed = repair(a, controls(table, ids[s], handbrake), reconstruct(a, bodies)[:2], pair)
+        fixed = repair(a, controls(table, label, handbrake), reconstruct(a, bodies)[:2], pair, dt)
         rows[s] = L.fix_orientation(fixed)  # its own inverse
         fixed = L.fix_orientation(rows[s].astype(np.float32))
         mechanics[s] = np.column_stack(reconstruct(fixed, bodies, handbrake=handbrake))
         start += length
-    return rows, mechanics
+    return rows, mechanics, back
 
 
 def controls(table, ids, handbrake):

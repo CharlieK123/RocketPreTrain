@@ -1,0 +1,63 @@
+"""Run clean_shards.py end to end on a small simulated copy of the PC, on the CPU."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from test_retrain import TestRetrain, drive, hashes, write_shard
+
+
+def make_late(raw):
+    """Put every body back to where it was 0 to 8 ticks earlier, as a replay shows it."""
+    rows, rng = raw.astype(np.float64), np.random.default_rng(2)
+    for o in (0, 10, 36):
+        rows[:, o:o + 3] -= rows[:, o + 3:o + 6] / 10 * rng.uniform(0, 8, (len(rows), 1)) / 120
+    return rows.astype("<f2")
+
+
+def make_pc(root):
+    import torch
+    import bc_loader as L
+    import loader
+    from main import Model
+    from v4_targets import build_overlay
+
+    data = root / "RocketPreTrain/data"
+    L.init_sim()
+    label, meta, side = write_shard(data, make_late(drive(0)))
+    row = {"name": side["source_shard"], **{k: side[k] for k in ("rows", "valid_rows", "payload_digest")}}
+    build_overlay(loader._prepare_one(data, "gc", 0, loader.BLOCK_ROWS), label, meta, row, "c" * 64, [])
+    torch.save({"epoch": 1, "model": Model().state_dict(), "idm_version": "v4"},
+               data.parent / "checkpoint_v4_orientfix_1.pt")
+    exact = root / "checkpoints/nexto_exact/epoch_001.pt"
+    exact.parent.mkdir(parents=True)
+    torch.save({"epoch": 1, "model": Model(action_space=90).state_dict(),
+                "action_table": torch.from_numpy(L.load_action_table()[:90])}, exact)
+
+
+class TestCleanShards(unittest.TestCase):
+    run_job = TestRetrain.run_job
+
+    def test_whole_job(self):
+        args = "--device", "cpu", "--shards", "1", "--games", "64", "--steps", "6", "--workers", "2"
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp) / "RocketPreTrain"
+            make_pc(root)
+            before = hashes(root)
+            out = self.run_job(root, "clean_shards.py", args)
+            self.assertNotIn("Traceback", out)
+            for text in (": NOT FLIPPED", "Kept ", "Training: shifted, 1 pass", "Training: cleaned, 1 pass",
+                         "Training: best plays, 4 passes"):
+                self.assertIn(text, out)
+            self.assertEqual(out.split("=== Summary")[1].count("goals per game"), 10)
+            after = hashes(root)
+            self.assertEqual({k: after[k] for k in before}, before)  # nothing old was touched
+            # Running it again reuses the finished work.
+            self.assertNotIn("Training: ", self.run_job(root, "clean_shards.py", args))
+            self.assertEqual(hashes(root), after)
+
+
+del TestRetrain  # its own tests belong to its own file
+if __name__ == "__main__":
+    unittest.main()

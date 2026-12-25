@@ -1,0 +1,123 @@
+"""Calmer play from the same move odds. No retraining: it only changes how a move is picked.
+
+A bot that copies people spreads its odds over many moves, because people differ. Drawing one
+move at random every decision then makes the wheel shake and the jumps come at odd moments.
+Here the wheel, throttle and air axes are the average of the odds, boost and slide are drawn
+with sharpened odds at the bot's own overall rate, and a jump or dodge is pressed once its
+odds have added up over a few decisions, so it comes when the bot was most sure of it.
+
+    python calm.py checkpoint_v4_orientfix_1.pt nexto_exact/epoch_001.pt --games 64
+"""
+import numpy as np
+
+CONTACT, HAS_FLIP, JUMPING = 16, 17, 18  # of the 234 inputs
+BALL = slice(48, 54)  # ball position and speed relative to the car
+
+
+class Calm:
+    """Turns one bot's move odds into controls. Keeps a little memory per game, so use one per bot."""
+
+    def __init__(self, table, fire=.7, keep=.8, power=2., seed=0):
+        """fire: summed odds at which a jump or dodge is pressed. keep: share of the sum carried to the
+        next decision. power: how much boost and slide odds are sharpened."""
+        self.table = np.asarray(table, np.float32)
+        self.jumps = self.table[:, 5] > .5
+        self.fire, self.keep, self.power = fire, keep, power
+        self.rng, self.rate, self.sum = np.random.default_rng(seed), {}, None
+
+    def button(self, odds, name):
+        """Drawn with sharpened odds, rescaled so that the button is used as often as the bot asks for."""
+        sharp = odds ** self.power
+        a, b = self.rate.get(name, (0., 0.))
+        self.rate[name] = a, b = a + odds.mean(), b + sharp.mean()
+        return self.rng.random(len(odds)) < np.clip(sharp * a / max(b, 1e-9), 0, .98)
+
+    def __call__(self, odds, contact, has_flip, jumping, restart):
+        """odds [n, moves], the car's flags [n] and whether each game has just restarted. Returns controls [n, 8]."""
+        n, table, jumps = len(odds), self.table, self.jumps
+        odds = np.asarray(odds, np.float64)
+        if self.sum is None or self.sum.shape[1] != n:
+            self.sum, self.held, self.queued, self.way = np.zeros((2, n)), np.zeros(n, bool), np.zeros(n, bool), np.zeros((n, 3))
+        self.sum[:, restart], self.held[restart] = 0, False
+        self.queued[restart | contact] = False
+
+        # Everything but the jump button: the average over the moves that fit the buttons drawn.
+        calm = odds * ~jumps
+        calm /= np.maximum(calm.sum(1, keepdims=True), 1e-9)
+        u = np.zeros((n, 8), np.float32)
+        u[:, 6] = self.button(calm[:, table[:, 6] > .5].sum(1), "boost")
+        u[:, 7] = self.button(calm[:, table[:, 7] > .5].sum(1), "slide") & contact
+        same_slide = (table[None, :, 7] > .5) == (u[:, 7:] > .5)
+        w = calm * ((table[None, :, 6] > .5) == (u[:, 6:7] > .5)) * np.where(same_slide, 1, 1e-3)
+        u[:, :5] = w / np.maximum(w.sum(1, keepdims=True), 1e-12) @ table[:, :5]
+        u[u[:, 6] > .5, 0] = 1
+
+        # Jump and dodge: press when the odds have added up.
+        press = odds[:, jumps].sum(1)
+        may = np.stack([contact, has_flip & ~contact & ~jumping])
+        self.sum = (self.sum * self.keep - np.log(np.clip(1 - press, .01, 1))) * may
+        take_off, dodge = self.sum >= self.fire
+        self.sum[:, take_off | dodge] = 0
+        pick = (np.log(odds[:, jumps] + 1e-12) + self.rng.gumbel(size=(n, jumps.sum()))).argmax(1)
+        way = table[jumps][pick, 2:5].astype(np.float64)
+        air = has_flip & ~contact
+        luck = self.rng.random((2, n))
+        early = (luck[0] < press) & air & jumping & (np.abs(way).max(1) > .45) & ~self.held
+        hold = (luck[1] < press) & jumping & self.held
+        due = self.queued & air
+        way[due] = self.way[due]
+        dodge = dodge | early | due
+        wait = dodge & self.held  # the button must come up before it can be pressed again
+        self.queued, self.way = wait.copy(), way
+        dodge, hold = dodge & ~wait, hold & ~wait
+        u[:, 5] = take_off | dodge | hold
+        u[dodge, 2:5] = way[dodge]
+        u[dodge & (np.abs(way[:, [0, 2]]).max(1) > .45), 3] = 0
+        self.held = u[:, 5] > .5
+        return u
+
+
+def restarted(obs):
+    """A kick-off is about to start: own car and ball both still, ball in the middle."""
+    still = (np.abs(obs[:, 3:6]).max(1) < 1e-3) & (np.abs(obs[:, 51:54]).max(1) < 1e-3)
+    return still & (np.abs(obs[:, 0]) < .55) & (np.abs(obs[:, 1]) > .3)
+
+
+def main():
+    import argparse
+    import time
+    from pathlib import Path
+
+    import torch
+
+    import compare_bots
+    from nexto_bc import DIMS
+
+    class CalmBot(compare_bots.Bot):
+        def __init__(self, path, device):
+            super().__init__(path, device)
+            self.calm = Calm(self.table)
+
+        @torch.inference_mode()
+        def act(self, obs):
+            odds = self.model(*torch.from_numpy(obs).to(self.device).split(DIMS, -1)).float().softmax(-1).cpu().numpy()
+            return self.calm(odds, obs[:, CONTACT] > .5, obs[:, HAS_FLIP] > .5, obs[:, JUMPING] > .5, restarted(obs))
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("bot")
+    p.add_argument("other")
+    p.add_argument("--games", type=int, default=64)
+    p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    a = p.parse_args()
+    names = [f"{Path(x).stem[-9:]} {how}" for x in (a.bot, a.other) for how in ("drawn", "calm")]
+    make = [lambda: compare_bots.Bot(a.bot, a.device), lambda: CalmBot(a.bot, a.device),
+            lambda: compare_bots.Bot(a.other, a.device), lambda: CalmBot(a.other, a.device)]
+    for i, j in ((0, 1), (2, 1), (2, 0), (3, 1)):
+        start = time.monotonic()
+        goals, stats = compare_bots.play(make[i](), make[j](), a.games)
+        compare_bots.report([names[i], names[j]], goals, stats)
+        print(f"{time.monotonic() - start:.0f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

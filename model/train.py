@@ -22,7 +22,8 @@ def Optimise(
     lr=3e-4,
     go_on=None,
     rate=None,
-    muon=False
+    muon=False,
+    about=None
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -41,6 +42,8 @@ def Optimise(
 
     muon: Muon for all weight matrices, AdamW only for biases and scales (model/muon.py). It wants a higher lr that
     falls: small networks were best with one that starts at 1e-2 and ends at a fiftieth of that.
+
+    about: a dictionary that goes into every checkpoint as well, for what else the bot needs in play.
     """
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
@@ -187,7 +190,8 @@ def Optimise(
             "epoch": epoch + 1,
             "model": model.state_dict(),
             "optimizer": optim.state_dict(),
-            "idm_version": label_version
+            "idm_version": label_version,
+            **(about or {})
         }
         if average:
             names = (name for name, _ in model.named_parameters())

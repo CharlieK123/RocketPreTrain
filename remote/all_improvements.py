@@ -1,0 +1,304 @@
+"""One bot with every improvement that has held so far, taught as much as the last one, against the longest trained Nexto bot.
+
+It sees the same ten shards and as many rows as "no spin on time 39M rows" of job 012: the best quarter of the plays,
+STEPS steps of 2,048 rows, the same network, and the running mean of its weights plays. What is new won its matches with
+small bots, each in at least two trainings:
+
+  labels      jumps and flips are pressed in the row where the car's body shows them (on_time.py)
+  flips       those at the ball are also shown at their exact moment, found by playing them again in the simulator (flips.py)
+  kick-offs   in place of the replays' own, the run-ups of people that win the ball, driven again in the simulator
+              (learned_kick_offs.py)
+  the ball    the network is given where the ball is going, and how the moment looks from the field (model/sight.py)
+  boost       in training the bot is told which full tank the person picks up within the next 3 seconds. That is only
+              known from later rows. So in play a small network draws what a person would now go for, taught by the same
+              ten shards (tanks.py)
+  optimiser   Muon with a falling rate, which learns more from the same rows (model/muon.py)
+
+None of it is a rule for what to do in a match. The viewer opens as soon as the bot is trained. With --scores, for a
+second window, this waits for the training and then plays the matches: against the Nexto bot and its predecessor by the
+network alone, one draw from its odds 15 times a second, which is the score that counts, and once with our kick-off
+recordings and flick rule on both sides.
+
+Every quarter of the training leaves a checkpoint. It can be stopped at any time: run again, it goes on after the last
+one, and plays no match twice. Nothing is downloaded. Of its own checkpoints it deletes those in the middle.
+
+With --all it learns from every shard that is here but one, PASSES times over their best plays, in the same way. That
+takes a night. It leaves a checkpoint every quarter of a pass and keeps those after each pass, and the second window
+plays each of them against the Nexto bot. So the night shows whether the bot still gets better.
+"""
+import argparse
+import itertools
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from pathlib import Path
+
+import numpy as np
+
+import clean_shards as C
+import learned_kick_offs
+from equal_training import BATCH, line_up, rows_seen
+from every_play import KEPT, TOP, Plays
+from prepare_shards import FOLDER, free_memory
+from tanks import HIT
+
+NAME = "all improvements"
+SHARDS = 10  # it learns from the first ten, as its predecessor, and is checked on the next one
+STEPS, PIECES = 18948, 4  # as many steps as its predecessor. With --all PIECES are those of a pass
+PASSES, FEWEST = 6, 50  # with --all. With fewer shards the night is better spent on something else
+KICK_OFFS, MORE_KICK_OFFS = 130_000, 500_000  # rows of them. There are about 260,000 different ones
+RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
+PATIENCE = 180  # seconds without a sign of life of the training after which the second window gives up
+HERE = Path(__file__).resolve().parent
+
+
+class Lessons(Plays):
+    """The shards' best plays as the bot sees them: told of full tanks, its own turning, the clock and the score hidden. Where a
+    replay's cars are still on their way to a kick-off ball, about 8% of the rows, it sees the learned kick-offs instead."""
+
+    def __init__(self, folders, device, rows=KICK_OFFS):
+        super().__init__(folders, best=True, plans=(True, False), air=False, device=device)
+        driven = learned_kick_offs.rows(rows)
+        n = len(driven["move"])
+        sure = np.repeat(np.eye(1, TOP), n, 0)  # one move that has all the odds
+        self.driven = [driven["inputs"][:, KEPT].astype(np.float16), (sure * driven["move"][:, None]).astype(np.int16), sure.astype(np.float16),
+                       np.full(n, -1, np.int8), np.full(n, -1), np.full(n, .75, np.float16)]
+        self.rng = np.random.default_rng(67)
+
+    def read(self, folder, a):
+        rows = super().read(folder, a)
+        old = np.flatnonzero(rows[0][:, HIT] < .5)
+        new = self.rng.integers(len(self.driven[0]), size=len(old))
+        for values, driven in zip(rows, self.driven):
+            values[old] = driven[new]
+        return rows
+
+
+def lessons(plays, steps):
+    """So many batches for each epoch, whatever the number of plays: pass after pass, each in an order of its own."""
+    return lambda epoch: itertools.islice(itertools.chain.from_iterable(plays(100 * epoch + k) for k in itertools.count()), steps)
+
+
+def new_network(plays, device):
+    """The network before its training. It has seen 200,000 rows to know what is usual."""
+    import torch
+    from bc_loader import PAD_XY, load_action_table
+    from main import Model
+    from model.mirror import Mirror
+
+    torch.manual_seed(67)
+    mirror = Mirror(load_action_table(), PAD_XY, device)
+    rows = [torch.cat(mirror(b.objects, b.topk_ids, b.soft_target_probs)[0], 1) for b in itertools.islice(plays(0), 100)]
+    return Model(sight=True).to(device).scale_to(torch.cat(rows))
+
+
+def foresight(path, batches):
+    """How well a bot foresees what people do: its loss, and how often its likeliest move is theirs."""
+    import torch
+    from model.light import network_of
+
+    batches = list(batches)
+    device = batches[0].top1.device
+    weights = torch.load(path, map_location="cpu", weights_only=True)["average"]
+    model = network_of(weights)
+    model.load_state_dict(weights)
+    model.to(device).eval()
+    loss = same = 0
+    with torch.inference_mode():
+        for batch in batches:
+            odds = model(*batch.objects).float().log_softmax(-1)
+            loss -= float((batch.soft_target_probs * odds.gather(-1, batch.topk_ids)).sum())
+            same += int((odds.argmax(-1) == batch.top1).sum())
+    rows = sum(len(batch.top1) for batch in batches)
+    return loss / rows, same / rows
+
+
+def try_out(train, plays, muon, steps):
+    """The first steps, saved and loaded again. Returns the seconds a step takes."""
+    import torch
+    from model.light import network_of
+
+    batches = list(itertools.islice(plays(0), steps))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        train(1, lambda epoch: batches[:5], f"{tmp}/first", muon)  # the first steps on a graphics card take longer
+        start = time.perf_counter()
+        train(1, lambda epoch: batches, f"{tmp}/try", muon, log_every=20)
+        took = time.perf_counter() - start
+        saved = torch.load(f"{tmp}/try_1.pt", map_location="cpu", weights_only=True)
+    for weights in saved["model"], saved["average"]:
+        network_of(weights).load_state_dict(weights)
+        if not all(torch.isfinite(v).all() for v in weights.values()):
+            raise FloatingPointError("the short training test gave weights that aren't numbers")
+    return took / len(batches)
+
+
+def ready(args, data, last):
+    """The shards that it learns from, prepared. A training that goes on keeps those that it began with."""
+    wanted = [] if args.all else ["--only", *map(str, range(args.shards + 1))]
+    failed = subprocess.run([sys.executable, str(HERE / "prepare_shards.py"), "--device", args.device, *wanted]).returncode
+    if not args.all:
+        if failed:
+            C.stop("not all of the shards could be prepared. A double-click tries it again.")
+        return list(range(args.shards))
+    there = sorted(int(f.name[6:]) for f in (data / FOLDER).glob("shard_*[0-9]"))
+    shards = last.get("shards") or [i for i in there if i != args.shards]
+    if args.shards not in there or len(shards) < args.fewest:
+        C.stop(f"{len(there)} shards are ready. It needs {args.fewest} to learn from, and shard {args.shards} to check it.")
+    return shards
+
+
+def train(args, data, prefix, paths):
+    """From the shards to the last of the checkpoints."""
+    import torch
+    from model.train import Optimise
+    from same_training import falling
+    from tanks import STEPS as TANK_STEPS, Trips, learn
+
+    C.stage("Checks before anything is written")
+    if args.device == "cuda" and not torch.cuda.is_available():
+        C.stop("PyTorch cannot see the GPU.")
+    print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. This needs about {31 if args.all else 4} GB of the disk.\n"
+          + ("It takes about 8 hours. To stop, close the windows: the next double-click goes on where it was." if args.all
+             else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
+    done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
+    last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
+
+    shards = ready(args, data, last)
+    folders, new_games = [data / FOLDER / f"shard_{i:05d}" for i in shards], [data / FOLDER / f"shard_{args.shards:05d}"]
+    steps = args.lessons or (args.passes * Plays(folders, best=True).rows // BATCH if args.all else STEPS)
+    C.stage("Kick-offs: the run-ups that win the ball drive against each other in the simulator")
+    plays = Lessons(folders, args.device, min(MORE_KICK_OFFS if args.all else KICK_OFFS, steps * BATCH))
+    print(f"{plays.rows:,} best plays from {len(folders)} shards.", flush=True)
+    if last:
+        tanks, muon = last["tanks"], "matrices" in last["optimizer"]["param_groups"][0]
+    else:
+        C.stage("Full boost tanks: a small network learns when people go for one")
+        net = learn(Trips(folders, args.device), Trips(new_games, args.device), args.device, min(TANK_STEPS, steps))
+        tanks, muon = {name: v.cpu() for name, v in net.state_dict().items()}, True
+
+    def run(epochs, batches, to, muon, go_on=None, log_every=1000):
+        Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device), device=args.device, log_every=log_every,
+                 checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon,
+                 lr=RATE if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})})
+
+    C.stage("Short training test")
+    few = min(40, steps)
+    try:
+        took = try_out(run, plays, muon, few)
+    except Exception:
+        if done:
+            raise
+        traceback.print_exc()
+        print("Muon doesn't run here, so the training goes on with AdamW, as before.", flush=True)
+        muon = False
+        took = try_out(run, plays, muon, few)
+    size = steps // len(paths)
+    C.stage(f"Training: {NAME}, {steps:,} steps of {BATCH:,} rows, about {(len(paths) - done) * size * took / 60:.0f} minutes")
+    check = Plays(new_games, best=True, plans=(True, False), air=False, device=args.device)
+    for n in range(done, len(paths)):
+        start = time.monotonic()
+        run(n + 1, lessons(plays, size), prefix, muon, go_on=paths[n - 1] if n else None)
+        loss, same = foresight(paths[n], itertools.islice(check(0), 64))
+        print(f"{n + 1} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
+              f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time.", flush=True)
+        if n and (not args.all or n % PIECES):
+            paths[n - 1].unlink()
+
+
+def show_life(file):
+    """Touch a file every few seconds for as long as this program runs, for the second window."""
+    def beat():
+        while True:
+            file.touch()
+            time.sleep(5)
+    threading.Thread(target=beat, daemon=True).start()
+
+
+def wait_for(checkpoint, alive):
+    """Until the other window has got that far, or has finished. It may start later than this one."""
+    if not checkpoint.exists():
+        print("The training runs in the other window. The matches start by themselves. Please leave this window open.", flush=True)
+    start = time.time()
+    while not checkpoint.exists():
+        if time.time() - max(start, alive.stat().st_mtime if alive.exists() else 0) > PATIENCE:
+            C.stop("the training in the other window isn't running. The next double-click goes on where it was.")
+        time.sleep(2)
+
+
+def title(path):
+    """A bot of this file by a name that says what it learned from."""
+    import torch
+    shards = torch.load(path, map_location="cpu", weights_only=True).get("shards")
+    return f"{NAME}{f' {len(shards)} shards' if shards else ''} {rows_seen(path) / 1e6:.0f}M rows"
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--all", action="store_true", help="Learn from all shards but one, for a night, instead of from the first ten")
+    p.add_argument("--scores", action="store_true", help="No training and no viewer: wait for the bot, then play its matches")
+    p.add_argument("--passes", type=int, default=PASSES, help="With --all: how many times it sees the best plays")
+    p.add_argument("--fewest", type=int, default=FEWEST, help="With --all: how many shards it needs")
+    p.add_argument("--shards", type=int, default=SHARDS, help="It learns from the shards before this one, or with --all from all others. This one checks it")
+    p.add_argument("--lessons", type=int, default=0, help="Steps of the training, for testing only")
+    p.add_argument("--games", type=int, default=256)
+    p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
+    p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
+    p.add_argument("--device", default="cuda")
+    args = p.parse_args()
+
+    from retrain_v4 import find_data
+
+    C.stage("Rows the older bots learned from, repeats included")
+    data = find_data()
+    home = data.parent
+    files, _ = line_up()
+    nexto = [name for name in files if name.startswith("Nexto bot")][-1]
+    before = next((name for name, path in files.items() if name.startswith("no spin on time") and path.stem.endswith(f"_{C.PASSES}")), None)
+    if not before:
+        C.stop("the bot that this one is compared with is missing (no spin on time after 4 passes, job 007).")
+
+    def checkpoints(what, count):
+        return [home / f"checkpoint_v4_{NAME.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
+
+    paths = checkpoints("all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
+    ten = checkpoints(args.shards, PIECES)[-1]
+    if args.all and ten.exists():
+        before = title(ten)
+        files[before] = ten
+    alive = home / "all_improvements.alive"
+
+    def bouts(new):
+        return [(nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS), (before + C.COOL, new + C.COOL)]  # before v nexto: job 018
+
+    if args.scores:
+        import compare_bots
+        results = []
+        for path in paths[PIECES - 1::PIECES]:  # after each pass, and without --all only at the end
+            wait_for(path, alive)
+            new = title(path)
+            files[new] = path
+            book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
+            results += [r["line"] for r in book.play(bouts(new)[:None if path == paths[-1] else 1], args.games)]
+            print("\n" + "\n".join(results), flush=True)
+        C.stage("Summary")
+        print("\n".join(results), flush=True)
+        return
+
+    show_life(alive)
+    if not paths[-1].exists():
+        train(args, data, str(paths[-1]).removesuffix(f"_{len(paths)}.pt"), paths)
+    C.stage("The viewer")
+    new = title(paths[-1])
+    files[new] = paths[-1]
+    pairs = [*bouts(new), (nexto + C.STEADY, new + C.STEADY)]
+    first = [x for theirs, ours in pairs for x in ("--first", ours, str(files[C.plain(ours)]), theirs, str(files[C.plain(theirs)]), "")]
+    subprocess.run([sys.executable, str(HERE / "watch.py"), "--steps", str(args.steps), *first], check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -10,6 +10,8 @@ import RocketSim as rs
 
 import bc_loader as L
 import timing_repair as T
+from flips import exact
+from on_time import on_time
 from model.observation import ANG_SCALE, GOALS, POS_DIV, POS_SCALE, VEL_SCALE
 
 K = L.K
@@ -451,6 +453,18 @@ def how_good(value, gain):
 
 GAMES = 25  # that are worked on together. Their rows fit in the processor's cache
 TOP, BEST = 12, .5  # as in every_play.py: moves of a label that stay, and from which rank on a play is kept
+NEAR, HIGH, PUSH = 400, 25, .7  # flips that flips.exact plays again: units to the ball, the car's height, and how hard it is pushed
+
+
+def flips_at_the_ball(car, ball, dt, start):
+    """The last rows before a flip pushes the car, near the ball. car [n, 26] with its counters from on_time.py."""
+    f = np.flatnonzero((np.diff(car[:, 20]) > 0) & (car[1:, 20] % 2 == 1))
+    f = f[(f > start[f]) & (f + 3 < len(car))]
+    f = f[start[f + 3] == start[f]]
+    f = f[(np.linalg.norm(car[f, :3] - ball[f, :3], axis=1) < NEAR) & (car[f, 2] > HIGH) & (dt[f[:, None] + np.arange(1, 4)] < .11).all(1)]
+    change = np.diff(car[f[:, None] + np.arange(-1, 4), 3:9], axis=1)  # of its speed and spin, over four steps
+    push = np.hypot(change[..., 0], change[..., 1]) / 10 / 500 + np.hypot(change[..., 3], change[..., 4]) / 1000 / 3
+    return f[push.max(1) > PUSH]
 
 
 class Tools:
@@ -459,7 +473,10 @@ class Tools:
     def __init__(self):
         self.bodies, self.wheels = L.Reconstructor().templates, {}
         self.table = L.load_action_table()
+        self.presses = np.zeros(65536, bool)  # whether a label, 65535 for none, presses jump
+        self.presses[:len(self.table)] = self.table[:, 5] > .5
         self.mapping = L.jump_mapping(self.table)
+        self.exact = exact  # prepare_shards.py has other processes do it
 
     def touching(self, car, ball, kinds):
         """Wheels for the cars of several games. kinds: each row's car body."""
@@ -473,16 +490,18 @@ class Tools:
         return touch
 
 
-def best_plays(raw, replays, labels, tools, room, value_of):
+def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
     """The best quarter of a shard's plays, by the names of every_play.py's files, and how many plays the shard has.
 
     raw [n, 70] and labels as stored, replays from the shard's metadata. room: [2n, 98] FP16, where the inputs of all
-    plays are put. value_of(count): who is likely to score next, for that many rows of it.
+    plays are put. value_of(count): who is likely to score next, for that many rows of it. Jumps and flips are pressed
+    where the car's body shows them (on_time.py), and flips at the ball also come as extra rows from their exact moment
+    (flips.py). as_before: labels as more_shards.keep_plays makes them, and no extra rows.
     """
     usable_rows = labels["valid"] & L.countdown_mask(raw)
     ids = np.where(labels["valid"][:, None], labels["top1"], 65535).astype(np.uint16)
     eligible, force, back = (np.zeros((len(raw), 2), kind) for kind in (bool, np.int8, np.int8))
-    known, count = [], 0  # of each play its row, whose it is, and both plans
+    known, count, flips = [], 0, []  # known: of each play its row, whose it is, and both plans
     for k in range(0, len(replays), GAMES):
         some = replays[k:k + GAMES]
         s = slice(some[0]["start"], some[-1]["start"] + some[-1]["length"])
@@ -500,11 +519,15 @@ def best_plays(raw, replays, labels, tools, room, value_of):
         fine = usable_rows[s] & np.concatenate([L.valid_rows(a[g]) for g in games])
         for v in range(2):
             eligible[s, v] = fine & live[v] & (live[1 - v] | (cars[1 - v][:, 24] > .5))
-        about = [{"start": b, "length": n} for b, n in zip(first, length)]
-        force[s] = L.plan_corrections(raw[s], about, labels["valid"][s], trainable=eligible[s])
-        for g, early in zip(games, early_by([a[g] for g in games])):
-            for v in range(2):
-                back[s][g, v] = T.label_rows(ids[s][g, v], tools.table, early[v])
+        if as_before:
+            about = [{"start": b, "length": n} for b, n in zip(first, length)]
+            force[s] = L.plan_corrections(raw[s], about, labels["valid"][s], trainable=eligible[s])
+            for g, early in zip(games, early_by([a[g] for g in games])):
+                for v in range(2):
+                    back[s][g, v] = T.label_rows(ids[s][g, v], tools.table, early[v])
+        else:
+            for v, c in enumerate(cars):
+                c[:, 19:22], back[s, v], force[s, v] = on_time(c, live[v], reset, start, tools.presses[ids[s, v]])
         bodies = [r.get("car_bodies") or (0, 0) for r in some]
         moves = [mechanics(c, tools.touching(c, a[:, :9], np.repeat([b[v] or 0 for b in bodies], length)), times, reset, start)
                  for v, c in enumerate(cars)]
@@ -515,6 +538,9 @@ def best_plays(raw, replays, labels, tools, room, value_of):
             x[:] = inputs(a[r], [m[r] for m in moves], ready[r], v)
             known.append((r + s.start, np.full(len(r), v, np.uint8), next_tank(x, r), next_touch(x, r)))
             count += len(r)
+            if not as_before:
+                f = flips_at_the_ball(cars[v], a[:, :9], a[:, 69], start)
+                flips.append((f + s.start, np.full(len(f), v), a[f[:, None] + np.arange(4)], moves[1 - v][f], ready[f]))
     row, view, tank, touch = (np.concatenate(v) for v in zip(*known))
     value = value_of(count)
     gain = gains(value, stretches(row)[0])
@@ -524,10 +550,54 @@ def best_plays(raw, replays, labels, tools, room, value_of):
     good = how_good(value[order], gain[order]).astype(np.float16)
     order, good = order[good > BEST], good[good > BEST]
     row, view = row[order], view[order]
-    source = row - back[row, view]
-    source = np.where(eligible[source, view], source, row)
-    _, moves, odds = L.remap_targets(labels["top1"][source, view].astype(np.int64), labels["topk_ids"][source, view].astype(np.int64),
-                                     labels["topk_probs"][source, view].astype(np.float32), force[source, view], tools.mapping)
-    return {"inputs": room[order], "moves": moves[:, :TOP].astype(np.int16), "odds": odds[:, :TOP].astype(np.float16),
-            "plans": np.stack([tank, touch], 1)[order].astype(np.int8), "how_good": good, "row": row.astype(np.int32),
-            "perspective": view}, count
+
+    def label(row, view, force):
+        """The moves of these rows' labels and their odds, with the jump button as force says."""
+        source = row - back[row, view]
+        source = np.where(eligible[source, view], source, row)
+        _, moves, odds = L.remap_targets(labels["top1"][source, view].astype(np.int64), labels["topk_ids"][source, view].astype(np.int64),
+                                         labels["topk_probs"][source, view].astype(np.float32), force[source if as_before else row, view], tools.mapping)
+        return moves[:, :TOP].astype(np.int16), odds[:, :TOP].astype(np.float16)
+
+    kept = {"inputs": room[order], "plans": np.stack([tank, touch], 1)[order].astype(np.int8), "how_good": good, "row": row.astype(np.int32),
+            "perspective": view}
+    if not as_before:
+        extra = at_the_moment(flips, row, view, force, label, tools)
+        for name in "inputs", "row", "perspective":
+            kept[name] = np.concatenate([kept[name], extra[name]])
+        for name in "plans", "how_good":
+            kept[name] = np.concatenate([kept[name], kept[name][extra["of"]]])
+    kept["moves"], kept["odds"] = label(row, view, force)
+    if not as_before:
+        for name in "moves", "odds":
+            kept[name] = np.concatenate([kept[name], extra[name]])
+        mixed = np.random.default_rng([67, 1]).permutation(len(kept["row"]))
+        kept = {name: v[mixed] for name, v in kept.items()}
+    return kept, count
+
+
+def at_the_moment(flips, row, view, force, label, tools):
+    """Extra rows around the exact press of the flips whose row is kept. Where the player still waited, force changes, so that
+    the stored row doesn't press. of: the number of the kept play that each extra row comes from."""
+    f, v, raw, others, pads = (np.concatenate(x) for x in zip(*flips))
+    place = np.full(force.shape, -1)
+    place[row, view] = np.arange(len(row))
+    some = np.flatnonzero(place[f, v] >= 0)
+    f, v, raw, others, pads = (x[some] for x in (f, v, raw, others, pads))
+    own, other = (np.where((v == k)[:, None, None], raw[:, :, 10:36], raw[:, :, 36:62]) for k in (0, 1))
+    moves, odds = label(f, v, force)
+    boost = (odds * (tools.table[moves, 6] > .5)).sum(1) / odds.sum(1)
+    late, who, press, car, ball, opponent, moves, odds = tools.exact(own, raw[:, :, :9], other, boost)
+    force[f[late], v[late]] = 0
+    waits = np.zeros_like(force)
+    x, about = raw[who, 0], np.empty((len(who), 98), np.float16)
+    x[:, :9] = ball
+    for k in 0, 1:
+        m = v[who] == k
+        x[m, 10 + 26 * k:36 + 26 * k], x[m, 36 - 26 * k:62 - 26 * k] = car[m], opponent[m]
+        flags = np.tile(np.float32([0, 1, 0, 0]), (m.sum(), 1)), others[who[m]]  # in the air, with a flip left and the button up
+        about[m] = inputs(x[m], flags if k == 0 else flags[::-1], pads[who[m]], k)
+    wait, up = ~press, label(f, v, waits)
+    moves[wait], odds[wait] = up[0][who[wait]], up[1][who[wait]]
+    return {"inputs": about, "moves": moves, "odds": odds, "row": f[who].astype(np.int32), "perspective": v[who].astype(np.uint8),
+            "of": place[f, v][who]}

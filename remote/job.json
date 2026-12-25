@@ -1,15 +1,18 @@
 {
-  "id": "015-network-alone",
-  "about": "Score the shard bot by its network alone, without our kick-off recordings and rules (about 13 minutes). If the training to 155M rows isn't done yet, that goes on first",
+  "id": "020-all-improvements",
+  "about": "One bot with every improvement so far, on the same 39M rows as the last one (about 35 minutes), then watch it play the Nexto bot. Please leave both windows open",
   "command": [
-    "remote/train_on.py",
-    "--alone"
+    "remote/all_improvements.py"
   ],
+  "repeat": true,
   "beside": {
-    "id": "013-100-shards",
-    "about": "Download 100 more shards (about 40 GB). It asks for the two Backblaze keys first",
+    "id": "021-all-improvements-scores",
+    "about": "Waits for that training, then plays the new bot's matches, about 10 minutes. You can watch meanwhile",
     "command": [
-      "remote/get_shards.py"
+      "remote/all_improvements.py",
+      "--scores",
+      "--workers",
+      "6"
     ]
   }
 }

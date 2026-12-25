@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from multiprocessing.shared_memory import SharedMemory
 from pathlib import Path
 from unittest.mock import patch
 
@@ -26,7 +28,7 @@ BODIES = [23, 403], [4284, None], [403, 1]
 
 
 def hop(seed):
-    """Two cars that drive and jump again and again, one of them with its inputs ahead of its body."""
+    """Two cars that drive and jump again and again, with their inputs ahead of their bodies. The ball stays ahead of the first."""
     import RocketSim as rs
     rng, arena, rows = np.random.default_rng(seed), rs.Arena(), []
     cars = [arena.add_car(t, rs.CarConfig.OCTANE) for t in (rs.Team.BLUE, rs.Team.ORANGE)]
@@ -37,7 +39,9 @@ def hop(seed):
         car.set_state(s)
     count, held = np.zeros((2, 3), int), np.zeros((2, 3), bool)
     for t in range(FRAMES):
-        row, b = np.zeros(70), arena.ball.get_state()
+        row, b, s = np.zeros(70), arena.ball.get_state(), cars[0].get_state()
+        b.pos, b.vel = rs.Vec(s.pos.x, s.pos.y + 200, s.pos.z + 90), s.vel
+        arena.ball.set_state(b)
         row[:6] = np.r_[b.pos.as_tuple(), np.multiply(b.vel.as_tuple(), 10)]
         for k, (car, o) in enumerate(zip(cars, (10, 36))):
             s, up = car.get_state(), t % 22 in (3 + 5 * k, 4 + 5 * k)
@@ -98,6 +102,11 @@ def dying(pipe, data, name):
     os._exit(1)
 
 
+def lost(first, flips):
+    """A helper that Windows ends."""
+    os._exit(1)
+
+
 class TestPrepareShards(unittest.TestCase):
     def run_job(self, root, *args):
         env = {**os.environ, "PYTHONPATH": f"{REPO}{os.pathsep}{REPO / 'remote'}", "PYTHONUTF8": "1"}
@@ -146,14 +155,67 @@ class TestPrepareShards(unittest.TestCase):
             self.assertEqual(before, {p: p.stat().st_mtime_ns for p in before})
             self.assertIn("0 of them", self.run_job(root)[1])
 
+            then = data / prepare_shards.BEFORE
             with ProcessPoolExecutor(2, multiprocessing.get_context("spawn")) as pool:
                 for i in range(2):
                     shard = loader._prepare_one(data, "gc", i, loader.BLOCK_ROWS)
                     more_shards.keep_plays(pool, Value.load(), data, shard, i, root / "before", 1, "cpu")
-                    self.compare(root / f"before/shard_{i:05d}", folder / f"shard_{i:05d}")
-            mine, theirs = Plays([folder / "shard_00000"], best=True, device="cpu"), Plays([root / "before/shard_00000"], best=True, device="cpu")
+                    self.in_this_process(data, i, prepare_shards.BEFORE, as_before=True)
+                    self.compare(root / f"before/shard_{i:05d}", then / f"shard_{i:05d}")
+                    self.on_time(then / f"shard_{i:05d}", folder / f"shard_{i:05d}")
+            mine, theirs = Plays([then / "shard_00000"], best=True, device="cpu"), Plays([root / "before/shard_00000"], best=True, device="cpu")
             self.assertLess(abs(mine.rows - theirs.rows), 20)
             self.assertEqual(sum(len(batch.top1) for batch in mine(0)), mine.rows)
+
+            # Helpers find a shard's flips, many at a time or few, as its own process does without them.
+            flips = self.in_this_process(data, 1, "alone")
+            print(f"  {flips} flips were searched")
+            self.assertGreater(flips, 10)
+            for few in True, False:
+                for file in (data / "alone/shard_00001").iterdir():
+                    self.assertEqual(file.read_bytes(), (folder / "shard_00001" / file.name).read_bytes(), file)
+                if few:
+                    shutil.rmtree(folder / "shard_00001")
+                    with patch.object(prepare_shards, "FLIPS", 3):
+                        self.assertEqual(prepare_shards.run(data, [1], 1, "cpu"), [])
+
+    def in_this_process(self, data, i, folder, **how):
+        """A shard without helpers, or with the labels of jobs 007 to 014. Returns the number of flips that were searched."""
+        import fast_rows
+        judge, rows, tools, flips = prepare_shards.Judge("cpu"), 2 * GAMES * FRAMES, fast_rows.Tools(), []
+        room = SharedMemory(create=True, size=2 * rows * (4 + 98 * 2))
+        alone, tools.exact = tools.exact, lambda *about: flips.append(len(about[0])) or alone(*about)
+
+        def value_of(rows, count):
+            judge(room, rows, count)
+            return prepare_shards.view(room, rows)[0][:count].copy()
+        try:
+            with patch.object(fast_rows, "best_plays", partial(fast_rows.best_plays, **how)), patch.object(prepare_shards, "FOLDER", folder):
+                prepare_shards.prepare(data, i, tools, room, value_of)
+        finally:
+            room.close()
+            room.unlink()
+        return sum(flips)
+
+    def on_time(self, then, now):
+        """The new labels change what they are meant to: the button, the car's own jump and flip, and extra rows of flips."""
+        import bc_loader as L
+        old, new = ({p.stem: np.load(p) for p in folder.glob("*.npy")} for folder in (then, now))
+        self.assertEqual(old.keys(), new.keys())
+        self.assertEqual({name: v.dtype for name, v in old.items()}, {name: v.dtype for name, v in new.items()})
+        self.assertEqual(1, len({len(v) for v in new.values()}))
+        key = [v["row"].astype(np.int64) * 2 + v["perspective"] for v in (old, new)]
+        order = np.argsort(key[0])
+        at = order[np.searchsorted(key[0], key[1], sorter=order).clip(max=len(order) - 1)]  # the old play of each new row
+        others = np.setdiff1d(np.arange(64), [16, 17, 18, 19, 42, 43, 44, 45])  # what a row shows besides both cars' jumps and flips
+        both = key[0][at] == key[1]
+        stored = both & (old["inputs"][at][:, others] == new["inputs"][:, others]).all(1)  # not an extra row, which shows another moment
+        self.assertEqual(set(key[1][both]), set(key[1][stored]))
+        self.assertGreater(stored.sum() / len(key[0]), .9)
+        self.assertTrue(0 < (both & ~stored).mean() < .05)
+        jumps = L.load_action_table()[:, 5] > .5
+        first, second = jumps[old["moves"][at[stored], 0]], jumps[new["moves"][stored, 0]]
+        self.assertGreater((first != second).mean(), .001)
 
     def compare(self, old, new):
         from every_play import BEST
@@ -204,6 +266,13 @@ class TestPrepareShards(unittest.TestCase):
                 about.write_text(json.dumps({"shape": [100, 70]}))
             with patch.object(prepare_shards, "work", dying):
                 self.assertEqual(prepare_shards.run(data, [0, 1, 2], 1, "cpu"), [1, 2])
+
+    def test_a_helper_is_lost(self):
+        """The process that asked is told, and does its flips alone."""
+        here, there = multiprocessing.Pipe()
+        with ProcessPoolExecutor(1, multiprocessing.get_context("spawn")) as helpers, patch.object(prepare_shards, "search", lost):
+            prepare_shards.ask(helpers, there, np.zeros((3, 1)))
+        self.assertIsNone(here.recv())
 
 
 if __name__ == "__main__":

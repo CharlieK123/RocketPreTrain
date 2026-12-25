@@ -77,6 +77,15 @@ def find_files(home):
     return files | {names[name]: path for name, path in find_bots(home).items() if path.is_file()}, new
 
 
+def fairness(names):
+    """In plain words, whether both sides pick their moves by the same rules."""
+    from clean_shards import COOL, FLICKS, KICKS, STEADY, plain
+    words = {FLICKS: "our rules (recorded kick-offs and the flick rule)", KICKS: "recorded kick-offs and the steady rule",
+             STEADY: "the steady rule only", COOL: "the network alone, no rules of ours", "": "the network alone, no rules of ours"}
+    blue, orange = (words.get(how, how.strip()) for how in (name.removeprefix(plain(name)) for name in names))
+    return f"FAIR MATCH. Both sides: {blue}." if blue == orange else f"NOT A FAIR MATCH. Blue: {blue}. Orange: {orange}."
+
+
 def play(names, paths, greedy, steps):
     import numpy as np
     import torch
@@ -107,7 +116,7 @@ def play(names, paths, greedy, steps):
         started = log.read().decode("utf-8", "replace")
     if "Failed to launch" in started:
         sys.exit(started)
-    print(f"\nBLUE = {names[0]}    ORANGE = {names[1]}\n"
+    print(f"\nBLUE = {names[0]}    ORANGE = {names[1]}\n{fairness(names)}\n"
           "Press any key in THIS window to stop the match.", flush=True)
     key_pressed()  # forget keys typed while loading
     try:

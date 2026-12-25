@@ -9,12 +9,14 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279):
+    def __init__(self, action_space=279, sight=False):
+        """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training."""
         super().__init__()
 
         self.encoder = EntityEncoder(
             dim=256,
-            hidden_size=256
+            hidden_size=256,
+            sight=sight
         )
 
         self.transformer = Transformer(
@@ -27,6 +29,11 @@ class Model(nn.Module):
             action_space=action_space,
             drop=0.0
         )
+
+    def scale_to(self, rows):
+        """Mean and spread of all it sees, from some training rows [n, 234]."""
+        self.encoder.sight.scale_to(rows)
+        return self
 
     def forward(self, *objects):
         x = self.encoder(*objects)

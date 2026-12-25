@@ -1,14 +1,15 @@
 """Turn downloaded shards into rows that a bot learns from, several shards at once.
 
-For every shard in data/gc/states that has its labels in data/gc/labels: the best quarter of the plays, with V2's labels
-on time, jump and boost labels moved back where a player's inputs were recorded early (timing_repair.py), both plans, and
-how good each play was. Rows, order and numbers are the ones that more_shards.keep_plays keeps, but worked out many games
-at once (fast_rows.py), for an eighth of the processor time. They take 0.27 GB a shard, in the form of every_play.py:
+For every shard in data/gc/states that has its labels in data/gc/labels: the best quarter of the plays, with V2's labels,
+every jump and flip pressed where the car's body shows it (on_time.py), both plans, and how good each play was. All of it
+is worked out many games at once (fast_rows.py). The rows take 0.27 GB a shard, in the form of every_play.py:
 
-    Plays(sorted(Path("data/processed/best-quarter-v2-lead1/gc").glob("shard_*")), best=True)
+    Plays(sorted(Path("data/processed/best-quarter-v2-on-time/gc").glob("shard_*")), best=True)
 
-Every process has a shard of its own, so the time goes down with the number of processes. Which plays are good is up to
-a small network (plays_value.pt). It runs once, in this process, for all of them, on the graphics card if there is one.
+Every process has a shard of its own, as many as the memory allows. Most of the time goes into finding the exact moment of
+each flip (flips.py). That needs hardly any memory, so helpers do it for all shards, one for each of the processor's
+threads. Which plays are good is up to a small network (plays_value.pt). It runs once, in this process, on the graphics
+card if there is one.
 Shards are only read, and nothing is deleted. It can be stopped at any time: run again, it goes on with the shards that
 are missing. One that can't be read is named and left out.
 """
@@ -20,15 +21,19 @@ import shutil
 import sys
 import time
 import traceback
+from concurrent.futures import ProcessPoolExecutor
 from multiprocessing.connection import wait
 from multiprocessing.shared_memory import SharedMemory
 from pathlib import Path
+from threading import Thread
 
 import numpy as np
 
-FOLDER = "processed/best-quarter-v2-lead1/gc"
+FOLDER = "processed/best-quarter-v2-on-time/gc"
+BEFORE = "processed/best-quarter-v2-lead1/gc"  # with the labels of jobs 007 to 014
 WORKERS = 6
 GB, MEMORY, RESERVE = .28, 2., 5  # of disk per shard, of memory per process, and of the disk that stay free
+FLIPS = 100  # that a helper gets at a time, about a second's work
 
 
 def free_memory():
@@ -92,7 +97,7 @@ def prepare(data, i, tools, room, value_of):
 
 
 def work(pipe, data, name):
-    """A process. It gets shard numbers, asks for the values of their plays, and says when a shard is done."""
+    """A process. It gets shard numbers, asks for the values of their plays and for their flips, and says when a shard is done."""
     from fast_rows import Tools
 
     step_back()
@@ -102,6 +107,12 @@ def work(pipe, data, name):
         pipe.send(("values", rows, count))
         pipe.recv()
         return view(room, rows)[0][:count].copy()
+
+    def exact(*flips):
+        pipe.send(("flips", *flips))
+        return pipe.recv() or alone(*flips)
+
+    alone, tools.exact = tools.exact, exact
 
     while True:
         try:
@@ -113,6 +124,27 @@ def work(pipe, data, name):
             pipe.send(("done", *prepare(data, i, tools, room, value_of), time.perf_counter() - start))
         except Exception:
             pipe.send(("failed", traceback.format_exc()))
+
+
+def search(first, *flips):
+    """A helper's part of a shard's flips. first: the number of its first one."""
+    from flips import exact
+    late, who, *others = exact(*flips)
+    return late, who + first, *others
+
+
+def ask(helpers, pipe, *flips):
+    """Have the helpers find a process's flips. If that fails it gets None, and does it alone."""
+    try:
+        parts = [helpers.submit(search, a, *(v[a:a + FLIPS] for v in flips)) for a in range(0, len(flips[0]), FLIPS)]
+        found = [np.concatenate(v) for v in zip(*(part.result() for part in parts))]
+    except Exception:
+        traceback.print_exc()
+        found = None
+    try:
+        pipe.send(found)
+    except OSError:
+        pass  # the process is gone, and run() goes on without it
 
 
 class Judge:
@@ -137,6 +169,7 @@ class Judge:
 def run(data, missing, workers, device):
     """Prepares the shards. Returns those that couldn't be."""
     judge, context, start = Judge(device), multiprocessing.get_context("spawn"), time.monotonic()
+    helpers = ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 1), context, step_back)
     most = max(json.loads(files_of(data, i)[1].read_text())["shape"][0] for i in missing)
     todo, failed, done, busy, team = list(missing), [], 0, {}, {}  # busy: the shard that each process has
     try:
@@ -160,6 +193,9 @@ def run(data, missing, workers, device):
                     judge(team[pipe][1], *about)
                     pipe.send(None)
                     continue
+                if kind == "flips":
+                    Thread(target=ask, args=(helpers, pipe, *about), daemon=True).start()
+                    continue
                 if kind == "done":
                     done += 1
                     rows, plays, took = about
@@ -174,6 +210,7 @@ def run(data, missing, workers, device):
                     busy[pipe] = todo.pop(0)
                     pipe.send(busy[pipe])
     finally:
+        helpers.shutdown(wait=False, cancel_futures=True)
         for process, room in team.values():
             process.terminate()
             process.join()
@@ -185,6 +222,7 @@ def run(data, missing, workers, device):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workers", type=int, default=WORKERS, help="Processes at most")
+    p.add_argument("--only", type=int, nargs="*", help="The numbers of the shards that are wanted, instead of all")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
     import torch
@@ -194,12 +232,16 @@ def main():
     device = args.device if torch.cuda.is_available() else "cpu"
     names = sorted(p.stem for p in (data / "gc/states").glob("shard_*.zst"))
     there = [int(name[6:]) for name in names if name[6:].isdigit() and all(f.is_file() for f in files_of(data, int(name[6:])))]
+    if args.only is not None:
+        if lost := set(args.only) - set(there):
+            sys.exit(f"STOPPED: shards {sorted(lost)} or their labels aren't here.")
+        there = args.only
     missing = [i for i in there if not (data / FOLDER / f"shard_{i:05d}").exists()]
     print(f"\n=== {len(there)} shards with labels are here, {len(missing)} of them still have to be prepared", flush=True)
     if not missing:
         return
     free, need = shutil.disk_usage(data).free / 1e9, len(missing) * GB
-    workers = max(1, min(args.workers, (os.cpu_count() or 2) - 1, int(free_memory() / 1e9 / MEMORY)))
+    workers = max(1, min(args.workers, (os.cpu_count() or 2) - 1, int((free_memory() / 1e9 - 1) / MEMORY)))  # 1 GB for the helpers
     print(f"They take {need:.0f} GB of the disk's {free:.0f} free GB. {workers} processes, {free_memory() / 1e9:.0f} GB of free memory, "
           f"values on the {'graphics card' if device != 'cpu' else 'processor'}. Nothing is deleted.", flush=True)
     if free < need + RESERVE:

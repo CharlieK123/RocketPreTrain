@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f069c76e91e9bfdf3be59e6303cc73eebce715d0
-seconds: 642
+seconds: 1248
 
 
 === Rows the older bots learned from, repeats included
@@ -42,3 +42,32 @@ They take 3 GB of the disk's 54 free GB. 3 processes, 6 GB of free memory, value
   shard   8: 1,042,426 of 4,095,718 plays, 161 s | 9 of 11 shards in 8.2 minutes, about 2 left | 52 GB free
   shard   9: 1,036,404 of 4,071,542 plays, 158 s | 10 of 11 shards in 9.4 minutes, about 1 left | 52 GB free
   shard  10: 1,050,420 of 4,125,779 plays, 150 s | 11 of 11 shards in 10.6 minutes, about 0 left | 51 GB free
+
+11 shards are ready: 10.9 million best plays in data/processed/best-quarter-v2-on-time/gc.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+9,878,246 best plays from 10 shards.
+
+=== Full boost tanks: a small network learns when people go for one
+  learned from these shards: loss 0.303 in games it hasn't seen, tells a trip from no trip 91.5% of the time (chance 50%)
+  learned from public games: loss 0.339 in games it hasn't seen, tells a trip from no trip 90.2% of the time (chance 50%)
+
+=== Short training test
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpnq_f8ft2\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6138 | Acc: 0.76% | 26,864 samples/s
+Epoch 1 | Step 40 | Loss: 5.5387 | Acc: 5.71% | 26,859 samples/s
+Saved ~\AppData\Local\Temp\tmpnq_f8ft2\try_1.pt
+
+=== Training: all improvements, 18,948 steps of 2,048 rows, about 33 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.7169 | Acc: 21.56% | 25,640 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5717 | Acc: 22.86% | 25,746 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.4981 | Acc: 23.66% | 25,725 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4457 | Acc: 24.37% | 25,732 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements_10-mean_1.pt
+1 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 3.6579, its likeliest move is the person's 25.4% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2074 | Acc: 28.17% | 25,547 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1897 | Acc: 28.57% | 25,706 samples/s

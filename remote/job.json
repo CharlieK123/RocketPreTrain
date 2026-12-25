@@ -3,5 +3,15 @@
   "about": "Watch the bot after 155M rows play the Nexto bot. The viewer opens straight away",
   "command": [
     "remote/watch_flicks.py"
-  ]
+  ],
+  "beside": {
+    "id": "018-fair-scores",
+    "about": "Score the 155M bot against the Nexto bot, first with the same rules on both sides, then by the network alone (about 18 minutes). You can watch meanwhile",
+    "command": [
+      "remote/train_on.py",
+      "--alone",
+      "--workers",
+      "6"
+    ]
+  }
 }

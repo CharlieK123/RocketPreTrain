@@ -10,10 +10,9 @@ flicks). Those are rules of ours that the network hasn't learned, so then it pla
 counts for the final bot. The viewer opens with the first of the matches. Nothing is downloaded or deleted. Needs the
 finished job 007 (clean_shards.py).
 
-With --alone it trains nothing. It looks whether the later passes still taught the bot something about games it has
-never seen (new_games.py), and plays by the network alone: the bot after its first PASSES passes in job 007, after
-half and after all of them, and the one that foresees new games best. With --new-games it only looks, which can be done
-beside the training.
+Neither of these trains anything. --alone plays without the viewer: the bot against the Nexto bot with our rules on both
+sides, then by the network alone after all passes, after half of them, and as it was before. --new-games looks whether the
+later passes still taught the bot something about games it has never seen (new_games.py).
 """
 import argparse
 import os
@@ -31,7 +30,7 @@ SPEED = 31000  # rows a second in job 007
 
 
 def score_alone(args, data, prefix, done):
-    """What the passes so far are worth without any rule of ours: on people's plays in new games, and in matches."""
+    """What the passes so far are worth, on people's plays in new games or in matches."""
     import compare_bots
     from new_games import compare
 
@@ -39,15 +38,13 @@ def score_alone(args, data, prefix, done):
     files, _ = line_up()
     nexto = [name for name in files if name.startswith("Nexto bot")][-1]
     bots = {name: path for name, path in files.items() if str(path).startswith(prefix)}
-    after = {int(path.stem.removeprefix(Path(prefix).name + "_")): name for name, path in bots.items()}
-    C.stage("Does it still get better on games it has never seen?")
-    best = compare(bots, data, args.device, range(args.shards))
     if args.new_games:
-        return
+        C.stage("Does it still get better on games it has never seen?")
+        return compare(bots, data, args.device, range(args.shards))
+    after = {int(path.stem.removeprefix(Path(prefix).name + "_")): name for name, path in bots.items()}
     new, half, former = after[done], after[max(done // 2, C.PASSES)], after[C.PASSES]
-    C.stage("Matches by the network alone: no recorded kick-offs, no flick rule, no calmer or livelier picking")
-    matches = [(nexto + C.COOL, bot + C.COOL) for bot in dict.fromkeys((new, half, former, best or new))]
-    matches += [(nexto, bot) for bot in dict.fromkeys((new, former))]
+    C.stage("Matches: first with our kick-off recordings and flick rule on both sides, then by the network alone")
+    matches = [(nexto + C.FLICKS, new + C.FLICKS)] + [(nexto + C.COOL, bot + C.COOL) for bot in dict.fromkeys((new, half, former))]
     results = C.play_all(matches, files, args.device, args.games, args.steps or compare_bots.STEPS, args.workers)
     C.stage("Summary")
     print("\n".join(results), flush=True)
@@ -61,8 +58,8 @@ def main():
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--device", default="cuda")
-    p.add_argument("--alone", action="store_true", help="No training and no viewer, only the check on new games and matches by the network alone")
-    p.add_argument("--new-games", action="store_true", help="Only the check on new games")
+    p.add_argument("--alone", action="store_true", help="No training and no viewer, only the matches that say most")
+    p.add_argument("--new-games", action="store_true", help="No training and no matches, only the check on new games")
     args = p.parse_args()
 
     import torch

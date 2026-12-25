@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: fd1e3b1432f38af1f9011a86c0ec7e4258f8ecc3
-seconds: 12451
+seconds: 13185
 
 
 === Checks before anything is written
@@ -650,3 +650,67 @@ Goal difference per game: +1.70 (95% interval +1.39 to +2.02)
   (3.1 minutes)
 
 today's V4 sharp vs today's V4 calm: 256 games, won 24, drew 23, lost 209
+Goal difference per game: -3.39 (95% interval -3.80 to -2.99)
+                                     today's V4 calmtoday's V4 sharp
+  goals per game                                5.62            2.23
+    within 6 s of a kick-off                    0.12            0.09
+  ball touches per minute                       46.7            18.0
+  flips per minute                               4.3             2.8
+  clean landings                               90.7%           87.4%
+  time with wheels down                        85.8%           89.1%
+  time driving on walls                         7.4%            5.3%
+  time stuck on roof or side                    0.3%            0.5%
+  average speed (uu/s)                          1373            1256
+  average speed towards ball                     382             365
+  average boost                                   40              29
+  (3.1 minutes)
+
+no spin sharp vs no spin calm: 256 games, won 113, drew 38, lost 105
+Goal difference per game: -0.00 (95% interval -0.33 to +0.32)
+                                        no spin calm   no spin sharp
+  goals per game                                3.49            3.49
+    within 6 s of a kick-off                    0.22            0.13
+  ball touches per minute                       43.6            38.3
+  flips per minute                               4.3             5.0
+  clean landings                               88.5%           86.7%
+  time with wheels down                        71.0%           71.1%
+  time driving on walls                         5.8%            5.3%
+  time stuck on roof or side                    0.7%            0.6%
+  average speed (uu/s)                          1265            1244
+  average speed towards ball                     466             497
+  average boost                                   27              25
+  (3.1 minutes)
+
+shifted last sharp vs today's V4 sharp: 256 games, won 164, drew 37, lost 55
+Goal difference per game: +1.53 (95% interval +1.20 to +1.87)
+                                    today's V4 sharpshifted last sharp
+  goals per game                                2.56            4.09
+    within 6 s of a kick-off                    0.31            0.21
+  ball touches per minute                       18.0            41.5
+  flips per minute                               2.4             3.2
+  clean landings                               87.4%           89.5%
+  time with wheels down                        90.6%           81.6%
+  time driving on walls                         6.5%            6.2%
+  time stuck on roof or side                    0.4%            0.5%
+  average speed (uu/s)                          1261            1249
+  average speed towards ball                     323             380
+  average boost                                   32              32
+  (3.0 minutes)
+
+shifted sharp vs shifted last sharp: 256 games, won 121, drew 40, lost 95
+Goal difference per game: +0.28 (95% interval +0.00 to +0.56)
+                                    shifted last sharp   shifted sharp
+  goals per game                                2.55            2.84
+    within 6 s of a kick-off                    0.09            0.07
+  ball touches per minute                       41.2            52.4
+  flips per minute                               3.2             2.9
+  clean landings                               88.8%           91.2%
+  time with wheels down                        81.9%           82.6%
+  time driving on walls                         7.0%            7.3%
+  time stuck on roof or side                    0.4%            0.5%
+  average speed (uu/s)                          1242            1260
+  average speed towards ball                     293             298
+  average boost                                   35              32
+  (3.0 minutes)
+
+best plays sharp vs V2 labels sharp: 256 games, won 124, drew 35, lost 97

@@ -1,15 +1,16 @@
 {
   "id": "025-real-nexto",
-  "about": "Watch our best bot, and then our Nexto-trained bot, against the real Nexto. The first match starts by itself. Press any key to stop it, then type 2 and Enter for the second. Please leave both windows open",
+  "about": "Watch our best bot, and then our Nexto-trained bot, against the real Nexto. The first match starts by itself. Press any key to stop it, then Enter for the second. Please leave both windows open",
   "command": [
     "remote/real_nexto.py"
   ],
   "repeat": true,
   "beside": {
-    "id": "027-real-nexto-scores-and-trials",
-    "about": "First 256 scored games of each bot against the real Nexto (about 10 minutes). Then three ten-shard trials with their matches, about 50 minutes each: the magnified view of cars and ball, a quarter of every batch from Nexto's own play, and on top of that bot the practice for dribbles, flicks, defending and shots. You can watch meanwhile",
+    "id": "027-rlgym-check-and-practice",
+    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then whatever isn't done yet of the scored games against the real Nexto and of the ten-shard trials of the magnified view and of Nexto's rows. Last the practice for dribbles, flicks, defending and shots on top of the bot with Nexto's rows, about an hour with its matches. You can watch meanwhile",
     "command": [
       "remote/in_turn.py",
+      "remote/rlgym_check.py",
       "remote/real_nexto.py --scores --workers 6",
       "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
       "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",

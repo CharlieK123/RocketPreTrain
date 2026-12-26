@@ -5,7 +5,7 @@ Asked by Charlie before the big run: are the inputs the same once PPO runs insid
 ## Same inputs, moves and timing
 
 - `rlgym_env.make_env()` builds an `rlgym.api.RLGym` environment. Beside `nexto_bc.Match`, where every bot was scored, all 234 inputs were the same to the last bit in 176,000 rows, with goals, overtime, finished games and demolished cars (rocketsim 2.2.1, rlgym-api 2.0.0, rlgym-rocket-league 2.0.1, Linux). `test_rlgym_env.py` repeats it with 12,000 rows and with a whole bot, on Windows too.
-- `remote/rlgym_check.py`: the same with the newest bot on the PC. Not run there yet.
+- `remote/rlgym_check.py`: the same with the newest bot on the PC. Run there on 26 Dec with the trained bot `checkpoint_v4_all-improvements-with-Nexto_10-mean_4.pt`, boost plan and drawn moves included (`results/029-prepare-shards.txt` on `claude/pc-results`, code `d3f1b89`): 18,000 of 18,000 rows and 18,000 of 18,000 moves the same to the last bit, with 17 goals, 2 finished games, 3,028 rows in overtime and 90 with a demolished car. The two simulators drifted apart once.
 - RocketSim isn't repeatable on Windows: two `Match`es with the same start and moves drift apart in 9 of 150 kick-offs, two environments in 9, one of each in 9 (first difference up to 0.01). On Linux none did.
 
 ## What an environment for this bot has to do
@@ -46,4 +46,4 @@ So this cost comes from learning on replays, is part of every score so far, and 
 
 Physics against 130 public 1v1 games (medians, in brackets the same test on simulated games recorded like replays): ball after 2 s of flight 1.3 units off (0), its speed after a touch on the ground 7 to 9 off a change of 640 to 790 (6 to 7), in the air 9 to 15 (2 to 25), a car after 1 s of recorded controls 17.5 units off 1,400 (8 to 9).
 
-Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, the PC's trained bot, PPO itself.
+Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, PPO itself.

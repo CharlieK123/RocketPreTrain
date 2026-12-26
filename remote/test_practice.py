@@ -204,7 +204,7 @@ class TestPractice(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             pc = SmallPC(tmp, 3)
             pc.command += ["--lessons", "8", "--shards", "2"]
-            practice = [sys.executable, str(REPO / "remote/practice.py"), *pc.command[2:], "--jobs", "2", "--matches", "2", "--tries", "2"]
+            practice = [sys.executable, str(REPO / "remote/practice.py"), *pc.command[2:], "--jobs", "2", "--matches", "2", "--tries", "2", "--reenacted", "100"]
             pc.command, train = practice, pc.command
             self.assertIn("the bot that is to practise is missing", pc.run(code=1))
             pc.command = train
@@ -218,7 +218,7 @@ class TestPractice(unittest.TestCase):
             out = pc.run()
             self.assertNotIn("=== Round 1", out)
             self.assertIn("=== Round 2: a short training, 8 steps", out)
-            self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
+            self.assertRegex(out, r"Practice rows in a batch: 7\d\d of 100 \(reenacted\), \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)

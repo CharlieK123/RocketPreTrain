@@ -1,7 +1,10 @@
-"""A finished bot practises its own dribbles in the simulator, then trains a little more on what came off.
+"""A finished bot practises in the simulator, then trains a little more on what came off.
 
     python remote/practice.py --fix smooth                 # practise, train, then the viewer
     python remote/practice.py --fix smooth --scores        # beside it, in a second window: the matches
+
+It practises two things. It drives moments of people's games again, from shortly before the player touched the ball, and
+learns from the tries that stay nearest to the player's own way (reenact.py). And it practises its own dribbles:
 
 Copies of people lose the ball off the front of the car: players hardly ever show how to save a ball that is already
 rolling away, and the bot gets there all the time. So it plays matches, and every moment in which the ball has come to lie
@@ -9,15 +12,18 @@ on its car, or rolls along the floor in front of it, is kept with the whole stat
 plays on many times, with other luck in the draws of its moves. What it did in the tries that ended in a goal is what it
 learns, by the same supervised training as before. Nobody drives for it and no rule picks its moves.
 
-The training is short and shows four kinds of rows beside those of the shards, which are half of every batch:
+The training is short and shows five kinds of rows beside those of the shards, which are half of every batch:
+  - people's moments that it has driven again, most of all,
   - its own dribbles and pushes that ended in a goal,
   - flicks and dribbles of people from public replays, driven again in the simulator (flick_lessons.npz),
   - its own moves in the rest of its matches, so that everything else stays as it is.
 Its own moves were drawn from its odds squared, and are learned as such (`heat`). Learned as they are, they would make it
 surer of itself every time.
 
-In the lab (small bots, network alone, goals per 5 minutes) two rounds won 0.8 against the Nexto-taught bot in both of two
-trainings, and 0.2 straight against the bots that they came from. Practice rows in the main training cost more than they won.
+In the lab (small bots, network alone, goals per 5 minutes, two trainings each) people's moments alone won 0.7 straight
+against the bots that they came from, and dribbles alone 0.2. With 70% of the first and 30% of the second in one training
+matches are as good as with the first alone, and dribbles as good as with the second alone. With 40 to 60 the matches are
+worse, and so is one training after the other. Practice rows in the main training cost more than they won.
 
 Each round leaves its rows and a checkpoint. A job that was stopped goes on after the last of them.
 """
@@ -36,6 +42,7 @@ import numpy as np
 
 import all_improvements as A
 import clean_shards as C
+import reenact
 from calm import CONTACT, HEIGHT, UP, carrying, restarted
 from equal_training import BATCH, line_up
 from every_play import KEPT, TOP
@@ -51,8 +58,9 @@ TRIES, SECONDS, SIDE = 12, 9, 64  # tries of each moment, how long they last, an
 MOST = 4  # tries of one moment that it learns from
 LYING, APART = 4, 4  # the ball has to lie there for so many rows, and to be gone for so many before it counts as the next time
 AIR = 15  # rows after a jump with the ball in which it still counts as part of the dribble
-SHARES = {"dribbles": .23, "pushes": .08, "flicks": .21, "driving": .10, "matches": .38}  # of the rows that aren't from shards
-HEATS = dict.fromkeys(SHARES, HEAT)  # the temperature at which the moves of each kind of row were drawn, and are learned
+REENACTED, COACHES = 300_000, 4  # rows of people's moments in a round, and the processes that simulate them
+SHARES = {"reenacted": .7, "dribbles": .07, "pushes": .024, "flicks": .063, "driving": .03, "matches": .113}  # of the rows that aren't from shards
+HEATS = {**dict.fromkeys(SHARES, HEAT), "reenacted": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
 
 
@@ -295,7 +303,18 @@ def share_out(jobs, workers):
             pool.shutdown(cancel_futures=True)
 
 
-def collect(args, name, files, others, number, out):
+def shards_of(args, data, checkpoint):
+    """The prepared shards that this bot has learned from."""
+    import torch
+
+    saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    folders = [data / A.FOLDER / f"shard_{i:05d}" for i in saved.get("shards", range(args.shards))]
+    if lost := [folder.name for folder in folders if not folder.exists()]:
+        C.stop(f"the prepared rows of {', '.join(lost)} are missing.")
+    return folders
+
+
+def collect(args, data, name, files, others, number, out):
     """The rows of a round, in a file."""
     start = time.monotonic()
     jobs = [((name, others[k % len(others)]), files, args.device, 1000 * number + k, args.matches, args.steps or 4500, STARTS, args.tries, SECONDS * 15, MOST)
@@ -309,6 +328,9 @@ def collect(args, name, files, others, number, out):
                   f"{100 * against / max(tries, 1):.1f} in one against it", flush=True)
     rows = {f"{what}_{kind}": np.concatenate([part[kind][k] for part, _ in parts]) for kind in ("matches", *STARTS) for k, what in enumerate(("seen", "move"))}
     print("  rows to learn from: " + ", ".join(f"{len(rows[f'move_{kind}']):,} of its {kind}" for kind in (*STARTS, "matches")) + f" ({C.minutes(start)})", flush=True)
+    C.stage(f"Round {number}: {name} drives moments of people's games again, {reenact.TRIES} tries at once, and the ones nearest to the player go on")
+    rows["seen_reenacted"], rows["move_reenacted"] = reenact.lessons(files[name], shards_of(args, data, files[name]), args.reenacted, args.device,
+                                                                     min(COACHES, args.workers), number)
     out.parent.mkdir(parents=True, exist_ok=True)
     scratch = out.with_name("partial_" + out.name)
     np.savez(scratch, **rows)
@@ -326,7 +348,8 @@ class Mixed:
         self.plays, self.steps, self.device, self.rng = plays, steps, device, np.random.default_rng(seed)
         saved, people = [np.load(file) for file in rounds], np.load(LESSONS)
         rows = {kind: [np.concatenate([z[f"{what}_{kind}"][::1 if z is saved[-1] else 3] for z in saved]) for what in ("seen", "move")] for kind in STARTS}
-        rows["matches"] = [saved[-1][f"{what}_matches"] for what in ("seen", "move")]
+        for kind in "reenacted", "matches":
+            rows[kind] = [saved[-1][f"{what}_{kind}"] for what in ("seen", "move")]
         for kind, k in KINDS.items():
             mine = people["kind"] == k
             x = tell(unfold(torch.from_numpy(people["x"][mine].astype(np.float32))).numpy(), people["pad"][mine], np.full(mine.sum(), -1), air=False)
@@ -373,10 +396,7 @@ def learn(args, data, before, rounds, out):
     from same_training import falling
 
     saved = torch.load(before, map_location="cpu", weights_only=True)
-    folders = [data / A.FOLDER / f"shard_{i:05d}" for i in saved.get("shards", range(args.shards))]
-    if lost := [folder.name for folder in folders if not folder.exists()]:
-        C.stop(f"the prepared rows of {', '.join(lost)} are missing.")
-    plays = A.Lessons(folders, args.device)
+    plays = A.Lessons(shards_of(args, data, before), args.device)
     plays.size = BATCH // 2
     model = network_of(saved["average"])
     model.load_state_dict(saved["average"])
@@ -392,6 +412,7 @@ def main():
     p.add_argument("--all", action="store_true", help="The bot that learned from all shards")
     p.add_argument("--scores", action="store_true", help="No practice and no viewer: wait for the bot, then play its matches")
     p.add_argument("--rounds", type=int, default=ROUNDS)
+    p.add_argument("--reenacted", type=int, default=REENACTED, help="Rows of people's moments in each round")
     p.add_argument("--jobs", type=int, default=JOBS)
     p.add_argument("--matches", type=int, default=GAMES, help="Matches side by side in each job")
     p.add_argument("--tries", type=int, default=TRIES)
@@ -439,7 +460,7 @@ def main():
     for n, (path, file) in enumerate(zip(paths, rounds), 1):
         if not path.exists():
             if not file.exists():
-                collect(args, now, files, [nexto, now], n, file)
+                collect(args, data, now, files, [nexto, now], n, file)
             C.stage(f"Round {n}: a short training, {args.lessons:,} steps")
             learn(args, data, files[now], rounds[:n], path)
         now = names[n - 1]

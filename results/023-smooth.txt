@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: ffa0c0986203601f5fd35bc4765f1a5f466d791b
-seconds: 1241
+seconds: 1893
 
 
 === Rows the older bots learned from, repeats included
@@ -72,3 +72,16 @@ BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.2075 | Acc: 28.21% | 26,704 samples/s
 Epoch 2 | Step 2,000 | Loss: 3.1898 | Acc: 28.60% | 26,798 samples/s
 Epoch 2 | Step 3,000 | Loss: 3.1743 | Acc: 28.93% | 26,850 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.1594 | Acc: 29.24% | 26,888 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-smooth_10-mean_2.pt
+2 of 4 quarters of the training, 6.1 minutes for this one. In games it hasn't seen: loss 3.2671, its likeliest move is the person's 27.3% of the time. On the way to a kick-off ball the loss is 10.13. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.0588 | Acc: 31.22% | 26,677 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.0507 | Acc: 31.38% | 26,828 samples/s
+Epoch 3 | Step 3,000 | Loss: 3.0420 | Acc: 31.56% | 26,866 samples/s
+Epoch 3 | Step 4,000 | Loss: 3.0320 | Acc: 31.75% | 26,905 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-smooth_10-mean_3.pt
+3 of 4 quarters of the training, 6.1 minutes for this one. In games it hasn't seen: loss 3.2336, its likeliest move is the person's 27.9% of the time. On the way to a kick-off ball the loss is 14.02. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 2.9533 | Acc: 33.17% | 26,881 samples/s
+Epoch 4 | Step 2,000 | Loss: 2.9480 | Acc: 33.26% | 26,984 samples/s

@@ -110,6 +110,7 @@ class TestRealNexto(unittest.TestCase):
             best.with_name(f"{best.stem.replace('smooth', 'with-Nexto')}{end}.pt").write_bytes(best.read_bytes())
         out = pc.run("--scores", "--fix", "with-Nexto")
         self.assertEqual(played(out), [(f"{name}{more}{how}", REAL) for more in ("", " practised", " practised 2 times, judged") for how in (COOL, COLDER)])
+        self.assertIn(f"3  {name} practised 2 times, judged{COOL} (blue) vs {REAL} (orange). In 256 games blue won", pc.run("--fix", "with-Nexto"))
         self.assertNotIn("=== Matches", pc.run("--scores"))
 
 

@@ -9,7 +9,7 @@ any kind of GPU or on none, it fetches them from there and goes on:
   speed      how fast this GPU trains our network, plain and compiled, on made-up batches. From that and the prices that
              Colab's users have measured it works out hours and units, and how many passes the units allow
   shards     from Backblaze, and prepared (prepare_shards.py), GROUP at a time, since the disk doesn't hold them all
-  Nexto      its own play against itself, all of it made here (nexto_bc.py)
+  Nexto      its own play against itself, all of it made here (nexto_bc.py), and tidied labels for it (plain_nexto.py)
   training   all_improvements.train, the same as on the PC, with a checkpoint every quarter of a pass
 
 Without a GPU it ends before the training. A checkpoint of the PC in the --keep folder is taken over as well, and the
@@ -43,7 +43,7 @@ SHARDS, CHECK = 110, 10  # shards 0 to 109. Number 10 only checks the bot
 GROUP = 24  # shards that are on the disk at a time before they are prepared, 10 GB
 NEXTO, UNSEEN, PART = 15_000_000, 250_000, 250_000  # rows of Nexto's play to learn from, to check with, and in one part
 PLAYS = 1.04e6  # best plays of a shard, about
-WORK = 214, 1 / 1000  # seconds of one of Colab's cores for a shard, and for a row of Nexto's play (measured on a 2.3 GHz Xeon)
+WORK = 214, 1 / 800  # seconds of one of Colab's cores for a shard, and for a row of Nexto's play with its labels (measured on a 2.3 GHz Xeon)
 PRICE = {"A100": 13.1, "L4": 2.4, "T4": 1.3, "H100": 18, "RTX PRO 6000": 12.4, "": .15}  # units an hour, from users' reports up to December 2026
 PASSES = 5, 4, 3  # the most that the units and the time allow. A training that has begun keeps its number
 LONGEST = 11  # hours. Colab ends a session after 12
@@ -290,44 +290,64 @@ def shards(args, data, kept, device, here):
                 C.stop(f"the shards {failed} couldn't be prepared. Run it again.")
 
 
-def nexto(args, folder, kept):
-    """Nexto's own play in folder, and kept."""
+def whole_labels(folder):
+    rows = json.loads((folder / "complete.json").read_text())["rows"]
+    return all(len(np.load(folder / f"{name}.npy", mmap_mode="r")) == rows for name in ("moves", "odds"))
+
+
+def in_parts(folder, place, wanted, whole, kept, what, begin, about=()):
+    """Brings back the parts of a folder that are kept under this name in Drive. If some are missing, it runs a program that makes
+    them, and keeps each as soon as it is finished. about: files beside the parts."""
+    for name in about:
+        if (kept.folder / place / name).is_file() and not (folder / name).exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(kept.folder / place / name, folder / name)
     for split in "train", "validation":
-        kept.restore(f"nexto/{split}/part_*.tar", folder / split, whole_part)
-    for name in "manifest.json", "action_table.npy":
-        if (kept.folder / "nexto" / name).is_file() and not (folder / name).exists():
-            shutil.copyfile(kept.folder / "nexto" / name, folder / name)
-    wanted = [f"train/part_{k:04d}" for k in range(-(-args.nexto // args.part))] + [f"validation/part_{k:04d}" for k in range(-(-args.unseen // args.part))]
-    there = {name for name in wanted if (folder / name / "complete.json").is_file()}
+        kept.restore(f"{place}/{split}/part_*.tar", folder / split, whole)
+
+    def ready(name):
+        return (folder / name / "complete.json").is_file()
+
+    there = {name for name in wanted if ready(name)}
     for name in there:
-        if not (kept.folder / f"nexto/{name}.tar").exists():
-            kept.save(folder / name, f"nexto/{name}.tar")
-    print(f"{len(there)} of {len(wanted)} parts of Nexto's play are here.", flush=True)
-    if len(there) == len(wanted) and (folder / "action_table.npy").is_file():
+        if not (kept.folder / f"{place}/{name}.tar").exists():
+            kept.save(folder / name, f"{place}/{name}.tar")
+    print(f"{len(there)} of {len(wanted)} parts of {what} are here.", flush=True)
+    if len(there) == len(wanted):
         return
-    if not args.nexto_dir:
+    if not Path("nexto").is_dir():
         C.stop("Nexto itself is missing. Open the notebook that Claude sent you, not another one.")
-    begin = [sys.executable, str(HERE.parent / "nexto_bc.py"), "collect", "--nexto-dir", args.nexto_dir, "--data", str(folder), "--samples", str(args.nexto),
-             "--val-samples", str(args.unseen), "--part-rows", str(args.part), "--workers", str(args.cores)]
-    job = subprocess.Popen(begin)
+    job, kept_too = subprocess.Popen([sys.executable, *map(str, begin)]), set()
     try:
-        while True:
+        while len(there) < len(wanted):
             ended = job.poll() is not None
-            for name in "manifest.json", "action_table.npy":
-                if (folder / name).is_file() and name not in there:
-                    there.add(name)
-                    kept.save(folder / name, f"nexto/{name}")
+            for name in about:
+                if (folder / name).is_file() and name not in kept_too:
+                    kept_too.add(name)
+                    kept.save(folder / name, f"{place}/{name}")
             for name in wanted:
-                if name not in there and (folder / name / "complete.json").is_file():
+                if name not in there and ready(name):
                     there.add(name)
-                    kept.save(folder / name, f"nexto/{name}.tar")
+                    kept.save(folder / name, f"{place}/{name}.tar")
             if ended:
                 break
             time.sleep(2)
+        if job.wait():
+            C.stop(f"{what} couldn't be made. The reason stands above.")
     finally:
         job.kill()
-    if job.wait():
-        C.stop("Nexto's play couldn't be made. The reason stands above.")
+
+
+def nexto(args, data, kept):
+    """Nexto's own play, and the labels that it gives it when it sees only what our bot sees. Both are kept."""
+    if args.nexto_dir and not Path("nexto").is_dir():  # where plain_nexto.py looks for it
+        shutil.copytree(args.nexto_dir, "nexto")
+    first = data / "nexto_exact_v3"
+    parts = [f"train/part_{k:04d}" for k in range(-(-args.nexto // args.part))] + [f"validation/part_{k:04d}" for k in range(-(-args.unseen // args.part))]
+    in_parts(first, "nexto", parts, whole_part, kept, "Nexto's play", [
+        HERE.parent / "nexto_bc.py", "collect", "--nexto-dir", Path("nexto").resolve(), "--data", first, "--samples", args.nexto,
+        "--val-samples", args.unseen, "--part-rows", args.part, "--workers", args.cores], ("manifest.json", "action_table.npy"))
+    in_parts(data / "nexto_plain/nexto_exact_v3", "nexto_plain", parts, whole_labels, kept, "the labels for it", [HERE / "plain_nexto.py", "--workers", args.cores])
 
 
 # ---------------------------------------------------------------- training
@@ -375,9 +395,9 @@ class Checkpoints:
 
 
 def names(passes):
-    """The checkpoints' names, as all_improvements.py --all --nexto has them on the PC."""
+    """The checkpoints' names, as all_improvements.py --all --nexto --plain has them on the PC."""
     from all_improvements import NAME, PIECES
-    prefix = f"checkpoint_v4_{NAME.replace(' ', '-')}-with-Nexto_all-mean"
+    prefix = f"checkpoint_v4_{NAME.replace(' ', '-')}-with-Nexto-plain_all-mean"
     return [f"{prefix}_{n}.pt" for n in range(1, passes * PIECES + 1)]
 
 
@@ -387,7 +407,7 @@ def train(args, data, kept, passes, found, device):
 
     paths = [Path.cwd() / name for name in names(passes)]
     prefix = str(paths[-1]).removesuffix(f"_{len(paths)}.pt")
-    how = argparse.Namespace(all=True, nexto=A.NEXTO, passes=passes, shards=args.check, fewest=args.shards - 1, lessons=args.lessons, device=device)
+    how = argparse.Namespace(all=True, nexto=A.NEXTO, plain=True, passes=passes, shards=args.check, fewest=args.shards - 1, lessons=args.lessons, device=device)
     Plays.background = True
     check = Checkpoints(paths, kept)
     check.bring_back()
@@ -463,7 +483,7 @@ def main():
     C.stage("2 of 4: the replays, from Backblaze to rows")
     shards(args, data, kept, device, here=bool(found))
     C.stage("3 of 4: Nexto's own play")
-    nexto(args, data / "nexto_exact_v3", kept)
+    nexto(args, data, kept)
     kept.wait()
     print(f"All rows are ready, after {C.minutes(begin)}.", flush=True)
     if not found:

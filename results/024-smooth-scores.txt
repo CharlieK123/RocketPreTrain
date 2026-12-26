@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: ffa0c0986203601f5fd35bc4765f1a5f466d791b
-seconds: 2773
+seconds: 3348
 
 
 === Rows the older bots learned from, repeats included
@@ -29,3 +29,130 @@ The training runs in the other window. The matches start by themselves. Please l
 === Matches
 
 all improvements smooth 39M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 165, drew 35, lost 56
+Goal difference per game: +1.60 (95% interval +1.23 to +1.96)
+                                                    Nexto bot 15M rows network alone at temperature 0.5  all improvements smooth 39M rows network alone at temperature 0.5
+  goals per game                                                                                   4.08                                                               5.68
+    within 6 s of a kick-off                                                                       0.32                                                               1.02
+  ball touches per minute                                                                          27.7                                                               53.6
+  flips per minute                                                                                 10.2                                                               10.9
+  full boost tanks per minute                                                                       2.6                                                                3.3
+  clean landings                                                                                  91.0%                                                              76.9%
+  time with wheels down                                                                           73.4%                                                              70.2%
+  time driving on walls                                                                            3.4%                                                               5.2%
+  time stuck on roof or side                                                                       0.4%                                                               0.9%
+  average speed (uu/s)                                                                             1446                                                               1477
+  average speed towards ball                                                                        405                                                                651
+  average boost                                                                                      33                                                                 45
+
+                                              8 of 10 people                Nexto bot 15M rows network alone at temperature 0.5  all improvements smooth 39M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                              18.7                                                               22.7 
+    with the other car close by                   4.7 to 9.0                                                              10.6*                                                               7.2 
+  shots on goal per minute                      1.89 to 4.30                                                              1.77*                                                              3.60 
+  touches with wheels off the ground              49% to 71%                                                               56%                                                                33%*
+  speed when touching the ball                  1352 to 1601                                                              1484                                                               1423 
+  speed the ball gains towards the goal           289 to 672                                                               670                                                                290 
+  flips per minute                              10.1 to 15.1                                                              11.1                                                                8.1*
+  full boost tanks per minute                     3.2 to 5.3                                                               2.9*                                                               3.6 
+  small boost pads per minute                    8.8 to 14.0                                                               8.1*                                                               6.5*
+  boost used per minute                           433 to 567                                                               339*                                                               313*
+  boost in the tank                                 36 to 49                                                                33*                                                                47 
+  time behind the ball                            69% to 81%                                                               70%                                                                66%*
+  time nearer to the ball than the other          41% to 58%                                                               42%                                                                57% 
+  time within 250 units of the ball                6% to 12%                                                               10%                                                                18%*
+  distance to the ball                          1133 to 1556                                                              1782*                                                              1193 
+  time with wheels down                           49% to 64%                                                               72%*                                                               73%*
+  time driving on walls                             4% to 9%                                                                4%*                                                                6% 
+  time at top speed                               12% to 22%                                                               11%*                                                               11%*
+  speed                                         1402 to 1593                                                              1464                                                               1461 
+  speed towards the ball                          355 to 584                                                               331*                                                               565 
+  how unlike the average person                        0.78                                                               1.34                                                               1.50 
+  (11.3 minutes)
+
+all improvements smooth 39M rows lively with flicks and recorded kick-offs vs Nexto bot 15M rows lively with flicks and recorded kick-offs: 256 games, won 117, drew 33, lost 106
+Goal difference per game: +0.40 (95% interval +0.05 to +0.75)
+                                                    Nexto bot 15M rows lively with flicks and recorded kick-offs  all improvements smooth 39M rows lively with flicks and recorded kick-offs
+  goals per game                                                                                            4.06                                                                        4.46
+    within 6 s of a kick-off                                                                                0.19                                                                        0.20
+  ball touches per minute                                                                                   32.0                                                                        84.6
+  flips per minute                                                                                          10.9                                                                        11.1
+  full boost tanks per minute                                                                                2.5                                                                         3.0
+  clean landings                                                                                           84.6%                                                                       80.5%
+  time with wheels down                                                                                    71.6%                                                                       67.9%
+  time driving on walls                                                                                     2.7%                                                                        3.8%
+  time stuck on roof or side                                                                                0.8%                                                                        1.2%
+  average speed (uu/s)                                                                                      1343                                                                        1378
+  average speed towards ball                                                                                 360                                                                         517
+  average boost                                                                                               34                                                                          44
+
+                                              8 of 10 people                Nexto bot 15M rows lively with flicks and recorded kick-offs  all improvements smooth 39M rows lively with flicks and recorded kick-offs
+  ball touches per minute                       15.2 to 23.5                                                                       16.6                                                                        20.0 
+    with the other car close by                   4.7 to 9.0                                                                        8.1                                                                         6.1 
+  shots on goal per minute                      1.89 to 4.30                                                                       1.70*                                                                       2.92 
+  touches with wheels off the ground              49% to 71%                                                                        49%*                                                                        45%*
+  speed when touching the ball                  1352 to 1601                                                                       1394                                                                        1316*
+  speed the ball gains towards the goal           289 to 672                                                                        446                                                                         383 
+  flips per minute                              10.1 to 15.1                                                                        9.1*                                                                        9.4*
+  full boost tanks per minute                     3.2 to 5.3                                                                        2.7*                                                                        3.3 
+  small boost pads per minute                    8.8 to 14.0                                                                        7.1*                                                                        6.4*
+  boost used per minute                           433 to 567                                                                        293*                                                                        297*
+  boost in the tank                                 36 to 49                                                                         36                                                                          46 
+  time behind the ball                            69% to 81%                                                                        74%                                                                         66%*
+  time nearer to the ball than the other          41% to 58%                                                                        44%                                                                         55% 
+  time within 250 units of the ball                6% to 12%                                                                        11%                                                                         20%*
+  distance to the ball                          1133 to 1556                                                                       1626*                                                                       1066*
+  time with wheels down                           49% to 64%                                                                        74%*                                                                        70%*
+  time driving on walls                             4% to 9%                                                                         3%*                                                                         4%*
+  time at top speed                               12% to 22%                                                                         8%*                                                                        10%*
+  speed                                         1402 to 1593                                                                       1321*                                                                       1358*
+  speed towards the ball                          355 to 584                                                                        264*                                                                        434 
+  how unlike the average person                        0.78                                                                        1.56                                                                        1.53 
+  (4.0 minutes)
+
+all improvements smooth 39M rows network alone at temperature 0.5 vs all improvements 39M rows network alone at temperature 0.5: 256 games, won 143, drew 29, lost 84
+Goal difference per game: +0.87 (95% interval +0.46 to +1.27)
+                                             all improvements 39M rows network alone at temperature 0.5  all improvements smooth 39M rows network alone at temperature 0.5
+  goals per game                                                                                   4.57                                                               5.44
+    within 6 s of a kick-off                                                                       0.05                                                               0.07
+  ball touches per minute                                                                          28.8                                                               31.6
+  flips per minute                                                                                 12.1                                                               12.3
+  full boost tanks per minute                                                                       3.0                                                                2.9
+  clean landings                                                                                  76.2%                                                              76.4%
+  time with wheels down                                                                           66.4%                                                              66.3%
+  time driving on walls                                                                            5.9%                                                               5.8%
+  time stuck on roof or side                                                                       1.1%                                                               1.2%
+  average speed (uu/s)                                                                             1392                                                               1396
+  average speed towards ball                                                                        632                                                                621
+  average boost                                                                                      38                                                                 38
+
+                                              8 of 10 people         all improvements 39M rows network alone at temperature 0.5  all improvements smooth 39M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                              21.4                                                               22.2 
+    with the other car close by                   4.7 to 9.0                                                              10.9*                                                              11.4*
+  shots on goal per minute                      1.89 to 4.30                                                              1.92                                                               2.32 
+  touches with wheels off the ground              49% to 71%                                                               42%*                                                               42%*
+  speed when touching the ball                  1352 to 1601                                                              1337*                                                              1340*
+  speed the ball gains towards the goal           289 to 672                                                               406                                                                407 
+  flips per minute                              10.1 to 15.1                                                               9.5*                                                               9.7*
+  full boost tanks per minute                     3.2 to 5.3                                                               3.2                                                                3.2*
+  small boost pads per minute                    8.8 to 14.0                                                               6.3*                                                               6.3*
+  boost used per minute                           433 to 567                                                               293*                                                               288*
+  boost in the tank                                 36 to 49                                                                40                                                                 40 
+  time behind the ball                            69% to 81%                                                               68%*                                                               68%*
+  time nearer to the ball than the other          41% to 58%                                                               50%                                                                50% 
+  time within 250 units of the ball                6% to 12%                                                               13%*                                                               14%*
+  distance to the ball                          1133 to 1556                                                              1094*                                                              1100*
+  time with wheels down                           49% to 64%                                                               69%*                                                               69%*
+  time driving on walls                             4% to 9%                                                                6%                                                                 6% 
+  time at top speed                               12% to 22%                                                                9%*                                                                9%*
+  speed                                         1402 to 1593                                                              1371*                                                              1375*
+  speed towards the ball                          355 to 584                                                               545                                                                533 
+  how unlike the average person                        0.78                                                               1.45                                                               1.45 
+  (5.5 minutes)
+
+all improvements smooth 39M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won 165, drew  35, lost  56, goals per game +1.60 (SE 0.19), +0.70 of it within 6 s of a kick-off, unlike people 1.50 v 1.34
+all improvements smooth 39M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows lively with flicks and recorded kick-offs won 117, drew  33, lost 106, goals per game +0.40 (SE 0.18), +0.01 of it within 6 s of a kick-off, unlike people 1.53 v 1.56
+all improvements smooth 39M rows network alone at temperature 0.5 v all improvements 39M rows network alone at temperature 0.5 won 143, drew  29, lost  84, goals per game +0.87 (SE 0.21), +0.02 of it within 6 s of a kick-off, unlike people 1.45 v 1.45
+
+=== Summary
+all improvements smooth 39M rows network alone at temperature 0.5 v Nexto bot 15M rows network alone at temperature 0.5 won 165, drew  35, lost  56, goals per game +1.60 (SE 0.19), +0.70 of it within 6 s of a kick-off, unlike people 1.50 v 1.34
+all improvements smooth 39M rows lively with flicks and recorded kick-offs v Nexto bot 15M rows lively with flicks and recorded kick-offs won 117, drew  33, lost 106, goals per game +0.40 (SE 0.18), +0.01 of it within 6 s of a kick-off, unlike people 1.53 v 1.56
+all improvements smooth 39M rows network alone at temperature 0.5 v all improvements 39M rows network alone at temperature 0.5 won 143, drew  29, lost  84, goals per game +0.87 (SE 0.21), +0.02 of it within 6 s of a kick-off, unlike people 1.45 v 1.45

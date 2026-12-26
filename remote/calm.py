@@ -119,6 +119,14 @@ def carrying(obs):
     return flat & (ball[:, 2] > 100) & (ball[:, 2] < 210) & ((ball[:, :2] ** 2).sum(1) ** .5 < 150) & (speed < 500)
 
 
+def pushing(obs):
+    """The ball rolls along the floor right in front of the car, about as fast as the car."""
+    ahead, up, ball = obs[:, 9:12], obs[:, 12:15], obs[:, 48:51] * 5120
+    height = obs[:, HEIGHT] * 2044 + ahead[:, 2] * ball[:, 0] + np.cross(up, ahead)[:, 2] * ball[:, 1] + up[:, 2] * ball[:, 2]
+    return ((obs[:, CONTACT] > .5) & (obs[:, UP] > .99) & (np.abs(ball[:, 1]) < 80) & (ball[:, 0] > 90) & (ball[:, 0] < 240) & (height < 110)
+            & (np.linalg.norm(obs[:, 51:54], axis=1) * 2300 < 200) & (np.linalg.norm(obs[:, 3:6], axis=1) * 2300 > 500))
+
+
 def running_up(obs):
     """On the way to a kick-off ball: nobody has hit it yet and it is more than 1,000 uu away."""
     return (obs[:, HIT] < .5) & (np.linalg.norm(obs[:, BALL][:, :3], axis=1) * 5120 > 1000)

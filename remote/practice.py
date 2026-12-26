@@ -2,6 +2,7 @@
 
     python remote/practice.py --fix smooth                 # practise, train, then the viewer
     python remote/practice.py --fix smooth --scores        # beside it, in a second window: the matches
+    python remote/practice.py --fix smooth --judged        # with the other second round
 
 There are three rounds, each with a short training of its own.
 
@@ -17,6 +18,10 @@ There are three rounds, each with a short training of its own.
    that it had before this training (`held`). Without that the training washes out a part of what it could do before. The
    shards' rows with the ball on the car count nothing: there it is to change.
 
+   With --judged it doesn't only practise its own dribbles, but every moment that decided its matches. It tries many ways
+   to go on from there, and learns the first moves of those after which a small network, the judge, gives it the best
+   chance to score next (judged.py). The rest of the batch is held in the same way.
+
 3. It takes people's shots on target again, and learns the moves that made it likelier that the ball goes in
    (shooting.py). The rest of the batch is held as in round 2, with the rows of its own matches from there.
 
@@ -27,7 +32,8 @@ surer of itself every time.
 In the lab (small bots, network alone, goals per 5 minutes, two trainings each) the first round alone won 0.7 straight
 against the bots that it came from. Both rounds win 0.5 straight against one training with all of it at once, and score more
 from dribbles. The third won another 0.9, and dribbles got better with it too. Practice rows in the main training cost more
-than they won.
+than they won. With --judged the second round alone won 1.0 against the bots that it came from, and all three rounds 0.9
+against all three without it.
 
 Each round leaves its rows and a checkpoint. A job that was stopped goes on after the last of them.
 """
@@ -46,15 +52,16 @@ import numpy as np
 
 import all_improvements as A
 import clean_shards as C
+import judged
 import reenact
 import shooting
-from calm import CONTACT, HEIGHT, UP, carrying, restarted
+from calm import CONTACT, carrying, pushing, restarted
 from equal_training import BATCH, line_up
 from every_play import KEPT, TOP
 
 HERE = Path(__file__).resolve().parent
 LESSONS = HERE / "flick_lessons.npz"
-STEPS, RATE = 1500, .3  # of the training after each round, and its learning rate as a share of the main training's
+STEPS, RATE = (1500, 1500, 1500, 2500), .3  # of the training after each round, and its learning rate as a share of the main training's
 HEAT = .5  # the temperature at which moves are drawn, in matches and in practice
 JOBS, GAMES = 12, 16  # for its own dribbles: so many jobs, each with so many matches side by side
 STARTS = {"dribbles": 75, "pushes": 25}  # moments that a job plays on from
@@ -64,18 +71,11 @@ LYING, APART = 4, 4  # the ball has to lie there for so many rows, and to be gon
 AIR = 15  # rows after a jump with the ball in which it still counts as part of the dribble
 REENACTED, SHOTS, COACHES = 300_000, 14_400, 4  # rows of people's moments, shots of people, and the processes that simulate both
 ROUNDS = ({"shards": .5, "reenacted": .5}, {"shards": .4, "matches": .228, "dribbles": .216, "pushes": .06, "flicks": .06, "driving": .036},
-          {"shards": .4, "matches": .228, "shots": .372})  # the rows of a batch
-HELD = (), ("shards", "matches"), ("shards", "matches")  # in these rows of each round it learns the odds that it had before the round
-HEATS = {**dict.fromkeys(ROUNDS[1], HEAT), "shards": 1., "reenacted": reenact.HEAT, "shots": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
+          {"shards": .4, "matches": .228, "shots": .372},
+          {"shards": .4, "matches": .192, "judged": .348, "flicks": .048, "driving": .012})  # the rows of a batch. With --judged the last one is the second round
+HELD = (), *[("shards", "matches")] * 3  # in these rows of each round it learns the odds that it had before the round
+HEATS = {**dict.fromkeys((*ROUNDS[1], *ROUNDS[3]), HEAT), "shards": 1., "reenacted": reenact.HEAT, "shots": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
-
-
-def pushing(obs):
-    """The ball rolls along the floor right in front of the car, about as fast as the car."""
-    ahead, up, ball = obs[:, 9:12], obs[:, 12:15], obs[:, 48:51] * 5120
-    height = obs[:, HEIGHT] * 2044 + ahead[:, 2] * ball[:, 0] + np.cross(up, ahead)[:, 2] * ball[:, 1] + up[:, 2] * ball[:, 2]
-    return ((obs[:, CONTACT] > .5) & (obs[:, UP] > .99) & (np.abs(ball[:, 1]) < 80) & (ball[:, 0] > 90) & (ball[:, 0] < 240) & (height < 110)
-            & (np.linalg.norm(obs[:, 51:54], axis=1) * 2300 < 200) & (np.linalg.norm(obs[:, 3:6], axis=1) * 2300 > 500))
 
 
 class Dribble:
@@ -337,8 +337,8 @@ def play_on(args, name, files, others, number):
     return rows
 
 
-def collect(args, data, name, files, others, number, out):
-    """The rows of a round, in a file."""
+def collect(args, data, name, files, others, number, out, before):
+    """The rows of a round, in a file. number: which of ROUNDS, before: the file of the round before it."""
     def coached(kind, lessons, count):
         return dict(zip((f"seen_{kind}", f"move_{kind}"), lessons(files[name], shards_of(args, data, files[name]), count, args.device, min(COACHES, args.workers), number)))
 
@@ -348,8 +348,13 @@ def collect(args, data, name, files, others, number, out):
     elif "shots" in ROUNDS[number - 1]:
         C.stage(f"Round {number}: {name} takes people's shots on target again, {reenact.TRIES} times each")
         rows = coached("shots", shooting.lessons, args.shots)
-        with np.load(out.with_name(f"round_{number - 1}.npz")) as before:
-            rows |= {k: before[k] for k in ("seen_matches", "move_matches")}
+        with np.load(before) as old:
+            rows |= {k: old[k] for k in ("seen_matches", "move_matches")}
+    elif "judged" in ROUNDS[number - 1]:
+        C.stage(f"Round 2: {name} plays matches against {' and '.join(others)}, and tries {judged.TRIES} ways to go on from the moments that decided them")
+        bots = {one: C.open_bot(one, files[one], args.device) for one in dict.fromkeys((name, *others))}
+        rows = judged.lessons(bots, name, others, args.device, workers=args.workers, seed=number, count=args.duels, rows=args.steps or judged.ROWS,
+                              steps=args.lessons or judged.STEPS)
     else:
         rows = play_on(args, name, files, others, number)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -413,7 +418,7 @@ class Mixed:
                                    heat=heat[:, None], held=held, weight=weight)
 
 
-def learn(args, data, before, file, number, out):
+def learn(args, data, before, file, number, steps, out):
     """A short training that goes on from the bot's weights."""
     import torch
     from model.light import network_of
@@ -425,9 +430,9 @@ def learn(args, data, before, file, number, out):
     model = network_of(saved["average"])
     model.load_state_dict(saved["average"])
     about = {k: saved[k] for k in ("tanks", "shards") if k in saved}
-    Optimise(epochs=1, minibatch_size=BATCH, shards=Mixed(plays, file, number, args.lessons, args.device), model=model, device=args.device, log_every=500,
+    Optimise(epochs=1, minibatch_size=BATCH, shards=Mixed(plays, file, number, steps, args.device), model=model, device=args.device, log_every=500,
              checkpoint_prefix=str(out).removesuffix("_1.pt"), label_version="v2", average=C.AVERAGE, mirror=True, muon=True,
-             lr=RATE * A.RATE, rate=falling(args.lessons * BATCH), about=about, hold=bool(HELD[number - 1]))
+             lr=RATE * A.RATE, rate=falling(steps * BATCH), about=about, hold=bool(HELD[number - 1]))
 
 
 def main():
@@ -436,12 +441,14 @@ def main():
     p.add_argument("--all", action="store_true", help="The bot that learned from all shards")
     p.add_argument("--scores", action="store_true", help="No practice and no viewer: wait for the bot, then play its matches")
     p.add_argument("--no-viewer", action="store_true", help="End once the bot is trained, so that in_turn.py can go on with the next trial")
+    p.add_argument("--judged", action="store_true", help="The other second round: it practises all that decided its matches, and a judge picks its best tries")
+    p.add_argument("--duels", type=int, default=judged.MATCHES, help="With --judged: matches side by side in each process")
     p.add_argument("--reenacted", type=int, default=REENACTED, help="Rows of people's moments")
     p.add_argument("--shots", type=int, default=SHOTS, help="Shots of people that it takes again")
     p.add_argument("--jobs", type=int, default=JOBS)
     p.add_argument("--matches", type=int, default=GAMES, help="Matches side by side in each job")
     p.add_argument("--tries", type=int, default=TRIES)
-    p.add_argument("--lessons", type=int, default=STEPS, help="Steps of the training after each round")
+    p.add_argument("--lessons", type=int, default=0, help="Steps of the training after each round and of the judge's, for testing only")
     p.add_argument("--passes", type=int, default=A.PASSES)
     p.add_argument("--shards", type=int, default=A.SHARDS)
     p.add_argument("--games", type=int, default=256)
@@ -464,8 +471,10 @@ def main():
         C.stop(f"the bot that is to practise is missing ({base.name}).")
     name = A.title(base, kind)
     files[name] = base
-    paths = [base.with_name(f"{base.stem}-practised-{n}_1.pt") for n in range(1, len(ROUNDS) + 1)]
-    names = [f"{name} practised{f' {n} times' if n > 1 else ''}" for n in range(1, len(ROUNDS) + 1)]
+    order = (1, 4, 3) if args.judged else (1, 2, 3)  # of ROUNDS
+    kinds = ["practised", *["judged" if args.judged else "practised"] * 2]
+    paths = [base.with_name(f"{base.stem}-{kind}-{n}_1.pt") for n, kind in enumerate(kinds, 1)]
+    names = [f"{name} practised{f' {n} times' if n > 1 else ''}{', judged' if kind == 'judged' else ''}" for n, kind in enumerate(kinds, 1)]
     alive = home / "practice.alive"
     bouts = [(nexto + C.COOL, names[-1] + C.COOL), (name + C.COOL, names[-1] + C.COOL)]
 
@@ -480,15 +489,16 @@ def main():
         return
 
     A.show_life(alive)
-    rounds = [data / "processed/practice" / base.stem / f"round_{n}.npz" for n in range(1, len(ROUNDS) + 1)]
-    now = name
-    for n, (path, file) in enumerate(zip(paths, rounds), 1):
+    now, last = name, None
+    for n, (number, kind, path, after) in enumerate(zip(order, kinds, paths, names), 1):
+        file = data / "processed/practice" / base.stem / f"{'judged' if kind == 'judged' else 'round'}_{n}.npz"
         if not path.exists():
             if not file.exists():
-                collect(args, data, now, files, [nexto, now], n, file)
-            C.stage(f"Round {n}: a short training, {args.lessons:,} steps")
-            learn(args, data, files[now], file, n, path)
-        now = names[n - 1]
+                collect(args, data, now, files, [nexto, now], number, file, last)
+            steps = args.lessons or STEPS[number - 1]
+            C.stage(f"Round {n}: a short training, {steps:,} steps")
+            learn(args, data, files[now], file, number, steps, path)
+        now, last = after, file
         files[now] = path
 
     if args.no_viewer:

@@ -1,0 +1,29 @@
+status: running
+exit code: 
+code: d3f1b89a05d414fcf775b43d40bf6f254d8812d0
+seconds: 610
+
+
+##### Job 1 of 4: remote/prepare_shards.py
+
+=== 110 shards with labels are here, 99 of them still have to be prepared
+They take 28 GB of the disk's 48 free GB. 3 processes, 8 GB of free memory, values on the graphics card. Nothing is deleted.
+  shard  12: 1,062,447 of 4,174,257 plays, 107 s | 1 of 99 shards in 1.8 minutes, about 176 left | 48 GB free
+  shard  11: 1,060,204 of 4,164,827 plays, 108 s | 2 of 99 shards in 1.8 minutes, about 88 left | 48 GB free
+  shard  13: 1,064,769 of 4,182,445 plays, 130 s | 3 of 99 shards in 2.2 minutes, about 70 left | 47 GB free
+  shard  14: 1,057,292 of 4,154,479 plays, 75 s | 4 of 99 shards in 3.0 minutes, about 72 left | 47 GB free
+  shard  15: 1,037,227 of 4,076,942 plays, 95 s | 5 of 99 shards in 3.4 minutes, about 64 left | 47 GB free
+  shard  16: 1,055,649 of 4,147,690 plays, 95 s | 6 of 99 shards in 3.8 minutes, about 58 left | 47 GB free
+  shard  17: 1,065,425 of 4,186,214 plays, 86 s | 7 of 99 shards in 4.5 minutes, about 59 left | 46 GB free
+  shard  18: 1,057,477 of 4,153,936 plays, 91 s | 8 of 99 shards in 4.9 minutes, about 56 left | 46 GB free
+  shard  19: 1,063,147 of 4,177,319 plays, 89 s | 9 of 99 shards in 5.2 minutes, about 52 left | 46 GB free
+  shard  20: 1,051,641 of 4,131,014 plays, 86 s | 10 of 99 shards in 5.9 minutes, about 53 left | 45 GB free
+  shard  21: 1,048,582 of 4,117,926 plays, 86 s | 11 of 99 shards in 6.3 minutes, about 51 left | 45 GB free
+  shard  22: 1,037,242 of 4,075,887 plays, 86 s | 12 of 99 shards in 6.7 minutes, about 48 left | 45 GB free
+  shard  23: 1,055,674 of 4,147,386 plays, 86 s | 13 of 99 shards in 7.3 minutes, about 49 left | 45 GB free
+  shard  24: 1,044,266 of 4,106,597 plays, 83 s | 14 of 99 shards in 7.7 minutes, about 47 left | 44 GB free
+  shard  25: 1,044,646 of 4,105,907 plays, 83 s | 15 of 99 shards in 8.1 minutes, about 45 left | 44 GB free
+  shard  26: 1,047,014 of 4,112,557 plays, 84 s | 16 of 99 shards in 8.7 minutes, about 45 left | 44 GB free
+  shard  27: 1,037,915 of 4,077,939 plays, 84 s | 17 of 99 shards in 9.1 minutes, about 44 left | 44 GB free
+  shard  28: 1,045,630 of 4,109,895 plays, 85 s | 18 of 99 shards in 9.5 minutes, about 43 left | 43 GB free
+  shard  29: 1,046,996 of 4,113,029 plays, 84 s | 19 of 99 shards in 10.1 minutes, about 43 left | 43 GB free

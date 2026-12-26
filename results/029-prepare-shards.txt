@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d3f1b89a05d414fcf775b43d40bf6f254d8812d0
-seconds: 4318
+seconds: 4932
 
 
 ##### Job 1 of 4: remote/prepare_shards.py
@@ -282,3 +282,80 @@ train/0024: 100,001/250,000 | demo excluded 359 | audited demo ticks 8
 train/0025: 100,000/250,000 | demo excluded 46 | audited demo ticks 0
 train/0026: 100,001/250,000 | demo excluded 215 | audited demo ticks 0
 train/0027: 100,000/250,000 | demo excluded 238 | audited demo ticks 8
+train/0028: 100,001/250,000 | demo excluded 311 | audited demo ticks 0
+train/0029: 100,001/250,000 | demo excluded 261 | audited demo ticks 8
+train/0024: 150,000/250,000 | demo excluded 654 | audited demo ticks 8
+train/0025: 150,001/250,000 | demo excluded 239 | audited demo ticks 0
+train/0026: 150,001/250,000 | demo excluded 261 | audited demo ticks 0
+train/0028: 150,000/250,000 | demo excluded 504 | audited demo ticks 0
+train/0027: 150,000/250,000 | demo excluded 468 | audited demo ticks 8
+train/0029: 150,000/250,000 | demo excluded 452 | audited demo ticks 8
+train/0024: 200,000/250,000 | demo excluded 856 | audited demo ticks 8
+train/0025: 200,000/250,000 | demo excluded 406 | audited demo ticks 0
+train/0026: 200,001/250,000 | demo excluded 399 | audited demo ticks 0
+train/0028: 200,000/250,000 | demo excluded 780 | audited demo ticks 0
+train/0027: 200,000/250,000 | demo excluded 468 | audited demo ticks 8
+train/0029: 200,000/250,000 | demo excluded 550 | audited demo ticks 8
+train/0024: 250,000/250,000 | demo excluded 1,040 | audited demo ticks 8
+Ready train/0024 | 6,250,000 / 10,000,250 | 1364s
+train/0025: 250,000/250,000 | demo excluded 636 | audited demo ticks 8
+Ready train/0025 | 6,500,000 / 10,000,250 | 1365s
+train/0026: 250,000/250,000 | demo excluded 497 | audited demo ticks 0
+Ready train/0026 | 6,750,000 / 10,000,250 | 1367s
+train/0028: 250,000/250,000 | demo excluded 970 | audited demo ticks 8
+Ready train/0028 | 7,000,000 / 10,000,250 | 1373s
+train/0027: 250,000/250,000 | demo excluded 514 | audited demo ticks 8
+Ready train/0027 | 7,250,000 / 10,000,250 | 1374s
+train/0029: 250,000/250,000 | demo excluded 780 | audited demo ticks 8
+Ready train/0029 | 7,500,000 / 10,000,250 | 1384s
+train/0030: 50,001/250,000 | demo excluded 145 | audited demo ticks 0
+train/0031: 50,001/250,000 | demo excluded 149 | audited demo ticks 0
+train/0032: 50,000/250,000 | demo excluded 150 | audited demo ticks 0
+train/0033: 50,001/250,000 | demo excluded 303 | audited demo ticks 0
+train/0034: 50,000/250,000 | demo excluded 46 | audited demo ticks 0
+train/0035: 50,000/250,000 | demo excluded 46 | audited demo ticks 0
+train/0030: 100,001/250,000 | demo excluded 237 | audited demo ticks 0
+train/0031: 100,001/250,000 | demo excluded 333 | audited demo ticks 0
+train/0032: 100,000/250,000 | demo excluded 390 | audited demo ticks 0
+train/0033: 100,000/250,000 | demo excluded 398 | audited demo ticks 8
+train/0034: 100,000/250,000 | demo excluded 184 | audited demo ticks 0
+train/0035: 100,000/250,000 | demo excluded 160 | audited demo ticks 0
+train/0030: 150,001/250,000 | demo excluded 365 | audited demo ticks 0
+train/0031: 150,001/250,000 | demo excluded 463 | audited demo ticks 0
+train/0032: 150,001/250,000 | demo excluded 525 | audited demo ticks 0
+train/0033: 150,000/250,000 | demo excluded 582 | audited demo ticks 8
+train/0034: 150,000/250,000 | demo excluded 230 | audited demo ticks 0
+train/0035: 150,000/250,000 | demo excluded 304 | audited demo ticks 0
+train/0030: 200,001/250,000 | demo excluded 549 | audited demo ticks 8
+train/0031: 200,001/250,000 | demo excluded 601 | audited demo ticks 0
+train/0032: 200,001/250,000 | demo excluded 617 | audited demo ticks 0
+train/0033: 200,000/250,000 | demo excluded 674 | audited demo ticks 8
+train/0034: 200,000/250,000 | demo excluded 322 | audited demo ticks 0
+train/0035: 200,001/250,000 | demo excluded 457 | audited demo ticks 0
+train/0030: 250,000/250,000 | demo excluded 733 | audited demo ticks 8
+Ready train/0030 | 7,750,000 / 10,000,250 | 1640s
+train/0032: 250,000/250,000 | demo excluded 755 | audited demo ticks 0
+Ready train/0032 | 8,000,000 / 10,000,250 | 1642s
+train/0031: 250,000/250,000 | demo excluded 826 | audited demo ticks 0
+Ready train/0031 | 8,250,000 / 10,000,250 | 1642s
+train/0033: 250,000/250,000 | demo excluded 829 | audited demo ticks 8
+Ready train/0033 | 8,500,000 / 10,000,250 | 1645s
+train/0034: 250,000/250,000 | demo excluded 460 | audited demo ticks 0
+Ready train/0034 | 8,750,000 / 10,000,250 | 1646s
+validation/0000: 250/250 | demo excluded 0 | audited demo ticks 0
+Ready validation/0000 | 8,750,250 / 10,000,250 | 1647s
+train/0035: 250,000/250,000 | demo excluded 625 | audited demo ticks 0
+Ready train/0035 | 9,000,250 / 10,000,250 | 1657s
+train/0036: 50,000/250,000 | demo excluded 92 | audited demo ticks 0
+train/0037: 50,000/250,000 | demo excluded 184 | audited demo ticks 0
+train/0038: 50,000/250,000 | demo excluded 322 | audited demo ticks 8
+train/0039: 50,000/250,000 | demo excluded 16 | audited demo ticks 0
+train/0036: 100,001/250,000 | demo excluded 233 | audited demo ticks 0
+train/0037: 100,000/250,000 | demo excluded 414 | audited demo ticks 0
+train/0038: 100,000/250,000 | demo excluded 460 | audited demo ticks 16
+train/0039: 100,000/250,000 | demo excluded 108 | audited demo ticks 0
+train/0036: 150,001/250,000 | demo excluded 325 | audited demo ticks 0
+train/0037: 150,000/250,000 | demo excluded 552 | audited demo ticks 0
+train/0038: 150,001/250,000 | demo excluded 567 | audited demo ticks 16
+train/0039: 150,000/250,000 | demo excluded 200 | audited demo ticks 0
+train/0036: 200,001/250,000 | demo excluded 521 | audited demo ticks 0

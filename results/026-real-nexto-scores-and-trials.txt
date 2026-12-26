@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f32478a889b5c5a2fd077f399a73636495e7cd80
-seconds: 1011
+seconds: 1652
 
 
 ##### Job 1 of 5: remote/real_nexto.py --scores --workers 6
@@ -30,3 +30,141 @@ seconds: 1011
 === Matches
 
 all improvements smooth 39M rows network alone at temperature 0.5 vs the real Nexto: 256 games, won 2, drew 6, lost 248
+Goal difference per game: -7.00 (95% interval -7.38 to -6.61)
+                                                                                         the real Nexto  all improvements smooth 39M rows network alone at temperature 0.5
+  goals per game                                                                                  10.09                                                               3.09
+    within 6 s of a kick-off                                                                       0.47                                                               0.91
+  ball touches per minute                                                                          30.3                                                               43.5
+  flips per minute                                                                                 11.8                                                               12.5
+  full boost tanks per minute                                                                       4.3                                                                2.6
+  clean landings                                                                                  92.0%                                                              77.1%
+  time with wheels down                                                                           68.4%                                                              66.2%
+  time driving on walls                                                                            3.5%                                                               4.4%
+  time stuck on roof or side                                                                       0.4%                                                               1.0%
+  average speed (uu/s)                                                                             1502                                                               1488
+  average speed towards ball                                                                        533                                                                673
+  average boost                                                                                      46                                                                 34
+
+                                              8 of 10 people                                                     the real Nexto  all improvements smooth 39M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                              22.9                                                               19.0 
+    with the other car close by                   4.7 to 9.0                                                              11.9*                                                               7.5 
+  shots on goal per minute                      1.89 to 4.30                                                              4.33*                                                              2.49 
+  touches with wheels off the ground              49% to 71%                                                               61%                                                                41%*
+  speed when touching the ball                  1352 to 1601                                                              1491                                                               1437 
+  speed the ball gains towards the goal           289 to 672                                                               733*                                                               155*
+  flips per minute                              10.1 to 15.1                                                              12.8                                                                8.8*
+  full boost tanks per minute                     3.2 to 5.3                                                               4.8                                                                2.9*
+  small boost pads per minute                    8.8 to 14.0                                                              10.1                                                                6.4*
+  boost used per minute                           433 to 567                                                               465                                                                273*
+  boost in the tank                                 36 to 49                                                                49                                                                 37 
+  time behind the ball                            69% to 81%                                                               72%                                                                60%*
+  time nearer to the ball than the other          41% to 58%                                                               52%                                                                48% 
+  time within 250 units of the ball                6% to 12%                                                               11%                                                                14%*
+  distance to the ball                          1133 to 1556                                                              1564*                                                              1395 
+  time with wheels down                           49% to 64%                                                               66%*                                                               70%*
+  time driving on walls                             4% to 9%                                                                4%*                                                                5% 
+  time at top speed                               12% to 22%                                                               13%                                                                10%*
+  speed                                         1402 to 1593                                                              1522                                                               1469 
+  speed towards the ball                          355 to 584                                                               438                                                                558 
+  how unlike the average person                        0.78                                                               0.94                                                               1.45 
+  (16.9 minutes)
+
+Nexto bot 15M rows network alone at temperature 0.5 vs the real Nexto: 256 games, won 0, drew 0, lost 256
+Goal difference per game: -7.82 (95% interval -8.18 to -7.46)
+                                                                           the real Nexto  Nexto bot 15M rows network alone at temperature 0.5
+  goals per game                                                                     9.66                                                 1.84
+    within 6 s of a kick-off                                                         0.02                                                 0.08
+  ball touches per minute                                                            63.0                                                 50.2
+  flips per minute                                                                   11.0                                                 10.1
+  full boost tanks per minute                                                         3.7                                                  1.9
+  clean landings                                                                    89.6%                                                88.5%
+  time with wheels down                                                             70.6%                                                72.4%
+  time driving on walls                                                              3.4%                                                 2.5%
+  time stuck on roof or side                                                         0.5%                                                 0.5%
+  average speed (uu/s)                                                               1339                                                 1293
+  average speed towards ball                                                          439                                                  362
+  average boost                                                                        46                                                   28
+
+                                              8 of 10 people                                       the real Nexto  Nexto bot 15M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                26.5*                                                19.7 
+    with the other car close by                   4.7 to 9.0                                                10.9*                                                 9.4*
+  shots on goal per minute                      1.89 to 4.30                                                5.48*                                                1.63*
+  touches with wheels off the ground              49% to 71%                                                 53%                                                  47%*
+  speed when touching the ball                  1352 to 1601                                                1268*                                                1235*
+  speed the ball gains towards the goal           289 to 672                                                 451                                                  230*
+  flips per minute                              10.1 to 15.1                                                11.5                                                  9.3*
+  full boost tanks per minute                     3.2 to 5.3                                                 4.2                                                  2.1*
+  small boost pads per minute                    8.8 to 14.0                                                 9.0                                                  6.8*
+  boost used per minute                           433 to 567                                                 414*                                                 262*
+  boost in the tank                                 36 to 49                                                  48                                                   28*
+  time behind the ball                            69% to 81%                                                 78%                                                  69%*
+  time nearer to the ball than the other          41% to 58%                                                 56%                                                  44% 
+  time within 250 units of the ball                6% to 12%                                                 20%*                                                 16%*
+  distance to the ball                          1133 to 1556                                                1094*                                                1329 
+  time with wheels down                           49% to 64%                                                 68%*                                                 70%*
+  time driving on walls                             4% to 9%                                                  4%*                                                  3%*
+  time at top speed                               12% to 22%                                                  9%*                                                  6%*
+  speed                                         1402 to 1593                                                1340*                                                1284*
+  speed towards the ball                          355 to 584                                                 330*                                                 238*
+  how unlike the average person                        0.78                                                 1.55                                                 1.96 
+  (0.7 minutes)
+
+=== Summary
+all improvements smooth 39M rows network alone at temperature 0.5 v the real Nexto   won   2, drew   6, lost 248, goals per game -7.00 (SE 0.19), +0.44 of it within 6 s of a kick-off, unlike people 1.45 v 0.94
+Nexto bot 15M rows network alone at temperature 0.5 v the real Nexto   won   0, drew   0, lost 256, goals per game -7.82 (SE 0.18), +0.05 of it within 6 s of a kick-off, unlike people 1.96 v 1.55
+
+##### Job 2 of 5: remote/all_improvements.py --fix magnified --before smooth --no-viewer
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Checks before anything is written
+8 GB of memory and 48 GB of the disk are free. This needs about 4 GB of the disk.
+It takes about 35 minutes, then the viewer opens by itself.
+
+=== 11 shards with labels are here, 0 of them still have to be prepared
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+9,874,666 best plays from 10 shards.
+
+=== Full boost tanks: a small network learns when people go for one
+  learned from these shards: loss 0.302 in games it hasn't seen, tells a trip from no trip 91.6% of the time (chance 50%)
+  learned from public games: loss 0.337 in games it hasn't seen, tells a trip from no trip 90.3% of the time (chance 50%)
+
+=== Short training test
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpbjs6jqua\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6014 | Acc: 2.13% | 27,455 samples/s
+Epoch 1 | Step 40 | Loss: 5.5207 | Acc: 7.44% | 27,463 samples/s
+Saved ~\AppData\Local\Temp\tmpbjs6jqua\try_1.pt
+
+=== Training: all improvements, 18,948 steps of 2,048 rows, about 32 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.7002 | Acc: 21.90% | 26,258 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5581 | Acc: 23.13% | 26,361 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.4840 | Acc: 23.98% | 26,381 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4313 | Acc: 24.70% | 26,430 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-magnified_10-mean_1.pt
+1 of 4 quarters of the training, 6.2 minutes for this one. In games it hasn't seen: loss 3.3354, its likeliest move is the person's 26.2% of the time. On the way to a kick-off ball the loss is 6.89. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.1930 | Acc: 28.57% | 26,390 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1764 | Acc: 28.95% | 26,524 samples/s

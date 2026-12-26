@@ -324,6 +324,7 @@ class TestAllImprovements(unittest.TestCase):
             self.assertNotIn("Training: ", out)
             self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
             self.assertNotIn("=== Matches", pc.run("--scores"))
+            self.assertNotIn("=== The viewer", pc.run("--no-viewer"))
             self.assertEqual(pc.files(), after)
 
             self.assertIn("rows that the Nexto bot learned from are missing", pc.run("--nexto", code=1))

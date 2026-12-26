@@ -287,6 +287,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--all", action="store_true", help="Learn from all shards but one, for a night, instead of from the first ten")
     p.add_argument("--scores", action="store_true", help="No training and no viewer: wait for the bot, then play its matches")
+    p.add_argument("--no-viewer", action="store_true", help="End once the bot is trained, so that in_turn.py can go on with the next trial")
     p.add_argument("--fix", default="", help="The name of a change on trial. The bot gets it too, and is compared with the ten-shard bot without the change")
     p.add_argument("--before", default="", help="The fix of the ten-shard bot that it is compared with. Without it: the one that had none")
     p.add_argument("--nexto", action="store_true", help="A quarter of every batch comes from Nexto's own play")
@@ -343,6 +344,8 @@ def main():
     show_life(alive)
     if not paths[-1].exists():
         train(args, data, str(paths[-1]).removesuffix(f"_{len(paths)}.pt"), paths)
+    if args.no_viewer:
+        return
     C.stage("The viewer")
     new = title(paths[-1], name)
     files[new] = paths[-1]

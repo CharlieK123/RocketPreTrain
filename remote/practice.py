@@ -422,6 +422,7 @@ def main():
     p.add_argument("--fix", default="", help="The name of the bot's change, as for all_improvements.py")
     p.add_argument("--all", action="store_true", help="The bot that learned from all shards")
     p.add_argument("--scores", action="store_true", help="No practice and no viewer: wait for the bot, then play its matches")
+    p.add_argument("--no-viewer", action="store_true", help="End once the bot is trained, so that in_turn.py can go on with the next trial")
     p.add_argument("--reenacted", type=int, default=REENACTED, help="Rows of people's moments")
     p.add_argument("--jobs", type=int, default=JOBS)
     p.add_argument("--matches", type=int, default=GAMES, help="Matches side by side in each job")
@@ -476,6 +477,8 @@ def main():
         now = names[n - 1]
         files[now] = path
 
+    if args.no_viewer:
+        return
     C.stage("The viewer")
     first = [x for theirs, ours in bouts for x in ("--first", ours, str(files[C.plain(ours)]), theirs, str(files[C.plain(theirs)]), "")]
     subprocess.run([sys.executable, str(HERE / "watch.py"), "--steps", str(args.steps), *first], check=True)

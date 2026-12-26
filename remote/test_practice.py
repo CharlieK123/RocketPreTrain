@@ -289,6 +289,7 @@ class TestPractice(unittest.TestCase):
             self.assertEqual(played(scored), [(new + COOL, NEXTO + COOL), (new + COOL, NEW + COOL)])
             self.assertIn(f"BLUE = {new + COOL}    ORANGE = {NEXTO + COOL}", out)
 
+            self.assertNotIn("=== The viewer", pc.run("--no-viewer"))
             after = pc.files()
             self.assertEqual({k: after[k] for k in before if k.name != "all_improvements-matches.json"},
                              {k: v for k, v in before.items() if k.name != "all_improvements-matches.json"})

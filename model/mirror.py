@@ -1,10 +1,12 @@
 """Show a bot part of its training rows in the left-right mirror, inputs and moves alike.
 
-Rocket League is the same game in a mirror, so every human row is worth two. Training only; in play
-nothing changes. Use it on the batch, before the forward pass:
+Rocket League is the same game in a mirror, so every human row is worth two. Use it on the batch, before the
+forward pass:
 
     mirror = Mirror(actions_279, PAD_XY, device)
     objects, ids, probs = mirror(batch.objects, batch.topk_ids, batch.soft_target_probs)
+
+In play nothing changes, unless the bot is asked through BothViews.
 """
 import torch
 
@@ -48,3 +50,18 @@ class Mirror:
         objects = tuple(torch.where(chosen, m, x) for m, x in zip(self.image(objects), objects))
         return (objects, torch.where(chosen, self.move[ids].to(ids.dtype), ids),
                 torch.where(chosen, found / total.clamp_min(1e-9), probs))
+
+
+class BothViews:
+    """A finished network that is asked about every row and about its mirror image. The mean of the two log odds decides.
+
+    A network that has learned from mirrored rows still judges the two views differently. Together they are right more
+    often than either, without any training, for twice the computing time."""
+
+    def __init__(self, model, mirror):
+        self.model, self.mirror = model, mirror
+
+    def __call__(self, *objects):
+        here = self.model(*objects).float().log_softmax(-1)
+        there = self.model(*self.mirror.image(objects)).float().log_softmax(-1)[:, self.mirror.move]
+        return (here + torch.where(self.mirror.has_image, there, here)) / 2

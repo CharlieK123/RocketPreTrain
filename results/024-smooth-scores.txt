@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: ffa0c0986203601f5fd35bc4765f1a5f466d791b
-seconds: 2099
+seconds: 2773
 
 
 === Rows the older bots learned from, repeats included
@@ -27,3 +27,5 @@ seconds: 2099
 The training runs in the other window. The matches start by themselves. Please leave this window open.
 
 === Matches
+
+all improvements smooth 39M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 165, drew 35, lost 56

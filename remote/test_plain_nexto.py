@@ -132,6 +132,8 @@ class TestPlainNexto(unittest.TestCase):
             own = nexto.odds(x, .95)
             self.assertLess(.5 * np.abs(own - odds).sum(1).mean(), .01)
             self.assertGreater((own.argmax(1) == odds.argmax(1)).mean(), .98)
+            for a in range(0, len(x) - 250, 250):  # as few as more_nexto.py keeps to check with
+                self.assertTrue(nexto.fits(x[a:a + 250], did[a:a + 250], .95)[2])
             for name, part, a, b in (("nexto_exact_v3", "train/part_0000", 0, 1200), ("nexto_exact_v3", "validation/part_0000", 1200, 1900), ("nexto_exact_more", "train/part_0000", 1900, None)):
                 part = data / name / part
                 part.mkdir(parents=True)

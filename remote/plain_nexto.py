@@ -32,7 +32,7 @@ from more_shards import COLLECTED, nexto_parts  # noqa: E402
 
 PLAIN = "nexto_plain"
 SIZE = 1024  # rows that Nexto is asked about in one go
-CHECKED, APART = 20, .02  # so many times SIZE rows show whether the old labels fit, and how far off they may be
+CHECKED, APART = 20, .02  # so many times SIZE rows show whether the old labels fit, and how far off they may be, beside chance
 JUMP = nexto_bc.FIELDS.index("jump")
 
 
@@ -105,21 +105,24 @@ class PlainNexto(nexto_bc.Teacher):
             return (z.reshape(len(rows), -1) * float(np.log((1 + beta) / (1 - beta)) / np.log(3))).softmax(-1).numpy()
 
     def fits(self, x, did, beta):
-        """How likely this Nexto finds the moves that were played, and how likely it finds its own on average. With its last
-        move the two are the same, if these are the rows of this Nexto and they are read as they were written. The two cars'
-        rows take turns, so its last move is two rows up."""
-        found = []
-        for a in np.linspace(0, max(0, len(x) - SIZE), CHECKED).astype(int):
+        """How likely this Nexto finds the moves that were played, how likely it finds its own on average, and whether the two
+        are the same. With its last move they are, if these are the rows of this Nexto and they are read as they were written.
+        In the 250 rows of more_nexto.py's validation chance alone can put them further apart than APART. The two cars' rows
+        take turns, so its last move is two rows up."""
+        pieces, found = np.arange(0, len(x), SIZE), []
+        pieces = pieces[np.linspace(0, len(pieces) - 1, min(CHECKED, len(pieces))).astype(int)]
+        for a in pieces:
             rows, moves = x[a:a + SIZE].astype(np.float32), did[a:a + SIZE]
             usual = (rows[:, 46] < .5) & (rows[:, 59] > .5)  # nobody is demolished, so nobody's row is missing, and no kick-off
             near = np.linalg.norm((rows[2:, :3] - rows[:-2, :3]) * [4096, 6000, 2044], axis=1) < 2300 * nexto_bc.TICKS / 120 + 20
             k = np.flatnonzero(usual[2:] & usual[1:-1] & usual[:-2] & near) + 2
             odds = self.odds(rows[k], beta, self.table[moves[k - 2]])
             found.append((odds[np.arange(len(k)), moves[k]], (odds ** 2).sum(1)))
-        found = [np.concatenate(v) for v in zip(*found)]
-        if len(found[0]) < SIZE:
+        real, own = (np.concatenate(v) for v in zip(*found))
+        if len(real) < .25 * min(len(x), len(pieces) * SIZE):
             raise RuntimeError("Too few rows in which both cars drive on")
-        return [float(v.mean()) for v in found]
+        chance = (real - own).std() / len(real) ** .5
+        return float(real.mean()), float(own.mean()), abs((real - own).mean()) < max(APART, 4 * chance)
 
 
 def relabel(job):
@@ -130,19 +133,19 @@ def relabel(job):
     torch.set_num_threads(1)
     nexto, to = PlainNexto(package), answers(part)
     x, did = nexto_bc.check_part(part, json.loads((part / "complete.json").read_text())["rows"])
-    real, own = nexto.fits(x, did, beta)
-    if abs(real - own) > APART:
+    real, own, same = nexto.fits(x, did, beta)
+    if not same:
         raise RuntimeError(f"{part}: Nexto finds the kept moves {real:.3f} likely, its own {own:.3f}. So these rows aren't read as they were written")
-    moves, odds, same = np.empty((len(x), TOP), np.uint8), np.empty((len(x), TOP), np.float16), 0
+    moves, odds, played = np.empty((len(x), TOP), np.uint8), np.empty((len(x), TOP), np.float16), 0
     for a in range(0, len(x), SIZE):
         p = nexto.odds(x[a:a + SIZE], beta)
         moves[a:a + SIZE] = best = np.argsort(-p, 1)[:, :TOP]
         odds[a:a + SIZE] = np.take_along_axis(p, best, 1)
-        same += (best[:, 0] == did[a:a + SIZE]).sum()
+        played += (best[:, 0] == did[a:a + SIZE]).sum()
     to.mkdir(parents=True, exist_ok=True)
     np.save(to / "moves.npy", moves)
     np.save(to / "odds.npy", odds)
-    nexto_bc.atomic_json(to / "complete.json", {"rows": len(x), "beta": beta, "fits": [real, own], "played_is_likeliest": same / len(x),
+    nexto_bc.atomic_json(to / "complete.json", {"rows": len(x), "beta": beta, "fits": [real, own], "played_is_likeliest": played / len(x),
                                                 "teacher": {name: nexto_bc.digest(Path(package) / name) for name in nexto_bc.REQUIRED}})
     return part, len(x), real, own
 

@@ -134,7 +134,7 @@ class TestCleanShards(unittest.TestCase):
         m = Match()
         m.new_game()
         with mock.patch.dict(C._bots, {"copy": Habit([1, 0, 0, 0, 0, 1, 0, 0])}):
-            for how, jumps in (C.COOL, True), (C.COLDER, True), (C.SHARP, False):
+            for how, jumps in (C.COOL, True), (C.COLDER, True), (C.BOTH, True), (C.SHARP, False):
                 self.assertEqual((C.player("copy" + how, {}, "cpu", 0).act(m.observation())[:, 5] > .5).all(), jumps)
         m.close()
 
@@ -153,6 +153,36 @@ class TestCleanShards(unittest.TestCase):
         for how, share in (COOL, 4 / 5), (COLDER, 2 ** (10 / 3) / (1 + 2 ** (10 / 3))):
             moves = picking(bot, how, 0, False).act(np.zeros((20000, 234), np.float32))
             self.assertAlmostEqual((moves == bot.table[0]).all(1).mean(), share, delta=.01)
+
+    def test_both_views(self):
+        """Asked about both views, a bot does in a mirrored situation the mirror image of what it does in the situation itself."""
+        import torch
+        import clean_shards as C
+        from bc_loader import PAD_XY, load_action_table
+        from compare_bots import DIMS
+        from main import Model
+        from model.mirror import BothViews, Mirror
+
+        torch.manual_seed(0)
+        mirror, model, x = Mirror(load_action_table(), PAD_XY), Model().eval(), torch.randn(64, 234).split(DIMS, -1)
+        pairs = mirror.has_image & (mirror.move[mirror.move] == torch.arange(len(mirror.move)))
+        self.assertGreater(pairs.sum(), 200)
+
+        def unlike(ask):
+            with torch.inference_mode():
+                here, there = ask(*x).log_softmax(-1), ask(*mirror.image(x)).log_softmax(-1)
+            return (there[:, pairs] - here[:, mirror.move[pairs]]).abs().max().item()
+        self.assertGreater(unlike(model), .01)
+        both = BothViews(model, mirror)
+        with torch.inference_mode():
+            torch.testing.assert_close(both(*mirror.image(x))[:, pairs], both(*x)[:, mirror.move[pairs]])
+
+        # Always asking for a turn to the right means one to the left in the mirror. The move that both views allow comes instead.
+        with mock.patch.dict(C._bots, {"copy": Habit([1, 1, 0, 0, 0, 0, 0, 0])}):
+            for how, turns in (C.COOL, True), (C.BOTH, False):
+                moves = C.player("copy" + how, {}, "cpu", 0).act(np.zeros((50, 234), np.float32))
+                self.assertEqual((moves[:, 1] > .5).mean() > .8, turns)
+                self.assertEqual((moves[:, 1] == 0).all(), not turns)
 
     def test_flicks(self):
         """A jump with 4% odds on every decision only comes if the odds add up while the ball lies on the car. A flip follows."""

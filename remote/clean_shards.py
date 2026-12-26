@@ -55,8 +55,9 @@ COOL = " network alone at temperature 0.5"  # draws each move from its odds squa
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 REAL = "the real Nexto"  # not one of our networks but Nexto itself (real_nexto.py)
 COLDER = " network alone at temperature 0.3"  # the same, closer to always playing its likeliest move
-WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, COLDER, EARLY
-ALONE = {SHARP: 2, COOL: 2, COLDER: 1 / .3}  # the power of the odds from which the network alone draws
+BOTH = " network alone with both views at temperature 0.5"  # like COOL, but it is asked about the mirror image of the field as well (model/mirror.py)
+WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, COLDER, BOTH, EARLY
+ALONE = {SHARP: 2, COOL: 2, COLDER: 1 / .3, BOTH: 2}  # the power of the odds from which the network alone draws
 POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4, LIVELY: 2, FLICKS: 2}
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
@@ -450,10 +451,12 @@ def picking(bot, how, seed, wait, drive=True):
     import torch
     import errand
     import touch
+    from bc_loader import PAD_XY
     from calm import CONTACT, HAS_FLIP, JUMPING, Calm, carrying, restarted, running_up
     from compare_bots import DIMS
     from every_play import tell
     from kick_offs import KickOffs
+    from model.mirror import BothViews, Mirror
     from tanks import Tanks
 
     class Player:
@@ -462,6 +465,8 @@ def picking(bot, how, seed, wait, drive=True):
             plans = Tanks(bot.tanks, seed, bot.device) if bot.tanks else errand.Errands(device=bot.device), touch.Touches(device=bot.device)
         not_yet = pick.jumps | (drive & (bot.table[:, 0] < .99))
         look = bot.model.for_a_match() if hasattr(bot.model, "for_a_match") else bot.model  # one memory per match
+        if how == BOTH:
+            look = BothViews(look, Mirror(bot.table, PAD_XY, bot.device))
 
         @torch.inference_mode()
         def act(self, obs):
@@ -497,7 +502,7 @@ def player(name, files, device, seed, drive=True):
     bot = name.removesuffix(how)
     if bot not in _bots:
         _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
-    wait = how not in (EARLY, COOL, COLDER) and not bot.startswith("Nexto bot")
+    wait = how not in (EARLY, COOL, COLDER, BOTH) and not bot.startswith("Nexto bot")
     return picking(_bots[bot], how, seed, wait, drive) if how else _bots[bot]
 
 

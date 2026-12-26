@@ -18,8 +18,8 @@ Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `c
 | exact Nexto BC, 15M rows | the real Nexto | 0-0-256 | -7.82 (0.18) |
 
 - **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The whole gap comes from open play.
-- **Next on the PC** (job 028): the check that the trained bot sees and does the same in RLGym (RLGYM.md), the bot with Nexto's rows against the real Nexto at temperature 0.5 and 0.3. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
-- The run on all shards waits for Charlie's go.
+- **Job 029** (code `d3f1b89`, 26 Dec): `remote/prepare_shards.py` made the rows of the 99 new shards in 47 minutes, none failed. 110 shards hold 115.0 million best plays. `remote/rlgym_check.py` with the bot that has Nexto's rows, on the PC: 18,000 of 18,000 rows and 18,000 of 18,000 moves the same to the last bit, in 2 games with 17 goals, 3,028 rows of overtime and 90 with a demolished car (RLGYM.md).
+- **The big run is on the PC's double-click** (jobs `030-big-run` and `030-big-run-scores`): `remote/all_improvements.py --all --nexto --plain --before with-Nexto`, ROADMAP.md. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
 
 ## Earlier result: steadier places of cars and ball (26 Dec 2026)
 Jobs `023-smooth` and `024-smooth-scores` (code `ffa0c09`, `remote/all_improvements.py --fix smooth`, the second with `--scores --workers 6`), logs in `results/` on `claude/pc-results`. The recipe, ten shards, 39M rows and 18,948 steps of the section below. New: `remote/smooth_rows.py` takes the shaking out of the replays' places, and the four quarters of a pass share one order (the ten-shard run is one pass a quarter, so that part only matters for `--all`). Checkpoint `checkpoint_v4_all-improvements-smooth_10-mean_4.pt`. 256 games a match, both sides picking the same way:

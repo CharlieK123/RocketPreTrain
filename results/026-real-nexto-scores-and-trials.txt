@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f32478a889b5c5a2fd077f399a73636495e7cd80
-seconds: 5027
+seconds: 5713
 
 
 ##### Job 1 of 5: remote/real_nexto.py --scores --workers 6
@@ -414,3 +414,35 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto_
 BF16: True | Compiled: False | Muon
 Epoch 4 | Step 1,000 | Loss: 2.9143 | Acc: 32.18% | 26,057 samples/s
 Epoch 4 | Step 2,000 | Loss: 2.9082 | Acc: 32.28% | 26,160 samples/s
+Epoch 4 | Step 3,000 | Loss: 2.9024 | Acc: 32.39% | 26,198 samples/s
+Epoch 4 | Step 4,000 | Loss: 2.8994 | Acc: 32.43% | 26,217 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto_10-mean_4.pt
+4 of 4 quarters of the training, 6.2 minutes for this one. In games it hasn't seen: loss 3.2819, its likeliest move is the person's 27.4% of the time. On the way to a kick-off ball the loss is 19.79. That one may rise, because it learns other kick-offs than these.
+  On Nexto's play in matches that it hasn't seen: loss 2.8192, its likeliest move is Nexto's 26.6% of the time.
+
+##### Job 5 of 5: remote/all_improvements.py --nexto --before magnified --scores --workers 6
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Matches
+
+all improvements with Nexto 39M rows network alone at temperature 0.5 vs Nexto bot 15M rows network alone at temperature 0.5: 256 games, won 198, drew 17, lost 41

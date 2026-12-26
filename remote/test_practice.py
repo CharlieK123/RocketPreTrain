@@ -14,7 +14,6 @@ from unittest import mock
 
 import numpy as np
 
-import nexto_bc
 import practice as P
 from clean_shards import REAL
 from test_all_improvements import COOL, NEW, NEXTO, SmallPC, played
@@ -24,6 +23,7 @@ from test_retrain import REPO
 from test_shooting import recorded
 from bc_loader import load_action_table
 from calm import HEIGHT, UP
+import nexto_bc
 from nexto_bc import Match
 
 TABLE = load_action_table()

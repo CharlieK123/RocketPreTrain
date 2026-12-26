@@ -366,6 +366,20 @@ def collect(args, data, name, files, others, number, out, before):
     os.replace(scratch, out)
 
 
+def trained(home, args):
+    """The bot that is to practise, or has: its file, and its name without the rows that it learned from."""
+    kind = f"{A.NAME} {args.fix}".replace("-", " ").strip()  # in_turn.py splits at spaces, so a job says with-Nexto
+    last = args.passes * A.PIECES if args.all else A.PIECES
+    return home / f"checkpoint_v4_{kind.replace(' ', '-')}_{'all' if args.all else args.shards}-mean_{last}.pt", kind
+
+
+def after_rounds(base, name, judges):
+    """What each round makes of a bot, in order: the kind of the round, its file, its name. judges: with --judged."""
+    kinds = ["practised", *["judged" if judges else "practised"] * 2]
+    return [(kind, base.with_name(f"{base.stem}-{kind}-{n}_1.pt"), f"{name} practised{f' {n} times' if n > 1 else ''}{', judged' if kind == 'judged' else ''}")
+            for n, kind in enumerate(kinds, 1)]
+
+
 def held_in(number, bot):
     """The kinds of row in which a bot, given by its file, learns the odds that it had before the round. number: which of ROUNDS."""
     return HELD[number - 1] or ("shards",) * ("with-Nexto" in bot.name)
@@ -474,9 +488,7 @@ def main():
     home = data.parent
     files, _ = line_up()
     nexto = [name for name in files if name.startswith("Nexto bot")][-1]
-    kind = f"{A.NAME} {args.fix}".strip()
-    last = args.passes * A.PIECES if args.all else A.PIECES
-    base = home / f"checkpoint_v4_{kind.replace(' ', '-')}_{'all' if args.all else args.shards}-mean_{last}.pt"
+    base, kind = trained(home, args)
     if not base.exists():
         C.stop(f"the bot that is to practise is missing ({base.name}).")
     name = A.title(base, kind)
@@ -484,9 +496,7 @@ def main():
     if args.judged:
         files[C.REAL] = same_nexto(Path("data") / COLLECTED[0])
     order = (1, 4, 3) if args.judged else (1, 2, 3)  # of ROUNDS
-    kinds = ["practised", *["judged" if args.judged else "practised"] * 2]
-    paths = [base.with_name(f"{base.stem}-{kind}-{n}_1.pt") for n, kind in enumerate(kinds, 1)]
-    names = [f"{name} practised{f' {n} times' if n > 1 else ''}{', judged' if kind == 'judged' else ''}" for n, kind in enumerate(kinds, 1)]
+    kinds, paths, names = zip(*after_rounds(base, name, args.judged))
     alive = home / "practice.alive"
     bouts = [(nexto + C.COOL, names[-1] + C.COOL), (name + C.COOL, names[-1] + C.COOL)]
 

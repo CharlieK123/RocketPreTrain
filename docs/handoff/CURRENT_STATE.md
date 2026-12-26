@@ -15,9 +15,10 @@ Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `c
 | magnified view, people only | exact Nexto BC, 15M rows | 159-30-67 | +1.42 (0.19) |
 | magnified view, people only | the same bot without it (smooth) | 110-42-104 | +0.18 (0.19) |
 | smooth, people only | the real Nexto (`remote/real_nexto.py`) | 2-6-248 | -7.00 (0.19) |
+| with Nexto's rows (job 030, code `3e57af9`) | the real Nexto | 9-5-238 of 252 | **-5.08 (0.19)** |
 | exact Nexto BC, 15M rows | the real Nexto | 0-0-256 | -7.82 (0.18) |
 
-- **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The whole gap comes from open play.
+- **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The bot with Nexto's rows scores 2.75 and concedes 7.83 a game (people only 3.09 and 10.09). At temperature 0.3 it stands at 3-6-243 of 252, so the calmer draw that helped in the lab doesn't win more games here. The whole gap comes from open play.
 - **Job 029** (code `d3f1b89`, 26 Dec): `remote/prepare_shards.py` made the rows of the 99 new shards in 47 minutes, none failed. 110 shards hold 115.0 million best plays. `remote/rlgym_check.py` with the bot that has Nexto's rows, on the PC: 18,000 of 18,000 rows and 18,000 of 18,000 moves the same to the last bit, in 2 games with 17 goals, 3,028 rows of overtime and 90 with a demolished car (RLGYM.md).
 - **The big run is on the PC's double-click** (jobs `030-big-run` and `030-big-run-scores`): `remote/all_improvements.py --all --nexto --plain --before with-Nexto`, ROADMAP.md. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
 

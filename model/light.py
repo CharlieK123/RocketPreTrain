@@ -76,4 +76,4 @@ def network_of(weights):
         return (Quick if size == Quick.SIZE else Light)(width, len(weights["net.9.weight"]))
     from main import Model
     return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
-                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9)
+                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]))

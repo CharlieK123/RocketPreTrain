@@ -1,5 +1,5 @@
-"""How fast this PC plays and learns with main.Model, with a small version of it, 128 wide with 4 blocks, and with the quick
-networks for PPO (model/quick.py). It learns made-up moves and keeps nothing.
+"""How fast this PC plays and learns with main.Model, with one twice as wide, with a small version, 128 wide with 4 blocks, and
+with the quick networks for PPO (model/quick.py). It learns made-up moves and keeps nothing.
 
     python remote/speed.py                         # on the graphics card, then on one processor core, about 2 minutes
     python remote/speed.py --seconds 0 --device cpu    # a test
@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
-AT_ONCE = {"cuda": (64, 1024, 8192), "cpu": (1, 64, 1024)}  # rows. It learns the largest number of them
+AT_ONCE = {"cuda": (64, 1024, 4096), "cpu": (1, 64, 1024)}  # rows. It learns the largest number, 8,192 of the wide network need more than 12 GB
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
     made = rows(max(map(max, AT_ONCE.values())))
     small = Model(sight=True, fine=True)
     small.encoder, small.transformer = EntityEncoder(128, 128, sight=True, fine=True), Transformer(128, 4, 4, 512, 4, 256, 279)
-    networks = {"main.Model": Model(sight=True, fine=True), "its small": small, **{f"Quick({width})": Quick(width) for width in (1024, 512, 256)}}
+    networks = {"512 wide": Model(sight=True, fine=True, width=512), "main.Model": Model(sight=True, fine=True), "its small": small, **{f"Quick({width})": Quick(width) for width in (1024, 512, 256)}}
     torch.set_num_threads(1)
 
     for device in [args.device] if args.device else ["cuda", "cpu"]:

@@ -123,8 +123,8 @@ class Closer(unittest.TestCase):
 class Network(unittest.TestCase):
     def test_learns_and_loads(self):
         x, _, _ = rows()
-        for fine in False, True:
-            net = Model(sight=True, fine=fine).scale_to(x)
+        for fine, width in (False, 256), (True, 256), (True, 128):
+            net = Model(sight=True, fine=fine, width=width).scale_to(x)
             seen = net.encoder.sight(x)
             self.assertEqual(seen.shape[1], 234 + SIZE + fine * sum(FINE))
             self.assertLess(float(seen.mean(0).abs().max()), 1e-3)

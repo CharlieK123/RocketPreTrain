@@ -9,25 +9,26 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279, sight=False, fine=False):
+    def __init__(self, action_space=279, sight=False, fine=False, width=256):
         """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
-        fine: with sight, also both cars and the ball magnified."""
+        fine: with sight, also both cars and the ball magnified.
+        width: numbers per token. A head of attention always has 64 of them, so a wider network has more heads."""
         super().__init__()
 
         self.encoder = EntityEncoder(
-            dim=256,
-            hidden_size=256,
+            dim=width,
+            hidden_size=width,
             sight=sight,
             fine=fine
         )
 
         self.transformer = Transformer(
-            dim=256,
+            dim=width,
             num_blocks=8,
-            att_heads=4,
-            ffn_hidden=1024,
+            att_heads=width // 64,
+            ffn_hidden=4 * width,
             pool_heads=4,
-            policy_hidden=512,
+            policy_hidden=2 * width,
             action_space=action_space,
             drop=0.0
         )

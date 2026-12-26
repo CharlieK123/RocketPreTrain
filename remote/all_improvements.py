@@ -45,6 +45,10 @@ passes beat five by 0.6 goals a game (docs/handoff/EXPERIMENTS.md).
 
 With --quick it's a small plain network for PPO (model/quick.py) that learns the same rows in the same way, 512 wide or as
 wide as the number behind it. With --all it's called the quick bot, and also plays the big run bot if that is done.
+
+With --width 512 the network has 512 numbers per token instead of 256, so four times the weights. In the lab three times
+the weights won 0.9 goals a game after five passes. It takes longer, remote/speed.py measures how much. With --all it also
+plays the big run bot.
 """
 import argparse
 import itertools
@@ -77,6 +81,7 @@ PASSES, FEWEST = 5, 50  # with --all. With fewer shards the night is better spen
 KICK_OFFS, MORE_KICK_OFFS = 130_000, 500_000  # rows of them. There are about 260,000 different ones
 NEXTO = 512  # rows of every batch with --nexto, if it isn't told another number
 RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
+WIDTH = 256  # numbers per token of main.Model
 QUICK, QUICK_RATE = 512, 5e-3  # width of the quick network, and Muon's rate for it
 PATIENCE = 180  # seconds without a sign of life of the training after which the second window gives up
 HERE = Path(__file__).resolve().parent
@@ -170,7 +175,7 @@ def lessons(plays, steps, pieces=1):
     return batches
 
 
-def new_network(plays, device, quick=0):
+def new_network(plays, device, quick=0, width=WIDTH):
     """The network before its training. It has seen 200,000 rows to know what is usual."""
     import torch
     from bc_loader import PAD_XY, load_action_table
@@ -181,7 +186,7 @@ def new_network(plays, device, quick=0):
     torch.manual_seed(67)
     mirror = Mirror(load_action_table(), PAD_XY, device)
     rows = [torch.cat(mirror(b.objects, b.topk_ids, b.soft_target_probs)[0], 1) for b in itertools.islice(plays(0), 100)]
-    return (Quick(quick) if quick else Model(sight=True, fine=True)).to(device).scale_to(torch.cat(rows))
+    return (Quick(quick) if quick else Model(sight=True, fine=True, width=width)).to(device).scale_to(torch.cat(rows))
 
 
 def foresight(path, batches):
@@ -242,7 +247,7 @@ def train(args, data, prefix, paths):
     if args.device == "cuda" and not torch.cuda.is_available():
         C.stop("PyTorch cannot see the GPU.")
     print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
-          + (f"{'This small network takes less time than the 8 hours of the big one.' if args.quick else 'It takes about 8 hours once they are prepared.'} To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
+          + (f"{'The big run took about 8 hours, remote/speed.py measures how long this network takes.' if args.quick or args.width != WIDTH else 'It takes about 8 hours once they are prepared.'} To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
              else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
     done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
     last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
@@ -264,7 +269,7 @@ def train(args, data, prefix, paths):
         tanks, muon = {name: v.cpu() for name, v in net.state_dict().items()}, True
 
     def run(epochs, batches, to, muon, go_on=None, log_every=1000):
-        Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device, args.quick), device=args.device, log_every=log_every,
+        Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device, args.quick, args.width), device=args.device, log_every=log_every,
                  checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon,
                  lr=(QUICK_RATE if args.quick else RATE) if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})})
 
@@ -347,6 +352,7 @@ def main():
     p.add_argument("--more", type=int, default=more_nexto.ROWS, metavar="ROWS", help="With --all and --nexto: so many more rows of Nexto's play are made first, once")
     p.add_argument("--plain", action="store_true", help="With --nexto: the labels are what Nexto does when it sees only what our bot sees (plain_nexto.py)")
     p.add_argument("--quick", type=int, nargs="?", const=QUICK, default=0, metavar="WIDTH", help=f"A small plain network for PPO, {QUICK} wide without a number")
+    p.add_argument("--width", type=int, default=WIDTH, help="Numbers per token of the network, a multiple of 64")
     p.add_argument("--passes", type=int, default=PASSES, help="With --all: how many times it sees the best plays")
     p.add_argument("--fewest", type=int, default=FEWEST, help="With --all: how many shards it needs")
     p.add_argument("--shards", type=int, default=SHARDS, help="It learns from the shards before this one, or with --all from all others. This one checks it")
@@ -358,6 +364,8 @@ def main():
     args = p.parse_args()
     if args.plain and not args.nexto:
         p.error("--plain is for --nexto")
+    if args.width % 64 or args.quick and args.width != WIDTH:
+        p.error("--width is a multiple of 64, and --quick has a width of its own")
 
     from retrain_v4 import find_data
 
@@ -374,10 +382,11 @@ def main():
         return [home / f"checkpoint_v4_{name.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
 
     name = " ".join(word for word in (NAME, args.fix, "with Nexto" * bool(args.nexto), "plain" * args.plain, str(args.nexto) if args.nexto not in (0, NEXTO) else "") if word)
-    if args.quick:
+    size = f"quick {args.quick}" if args.quick else f"{args.width} wide" if args.width != WIDTH else ""
+    if size:
         big = [path for path in checkpoints(name, "all", 100 * PIECES) if path.exists()][-1:]  # as far as the big run has got
-        name += f" quick {args.quick}"
-    called = name if not args.all else f"quick bot {args.quick}" if args.quick else BIG
+        name += f" {size}"
+    called = name if not args.all else f"quick bot {args.quick}" if args.quick else f"{BIG} {size}".strip()
     paths = checkpoints(name, "all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
     older = f"{NAME} {args.before}".strip()
     ten = checkpoints(older, args.shards, PIECES)[-1]
@@ -415,7 +424,7 @@ def main():
             if args.all and n > PASSES * PIECES and (finished := paths[PASSES * PIECES - 1]).exists():  # do more passes still make it better?
                 files[title(finished, called)] = finished
                 matches = [(title(finished, called) + C.COOL, new + C.COOL), *(matches if last else [])]
-            if args.quick and last and big:
+            if size and last and big:
                 files[title(big[0], BIG)] = big[0]
                 matches.insert(0, (title(big[0], BIG) + C.COOL, new + C.COOL))
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)

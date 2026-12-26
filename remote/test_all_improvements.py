@@ -466,12 +466,13 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn(f"1  {new + COOL} (blue) vs {best + COOL} (orange). In 256 games blue won ", out)
             self.assertEqual(pc.files(), after)
 
-            small = "--quick", "64", "--passes", "1"  # the small network for PPO learns the same, and plays the big one too
-            self.assertIn("4 of 4 quarters of a pass", pc.run(*small, "--no-viewer"))
-            net = torch.load(pc.inner / "checkpoint_v4_all-improvements-with-Nexto-plain-quick-64_all-mean_4.pt", weights_only=True)
-            self.assertEqual(tuple(net["average"]["net.0.weight"].shape), (64, 480))
-            quick = f"quick bot 64 4 shards {int(net['optimizer']['state'][0]['step']) * 2048 / 1e6:.0f}M rows"
-            self.assertEqual(played(pc.run(*small, "--scores"))[:2], [(quick + COOL, new + COOL), (quick + COOL, best + COOL)])
+            # networks of another size learn the same, and play the big run bot too
+            for size, file, called, layer in ("--quick", "quick-64", "quick bot 64", "net.0.weight"), ("--width", "64-wide", "big run bot 64 wide", "encoder.ball_encoder.fc2.weight"):
+                self.assertIn("4 of 4 quarters of a pass", pc.run(size, "64", "--passes", "1", "--no-viewer"))
+                net = torch.load(pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain-{file}_all-mean_4.pt", weights_only=True)
+                self.assertEqual(len(net["average"][layer]), 64)
+                bot = f"{called} 4 shards {int(net['optimizer']['state'][0]['step']) * 2048 / 1e6:.0f}M rows"
+                self.assertEqual(played(pc.run(size, "64", "--passes", "1", "--scores"))[:2], [(bot + COOL, new + COOL), (bot + COOL, best + COOL)])
 
             # A second night: the big run has done its five passes, a sixth goes on from there and plays the bot after five.
             five, six = (pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_{n}.pt" for n in (20, 24))

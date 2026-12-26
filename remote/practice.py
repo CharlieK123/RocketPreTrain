@@ -22,8 +22,9 @@ There are three rounds, each with a short training of its own.
 
    With --judged it doesn't only practise its own dribbles, but every moment that decided its matches. It tries many ways
    to go on from there, and learns the first moves of those after which a small network, the judge, gives it the best
-   chance to score next (judged.py). The rest of the batch is held in the same way. The other car in half of these matches is
-   the real Nexto, which punishes mistakes, in the other half the bot itself. No lesson comes from Nexto's moves.
+   chance to score next (judged.py). The rest of the batch is held in the same way. The bot itself drives the other car. Only
+   for a bot that had Nexto's play in its main training the real Nexto drives it in half of the matches. No lesson comes from
+   Nexto's moves.
 
 3. It takes people's shots on target again, and learns the moves that made it likelier that the ball goes in
    (shooting.py). The rest of the batch is held as in round 2, with the rows of its own matches from there.
@@ -380,9 +381,14 @@ def after_rounds(base, name, judges):
             for n, kind in enumerate(kinds, 1)]
 
 
+def knows_nexto(bot):
+    """Did this bot, given by its file, have Nexto's play in its main training?"""
+    return "with-Nexto" in bot.name
+
+
 def held_in(number, bot):
     """The kinds of row in which a bot, given by its file, learns the odds that it had before the round. number: which of ROUNDS."""
-    return HELD[number - 1] or ("shards",) * ("with-Nexto" in bot.name)
+    return HELD[number - 1] or ("shards",) * knows_nexto(bot)
 
 
 class Mixed:
@@ -493,7 +499,7 @@ def main():
         C.stop(f"the bot that is to practise is missing ({base.name}).")
     name = A.title(base, kind)
     files[name] = base
-    if args.judged:
+    if args.judged and knows_nexto(base):
         files[C.REAL] = same_nexto(Path("data") / COLLECTED[0])
     order = (1, 4, 3) if args.judged else (1, 2, 3)  # of ROUNDS
     kinds, paths, names = zip(*after_rounds(base, name, args.judged))
@@ -516,7 +522,8 @@ def main():
         file = data / "processed/practice" / base.stem / f"{'judged' if kind == 'judged' else 'round'}_{n}.npz"
         if not path.exists():
             if not file.exists():
-                collect(args, data, now, files, [C.REAL if args.judged else nexto, now], number, file, last)
+                others = [now] if args.judged and not knows_nexto(base) else [C.REAL if args.judged else nexto, now]
+                collect(args, data, now, files, others, number, file, last)
             steps = args.lessons or STEPS[number - 1]
             C.stage(f"Round {n}: a short training, {steps:,} steps")
             learn(args, data, files[now], file, number, steps, path)

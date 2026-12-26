@@ -361,11 +361,11 @@ class TestPractice(unittest.TestCase):
             self.assertNotIn("Round", pc.run().split("=== The viewer")[0])  # finished: only the viewer opens
             self.assertEqual(pc.files(), after)
 
-            add_nexto(pc.root)
             out = pc.run("--judged", "--duels", "16", "--steps", "300")
             self.assertNotIn("Round 1", out)  # with the judge it goes on from the same first round
             self.assertRegex(out, r"the judge has learned from [\d,]+ rows")
-            self.assertIn(f"practice against {REAL}, from goals", out)
+            self.assertIn(f"practice against {NEW} practised, from goals", out)
+            self.assertNotIn(REAL, out)
             self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\),( \d+ of [\d,]+ \(judged\),)? \d+ of 32,060 \(flicks\)")  # these small bots hardly ever score, so there may be nothing to practise
             self.assertIn("=== Round 3", out)
             self.assertIn(f"BLUE = {new}, judged{COOL}    ORANGE = {NEXTO + COOL}", out)
@@ -374,6 +374,12 @@ class TestPractice(unittest.TestCase):
             judged = [torch.load(pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-judged-{n}_1.pt", weights_only=True)["average"][name] for n in (2, 3)]
             self.assertTrue(all(torch.isfinite(v).all() for v in judged))
             self.assertTrue(0 < float((judged[0] - later[0]["average"][name]).norm()) < 2 * float((judged[1] - later[0]["average"][name]).norm()))
+
+            add_nexto(pc.root)
+            base.with_name(base.name.replace("improvements", "improvements-with-Nexto")).write_bytes(base.read_bytes())
+            out = pc.run("--fix", "with-Nexto", "--judged", "--no-viewer", "--duels", "16", "--steps", "300")
+            self.assertIn("(reenacted). Held: shards\n", out)
+            self.assertIn(f"practice against {REAL}, from goals", out)
 
 
 if __name__ == "__main__":

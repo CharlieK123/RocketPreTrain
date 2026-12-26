@@ -6,8 +6,8 @@
   ],
   "repeat": true,
   "beside": {
-    "id": "027-rlgym-check-and-real-nexto",
-    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then whatever isn't done yet of the ten-shard trials of the magnified view and of Nexto's rows. Last, 256 games against the real Nexto: the bot with Nexto's rows, drawing its moves with the usual luck and with less, and our two older bots with less luck. About 5 to 10 minutes each. You can watch meanwhile",
+    "id": "027-rlgym-check-real-nexto-practice",
+    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then the bot with Nexto's rows plays the real Nexto, 256 games with the usual luck in its moves and 256 with less. Then its practice for dribbles, flicks, defending and shots, about 45 minutes, and its matches after each round. Last, our older bots against the real Nexto with less luck. About 2 to 2.5 hours in all. You can watch meanwhile",
     "command": [
       "remote/in_turn.py",
       "remote/rlgym_check.py",
@@ -16,6 +16,10 @@
       "remote/all_improvements.py --nexto --before magnified --no-viewer",
       "remote/all_improvements.py --nexto --before magnified --scores --workers 6",
       "remote/real_nexto.py --scores --workers 6 --fix with-Nexto",
+      "remote/practice.py --fix with-Nexto --judged --no-viewer",
+      "remote/practice.py --fix with-Nexto --judged --scores --workers 6",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto",
+      "remote/real_nexto.py --scores --workers 6 --fix magnified",
       "remote/real_nexto.py --scores --workers 6"
     ]
   }

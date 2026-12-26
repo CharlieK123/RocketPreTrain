@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: ffa0c0986203601f5fd35bc4765f1a5f466d791b
-seconds: 609
+seconds: 1241
 
 
 === Rows the older bots learned from, repeats included
@@ -47,3 +47,28 @@ They take 3 GB of the disk's 52 free GB. 1 processes, 4 GB of free memory, value
 
 === Kick-offs: the run-ups that win the ball drive against each other in the simulator
 9,874,666 best plays from 10 shards.
+
+=== Full boost tanks: a small network learns when people go for one
+  learned from these shards: loss 0.302 in games it hasn't seen, tells a trip from no trip 91.6% of the time (chance 50%)
+  learned from public games: loss 0.337 in games it hasn't seen, tells a trip from no trip 90.3% of the time (chance 50%)
+
+=== Short training test
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmp2zjbbpy8\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6134 | Acc: 0.78% | 27,706 samples/s
+Epoch 1 | Step 40 | Loss: 5.5378 | Acc: 5.73% | 27,831 samples/s
+Saved ~\AppData\Local\Temp\tmp2zjbbpy8\try_1.pt
+
+=== Training: all improvements, 18,948 steps of 2,048 rows, about 32 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.7141 | Acc: 21.59% | 26,749 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5704 | Acc: 22.87% | 26,876 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.4964 | Acc: 23.71% | 26,860 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4445 | Acc: 24.40% | 26,838 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-smooth_10-mean_1.pt
+1 of 4 quarters of the training, 6.1 minutes for this one. In games it hasn't seen: loss 3.3273, its likeliest move is the person's 26.5% of the time. On the way to a kick-off ball the loss is 7.23. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2075 | Acc: 28.21% | 26,704 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1898 | Acc: 28.60% | 26,798 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.1743 | Acc: 28.93% | 26,850 samples/s

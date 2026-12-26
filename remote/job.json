@@ -8,9 +8,10 @@
   ],
   "beside": {
     "id": "030-big-run-scores",
-    "about": "Matches while the big run bot learns: after each of its five passes it plays the current best, the bot of the ten shards, and after the last one also the Nexto bot and the real Nexto. Please leave this window open",
+    "about": "First you can watch the big run bot against the current best. Press q and Enter in the list of matches when you've seen enough, and the scored matches go on: after each of its five passes it plays the current best, the bot of the ten shards, and after the last one also the Nexto bot and the real Nexto. Please leave this window open",
     "command": [
       "remote/in_turn.py",
+      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --watch",
       "remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4",
       "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain --all"
     ]

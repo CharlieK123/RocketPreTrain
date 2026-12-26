@@ -461,6 +461,11 @@ class TestAllImprovements(unittest.TestCase):
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
 
+            out = pc.run("--watch")
+            self.assertIn(f"BLUE = {new + COOL}    ORANGE = {best + COOL}\nFAIR MATCH", out)
+            self.assertIn(f"1  {new + COOL} (blue) vs {best + COOL} (orange). In 256 games blue won ", out)
+            self.assertEqual(pc.files(), after)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -582,6 +582,15 @@ class Book:
             play_all(new, self.files, self.device, games, self.steps, self.workers, keep)
         return [self.played[self.key(pair, games)] for pair in matches]
 
+    def menu(self, matches, games):
+        """What watch.py needs to open with these matches, the second bot of each in blue, and to show how they ended if they were played."""
+        out = []
+        for orange, blue in matches:
+            line = self.played.get(self.key((orange, blue), games), {"line": ""})["line"]
+            out += ["--first", blue, str(self.files[plain(blue)]), orange, str(self.files[plain(orange)]),
+                    " ".join(line[line.find("won "):line.find(", goals")].split())]
+        return out
+
 
 def steering_habit(bot, obs):
     """Change in steering, 1 being full lock, when only the bot's own turn rate rises by 1 rad/s.

@@ -89,12 +89,8 @@ def main():
         print("\n".join(lines), flush=True)
         return
 
-    first = []
-    for nexto, bot in pairs:
-        line = book.played.get(book.key((nexto, bot), args.games), {"line": ""})["line"]
-        first += ["--first", bot, str(files[C.plain(bot)]), nexto, str(files[nexto]), " ".join(line[line.find("won "):line.find(", goals")].split())]
     C.stage("The viewer")
-    subprocess.run([sys.executable, str(Path(__file__).with_name("watch.py")), "--steps", str(args.steps), *first], check=True)
+    subprocess.run([sys.executable, str(Path(__file__).with_name("watch.py")), "--steps", str(args.steps), *book.menu(pairs, args.games)], check=True)
 
 
 if __name__ == "__main__":

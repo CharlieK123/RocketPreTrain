@@ -25,7 +25,8 @@ one, and plays no match twice. Nothing is downloaded. Of its own checkpoints it 
 
 With --all it learns from every shard that is here but one, PASSES times over their best plays, in the same way. That
 takes a night. It leaves a checkpoint every quarter of a pass and keeps those after each pass, and the second window
-plays each of them against the best ten-shard bot. So the night shows whether the bot still gets better.
+plays each of them against the best ten-shard bot. So the night shows whether the bot still gets better. --watch shows these
+matches beside the training, on the processor.
 In matches it's called the big run bot, and the ten-shard bot the current best.
 
 With --nexto a quarter of every batch are rows of Nexto's own play, those that the Nexto bot learned from (nexto_bc.py) and
@@ -329,6 +330,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--all", action="store_true", help="Learn from all shards but one, for a night, instead of from the first ten")
     p.add_argument("--scores", action="store_true", help="No training and no viewer: wait for the bot, then play its matches")
+    p.add_argument("--watch", action="store_true", help="No training: the viewer with the bot of every pass that is done, the last one first, against the ten-shard bot")
     p.add_argument("--no-viewer", action="store_true", help="End once the bot is trained, so that in_turn.py can go on with the next trial")
     p.add_argument("--fix", default="", help="The name of a change on trial. The bot gets it too, and is compared with the ten-shard bot without the change")
     p.add_argument("--before", default="", help="The fix of the ten-shard bot that it is compared with. Without it: the one that had none")
@@ -372,6 +374,18 @@ def main():
 
     def bouts(new):
         return [(before + C.COOL, new + C.COOL), (nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS)]  # before v nexto: job 018
+
+    if args.watch:
+        import compare_bots
+        done = [path for path in paths[PIECES - 1::PIECES] if path.exists()][::-1]
+        if not done:
+            C.stop("no pass of the training is done yet.")
+        new = {title(path, BIG if args.all else name): path for path in done}
+        files |= new
+        book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
+        C.stage("The viewer")
+        subprocess.run([sys.executable, str(HERE / "watch.py"), "--steps", str(args.steps), *book.menu([bouts(bot)[0] for bot in new], args.games)], check=True)
+        return
 
     if args.scores:
         import compare_bots

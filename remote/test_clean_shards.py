@@ -265,7 +265,7 @@ class TestCleanShards(unittest.TestCase):
             for _ in range(20):
                 ids = torch.randint(5, (8, 1), generator=draw)
                 yield mock.Mock(objects=(torch.randn(8, 3, generator=draw),), top1=ids[:, 0], topk_ids=ids,
-                                soft_target_probs=torch.ones(8, 1))
+                                soft_target_probs=torch.ones(8, 1), heat=None)
 
         seen, saved = [], {}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(T, "build_obs_loader", batches):

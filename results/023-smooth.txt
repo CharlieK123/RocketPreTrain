@@ -1,0 +1,49 @@
+status: running
+exit code: 
+code: ffa0c0986203601f5fd35bc4765f1a5f466d791b
+seconds: 609
+
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Checks before anything is written
+5 GB of memory and 52 GB of the disk are free. This needs about 4 GB of the disk.
+It takes about 35 minutes, then the viewer opens by itself.
+
+=== 11 shards with labels are here, 11 of them still have to be prepared
+They take 3 GB of the disk's 52 free GB. 1 processes, 4 GB of free memory, values on the graphics card. Nothing is deleted.
+  shard   0: 1,060,304 of 4,165,873 plays, 58 s | 1 of 11 shards in 1.0 minutes, about 10 left | 51 GB free
+  shard   1: 1,035,273 of 4,070,537 plays, 58 s | 2 of 11 shards in 1.9 minutes, about 9 left | 51 GB free
+  shard   2: 461,574 of 1,812,898 plays, 25 s | 3 of 11 shards in 2.4 minutes, about 6 left | 51 GB free
+  shard   3: 1,054,608 of 4,145,067 plays, 54 s | 4 of 11 shards in 3.3 minutes, about 6 left | 51 GB free
+  shard   4: 1,039,876 of 4,086,846 plays, 52 s | 5 of 11 shards in 4.1 minutes, about 5 left | 50 GB free
+  shard   5: 1,026,836 of 4,034,093 plays, 58 s | 6 of 11 shards in 5.1 minutes, about 4 left | 50 GB free
+  shard   6: 1,056,958 of 4,154,226 plays, 53 s | 7 of 11 shards in 6.0 minutes, about 3 left | 50 GB free
+  shard   7: 1,061,154 of 4,168,876 plays, 53 s | 8 of 11 shards in 6.9 minutes, about 3 left | 50 GB free
+  shard   8: 1,042,017 of 4,095,718 plays, 53 s | 9 of 11 shards in 7.7 minutes, about 2 left | 49 GB free
+  shard   9: 1,036,066 of 4,071,542 plays, 52 s | 10 of 11 shards in 8.6 minutes, about 1 left | 49 GB free
+  shard  10: 1,050,012 of 4,125,779 plays, 56 s | 11 of 11 shards in 9.5 minutes, about 0 left | 49 GB free
+
+11 shards are ready: 10.9 million best plays in data/processed/best-quarter-v2-smooth/gc.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+9,874,666 best plays from 10 shards.

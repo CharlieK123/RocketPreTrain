@@ -48,7 +48,7 @@ class TestWatch(unittest.TestCase):
                     "BLUE = no spin calm    ORANGE = Nexto bot calm"))
 
     def test_decision_transformer(self):
-        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "decision-transformer_10-lead1-back16-mean_4"), "2\nq\n",
+        self.watch(("no-spin-on-time_cccc-lead21-mean_4", "decision-transformer_10-lead1-back16-mean_4"), "\nq\n",
                    ("BLUE = decision transformer steady    ORANGE = no spin on time steady",
                     "BLUE = decision transformer steady    ORANGE = Nexto bot steady"))
 

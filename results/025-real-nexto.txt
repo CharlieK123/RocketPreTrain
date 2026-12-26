@@ -1,0 +1,176 @@
+status: running
+exit code: 
+code: f32478a889b5c5a2fd077f399a73636495e7cd80
+seconds: 611
+
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== The viewer
+The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and
+presses a button only once it is sure. No such word: it draws every move by chance.
+Loading...
+
+BLUE = all improvements smooth 39M rows network alone at temperature 0.5    ORANGE = the real Nexto
+FAIR MATCH. Both sides: the network alone, no rules of ours.
+Press any key in THIS window to stop the match.
+GOAL   Blue 0 - 1 Orange  (4:50 left)
+GOAL   Blue 0 - 2 Orange  (4:32 left)
+GOAL   Blue 0 - 3 Orange  (4:28 left)
+GOAL   Blue 1 - 3 Orange  (4:24 left)
+FLICK by orange   Blue 1 - 3 Orange  (4:13 left)
+GOAL   Blue 1 - 4 Orange  (4:13 left)
+GOAL   Blue 1 - 5 Orange  (4:05 left)
+FLICK by blue   Blue 1 - 5 Orange  (3:46 left)
+GOAL   Blue 1 - 6 Orange  (3:40 left)
+GOAL   Blue 2 - 6 Orange  (3:37 left)
+FLICK by orange   Blue 2 - 6 Orange  (3:18 left)
+FLICK by orange   Blue 2 - 6 Orange  (3:15 left)
+GOAL   Blue 3 - 6 Orange  (3:04 left)
+FLICK by orange   Blue 3 - 6 Orange  (2:56 left)
+GOAL   Blue 3 - 7 Orange  (2:52 left)
+FLICK by orange   Blue 3 - 7 Orange  (2:43 left)
+GOAL   Blue 3 - 8 Orange  (2:42 left)
+GOAL   Blue 3 - 9 Orange  (2:36 left)
+GOAL   Blue 3 - 10 Orange  (2:23 left)
+FLICK by blue   Blue 3 - 10 Orange  (1:54 left)
+FLICK by blue   Blue 3 - 10 Orange  (1:42 left)
+GOAL   Blue 4 - 10 Orange  (1:39 left)
+FLICK by orange   Blue 4 - 10 Orange  (1:15 left)
+GOAL   Blue 4 - 11 Orange  (1:13 left)
+FLICK by orange   Blue 4 - 11 Orange  (0:59 left)
+GOAL   Blue 4 - 12 Orange  (0:56 left)
+FLICK by blue   Blue 4 - 12 Orange  (0:30 left)
+GOAL   Blue 4 - 13 Orange  (0:22 left)
+GOAL   Blue 4 - 14 Orange  (0:02 left)
+FINAL  Blue 4 - 14 Orange  (0:00 left)
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 
+Please type a number from 1 to 11, or q.
+
+=== Watch another match
+   1  all improvements smooth 39M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  Nexto bot 15M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   3  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   4  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   5  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   6  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   7  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   8  today's V4 (blue) vs today's V4 (orange)
+   9  today's V4 (blue) vs old V4 (orange)
+  10  today's V4 (blue) vs Nexto bot (orange)
+  11  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 11g, to make bots without such a word always play their most likely move.
+Type a number and press Enter, or q to finish: 

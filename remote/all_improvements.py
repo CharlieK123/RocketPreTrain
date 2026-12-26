@@ -16,7 +16,7 @@ small bots, each in at least two trainings:
   optimiser   Muon with a falling rate, which learns more from the same rows (model/muon.py)
 
 None of it is a rule for what to do in a match. The viewer opens as soon as the bot is trained. With --scores, for a
-second window, this waits for the training and then plays the matches: against the Nexto bot and its predecessor by the
+second window, this waits for the training and then plays the matches: against its predecessor and the Nexto bot by the
 network alone, one draw from its odds 15 times a second, which is the score that counts, and once with our kick-off
 recordings and flick rule on both sides.
 
@@ -25,7 +25,8 @@ one, and plays no match twice. Nothing is downloaded. Of its own checkpoints it 
 
 With --all it learns from every shard that is here but one, PASSES times over their best plays, in the same way. That
 takes a night. It leaves a checkpoint every quarter of a pass and keeps those after each pass, and the second window
-plays each of them against the Nexto bot. So the night shows whether the bot still gets better.
+plays each of them against the best ten-shard bot and the Nexto bot. So the night shows whether the bot still gets better.
+In matches it's called the big run bot, and the ten-shard bot the current best.
 
 With --nexto a quarter of every batch are rows of Nexto's own play, those that the Nexto bot learned from (nexto_bc.py) and
 more of the kind if more_nexto.py has collected them. On the ten shards the number of steps stays the same, so it sees a
@@ -61,6 +62,7 @@ from prepare_shards import FOLDER, free_memory
 from tanks import HIT
 
 NAME = "all improvements"
+BIG, BEST = "big run bot", "current best"  # what the bots of --all and --before are called in matches
 SHARDS = 10  # it learns from the first ten, as its predecessor, and is checked on the next one
 STEPS, PIECES = 18948, 4  # as many steps as its predecessor. With --all PIECES are those of a pass
 PASSES, FEWEST = 5, 50  # with --all. With fewer shards the night is better spent on something else
@@ -364,12 +366,12 @@ def main():
     older = f"{NAME} {args.before}".strip()
     ten = checkpoints(older, args.shards, PIECES)[-1]
     if ten != paths[-1] and ten.exists():
-        before = title(ten, older)
+        before = title(ten, BEST if args.all else older)
         files[before] = ten
     alive = home / "all_improvements.alive"
 
     def bouts(new):
-        return [(nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS), (before + C.COOL, new + C.COOL)]  # before v nexto: job 018
+        return [(before + C.COOL, new + C.COOL), (nexto + C.COOL, new + C.COOL), (nexto + C.FLICKS, new + C.FLICKS)]  # before v nexto: job 018
 
     if args.scores:
         import compare_bots
@@ -379,10 +381,10 @@ def main():
             if not path.exists() and any(later.exists() for later in paths[n:]):
                 continue  # it learned that pass elsewhere
             wait_for(path, alive)
-            new = title(path, name)
+            new = title(path, BIG if args.all else name)
             files[new] = path
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
-            results += [r["line"] for r in book.play(bouts(new)[:None if path == paths[-1] else 1], args.games)]
+            results += [r["line"] for r in book.play(bouts(new)[:None if path == paths[-1] else 2], args.games)]
             print("\n" + "\n".join(results), flush=True)
         C.stage("Summary")
         print("\n".join(results), flush=True)
@@ -399,7 +401,7 @@ def main():
     if args.no_viewer:
         return
     C.stage("The viewer")
-    new = title(paths[-1], name)
+    new = title(paths[-1], BIG if args.all else name)
     files[new] = paths[-1]
     pairs = [*bouts(new), (nexto + C.STEADY, new + C.STEADY)]
     first = [x for theirs, ours in pairs for x in ("--first", ours, str(files[C.plain(ours)]), theirs, str(files[C.plain(theirs)]), "")]

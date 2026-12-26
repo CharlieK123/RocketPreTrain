@@ -8,7 +8,7 @@
   ],
   "beside": {
     "id": "030-big-run-scores",
-    "about": "Matches while the bot learns: first the ten-shard bot against the real Nexto, then the new bot after each of its five passes. The first of those come after about two hours. Please leave this window open",
+    "about": "Matches while the big run bot learns: after each of its five passes it plays the current best, the bot of the ten shards, and then the Nexto bot. The first of them come after about two hours of training. Please leave this window open",
     "command": [
       "remote/in_turn.py",
       "remote/real_nexto.py --scores --workers 3 --fix with-Nexto",

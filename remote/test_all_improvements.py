@@ -364,9 +364,9 @@ class TestAllImprovements(unittest.TestCase):
             print(scored)
             self.assertEqual(scores.returncode, 0)
             self.assertIn("The training runs in the other window", scored)
-            self.assertEqual(played(scored), [(NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS), (NEW + COOL, BEFORE + COOL)])
-            self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
-            self.assertIn(f"1  {NEW + COOL} (blue) vs {NEXTO + COOL} (orange)\n", out)
+            self.assertEqual(played(scored), [(NEW + COOL, BEFORE + COOL), (NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS)])
+            self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {BEFORE + COOL}", out)
+            self.assertIn(f"2  {NEW + COOL} (blue) vs {NEXTO + COOL} (orange)\n", out)
             self.assertEqual(pc.trained(), ["2-mean_4.pt"])
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
@@ -379,7 +379,7 @@ class TestAllImprovements(unittest.TestCase):
 
             out = pc.run()  # finished: only the viewer opens
             self.assertNotIn("Training: ", out)
-            self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {NEXTO + COOL}", out)
+            self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {BEFORE + COOL}", out)
             self.assertNotIn("=== Matches", pc.run("--scores"))
             self.assertNotIn("=== The viewer", pc.run("--no-viewer"))
             self.assertEqual(pc.files(), after)
@@ -392,13 +392,13 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn("4 of 4 quarters", out)
             self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
             fixed = NEW.replace(" improvements ", " improvements with Nexto ")
-            self.assertIn(f"3  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
+            self.assertIn(f"1  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
             files = pc.files()
             self.assertEqual({k: files[k] for k in after}, after)
             second = pc.inner / "checkpoint_v4_all-improvements-flicks_2-mean_4.pt"
             shutil.copy(pc.inner / "checkpoint_v4_all-improvements-with-Nexto_2-mean_4.pt", second)
             out = pc.run("--fix", "flicks", "--before", "with Nexto")  # the next one can meet the bot of the change before it
-            self.assertIn(f"3  {fixed.replace('with Nexto', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
+            self.assertIn(f"1  {fixed.replace('with Nexto', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
             second.unlink()
 
             plain_labels(pc.root / "data")
@@ -453,10 +453,11 @@ class TestAllImprovements(unittest.TestCase):
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)
-            half, new = (f"all improvements with Nexto plain 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
-            ten_shards = NEW.replace(" improvements ", " improvements with-Nexto ")
-            self.assertEqual(played(scored), [(half + COOL, NEXTO + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS), (new + COOL, ten_shards + COOL)])
-            self.assertIn(f"BLUE = {new + COOL}    ORANGE = {NEXTO + COOL}", out)
+            half, new = (f"big run bot 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
+            best = NEW.replace("all improvements", "current best")
+            self.assertEqual(played(scored), [(half + COOL, best + COOL), (half + COOL, NEXTO + COOL),
+                                              (new + COOL, best + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS)])
+            self.assertIn(f"BLUE = {new + COOL}    ORANGE = {best + COOL}", out)
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
 

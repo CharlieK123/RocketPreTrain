@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f32478a889b5c5a2fd077f399a73636495e7cd80
-seconds: 1652
+seconds: 2312
 
 
 ##### Job 1 of 5: remote/real_nexto.py --scores --workers 6
@@ -168,3 +168,16 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-magnified_1
 BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.1930 | Acc: 28.57% | 26,390 samples/s
 Epoch 2 | Step 2,000 | Loss: 3.1764 | Acc: 28.95% | 26,524 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.1621 | Acc: 29.25% | 26,560 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.1480 | Acc: 29.54% | 26,593 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-magnified_10-mean_2.pt
+2 of 4 quarters of the training, 6.1 minutes for this one. In games it hasn't seen: loss 3.2670, its likeliest move is the person's 27.4% of the time. On the way to a kick-off ball the loss is 9.60. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.0505 | Acc: 31.41% | 26,390 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.0435 | Acc: 31.53% | 26,540 samples/s
+Epoch 3 | Step 3,000 | Loss: 3.0356 | Acc: 31.70% | 26,578 samples/s
+Epoch 3 | Step 4,000 | Loss: 3.0265 | Acc: 31.87% | 26,587 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-magnified_10-mean_3.pt
+3 of 4 quarters of the training, 6.1 minutes for this one. In games it hasn't seen: loss 3.2330, its likeliest move is the person's 28.0% of the time. On the way to a kick-off ball the loss is 13.74. That one may rise, because it learns other kick-offs than these.
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 2.9529 | Acc: 33.17% | 26,626 samples/s

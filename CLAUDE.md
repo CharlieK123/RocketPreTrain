@@ -26,7 +26,7 @@ Build a strong 1v1 Rocket League agent: use behavioural cloning (BC) to initiali
 - `nexto_bc.py`: exact Nexto collector/trainer/renderer; see `NEXTO_BASELINE.md`, `test_nexto_bc.py`.
 - Sibling repos: [RocketIDM](https://github.com/CharlieK123/RocketIDM) (IDM source, simulation adapter), [RocketBC](https://github.com/CharlieK123/RocketBC) (legacy visualiser and IDM rollout tools).
 - Local Windows project paths and commands: [Operations](docs/handoff/OPERATIONS.md). B2 object names and raw schema: [Dataset](docs/handoff/DATASET.md).
-- [Architecture](docs/handoff/ARCHITECTURE.md), [IDM history](docs/handoff/IDM_HISTORY.md), [Experiments](docs/handoff/EXPERIMENTS.md), [Evidence index](docs/handoff/EVIDENCE.md).
+- [Architecture](docs/handoff/ARCHITECTURE.md), [IDM history](docs/handoff/IDM_HISTORY.md), [Experiments](docs/handoff/EXPERIMENTS.md), [Evidence index](docs/handoff/EVIDENCE.md), [The move into RLGym](docs/handoff/RLGYM.md).
 
 ## Handover workflow
 1. Read current code and actual local manifests/logs (do not assume every historical path is present). Reconcile documentation with source/checkpoint artifact versions.

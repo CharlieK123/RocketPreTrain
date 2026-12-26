@@ -94,12 +94,15 @@ class TestLessons(unittest.TestCase):
                 np.save(folder / f"{name}.npy", values)
             (folder / "manifest.json").write_text(json.dumps({"signature": _signature(), "rows": n}))
             seen, did = collect_nexto(Path("data"), 1500)
-            plays = A.Lessons([folder], "cpu", 4000, nexto=True)
-            first, again, other = ([b for b in plays(k)] for k in (0, 0, 1))
+            plays = A.Lessons([folder], "cpu", 4000, nexto=A.NEXTO)
+            first, again, other = ([b for b in plays(*k)] for k in ((0,), (0,), (0, .25)))
+            unseen = sum(len(b.top1) for b in A.NextoPlay("validation", plays, 100)(0))
+        self.assertEqual((plays.nexto.rows, unseen), (3000, 300))
         people = A.BATCH - A.NEXTO
         self.assertEqual([len(b.top1) - A.NEXTO for b in first], [people, people, people, n - 3 * people])
-        self.assertTrue(all((a.top1 == b.top1).all() for a, b in zip(first, again)))
-        self.assertFalse(all((a.top1 == b.top1).all() for a, b in zip(first, other)))
+        for others, same in (again, True), (other, False):
+            hits = [np_cat(a.objects)[-A.NEXTO:, A.HIT] > .5 for a in first]  # the kick-offs are drawn anew each time
+            self.assertEqual(all((a.top1[-A.NEXTO:] == b.top1[-A.NEXTO:])[hit].all() for a, b, hit in zip(first, others, hits)), same)
         self.assertTrue(all((b.top1[:-A.NEXTO] == 5).all() for b in first))
         x, move = (np.concatenate(v) for v in zip(*((np_cat(b.objects)[-A.NEXTO:], b.top1[-A.NEXTO:].numpy()) for b in first)))
         self.assertTrue(all((b.topk_probs[-A.NEXTO:, 0] == 1).all() and (b.topk_probs[-A.NEXTO:, 1:] == 0).all() for b in first))
@@ -187,13 +190,13 @@ def collect_nexto(folder, n):
         match.step(table[move[step]])
     match.close()
     x = np.array(x, np.float16)
-    for k in range(2):
-        part = folder / f"nexto_exact_v3/train/part_{k:04d}"
+    for name, k, rows in ("nexto_exact_v3/train/part_0000", 0, n), ("nexto_exact_more/train/part_0000", 1, n), ("nexto_exact_v3/validation/part_0000", 0, 300):
+        part = folder / name
         part.mkdir(parents=True)
-        np.save(part / "obs.npy", x[:, k])
-        np.save(part / "actions.npy", move[:, k].astype(np.uint8))
+        np.save(part / "obs.npy", x[-rows:, k])
+        np.save(part / "actions.npy", move[-rows:, k].astype(np.uint8))
         (part / "complete.json").write_text("{}")
-    np.save(folder / "nexto_exact_v3/action_table.npy", table)
+        np.save(part.parent.parent / "action_table.npy", table)
     return np.concatenate([x[:, 0], x[:, 1]]).astype(np.float32), table[move.T.ravel()]
 
 
@@ -330,7 +333,8 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn("rows that the Nexto bot learned from are missing", pc.run("--nexto", code=1))
             collect_nexto(pc.root / "data", 300)
             out = pc.run("--nexto")  # a change on trial leaves the bot without it alone, and meets it
-            self.assertIn("600 rows of Nexto's own play", out)
+            self.assertRegex(out, r"600 rows of Nexto's own play, 512 in every batch of 2,048. It sees each about 6\.8 times")
+            self.assertRegex(out, r"On Nexto's play in matches that it hasn't seen: loss \d\.\d+")
             self.assertIn("4 of 4 quarters", out)
             self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
             fixed = NEW.replace(" improvements ", " improvements with Nexto ")

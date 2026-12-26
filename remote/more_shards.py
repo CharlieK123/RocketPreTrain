@@ -54,6 +54,7 @@ MOST = 8e8  # rows a training goes through at most: 4 passes over all plays of 5
 AT_ONCE = 2  # shards that are downloaded and prepared together
 GB = {"on the way": 3.3, "kept": 1, "Nexto's play": 3}  # per shard: download and prepared rows, and what stays
 NEXTO, TRAINED = "Nexto bot", "Nexto bot trained longest"  # one epoch, and the last one there is
+COLLECTED = "nexto_exact_v3", "nexto_exact_more"  # folders with Nexto's own play: what the Nexto bot learned from, and more_nexto.py's
 BOTH, NONE, TAUGHT = "both plans", "no plan", "Nexto bot light"
 EVERY = BOTH + " all plays"
 STEPS, FIRST = BOTH + " in two steps", " first step"
@@ -230,19 +231,19 @@ def who_plays(folders):
           f"{len(often):,} of them in 10 games or more, together {sum(often):,} times.", flush=True)
 
 
-def nexto_parts(collections=Path("data")):
-    """The biggest finished collection of nexto_bc.py: its parts, and for each move of its own table the number among our 279."""
+def nexto_parts(split="train", collections=Path("data")):
+    """The finished parts of what nexto_bc.py collected, each with the numbers among our 279 that the moves of Nexto's own table have."""
     from bc_loader import load_action_table
 
-    finished = [parts for source in collections.glob("nexto_exact*") if (parts := sorted((source / "train").glob("part_*")))
-                and all((part / "complete.json").is_file() for part in parts)]
-    if not finished:
-        return [], None
-    parts = max(finished, key=lambda parts: sum(len(np.load(part / "actions.npy", mmap_mode="r")) for part in parts))
-    same = np.abs(np.load(parts[0].parent.parent / "action_table.npy")[:, None] - load_action_table()).sum(-1) < 1e-6
-    if (same.sum(1) != 1).any():
-        raise ValueError("Some of Nexto's moves aren't among the 279 exactly once.")
-    return parts, same.argmax(1)
+    found = []
+    for source in (collections / name for name in COLLECTED):
+        parts = [part for part in sorted((source / split).glob("part_*")) if (part / "complete.json").is_file()]
+        if parts:
+            same = np.abs(np.load(source / "action_table.npy")[:, None] - load_action_table()).sum(-1) < 1e-6
+            if (same.sum(1) != 1).any():
+                raise ValueError("Some of Nexto's moves aren't among the 279 exactly once.")
+            found += [(part, same.argmax(1)) for part in parts]
+    return found
 
 
 def nexto_play(folder, collections=Path("data")):
@@ -251,14 +252,13 @@ def nexto_play(folder, collections=Path("data")):
 
     if folder.exists():
         return PreparedShard(folder, _manifest(folder)["rows"])
-    parts, move = nexto_parts(collections)
+    parts, blocks = nexto_parts(collections=collections), []
     if not parts:
         return None
-    blocks = []
     scratch = folder.with_name(folder.name + ".partial")
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
-    for k, part in enumerate(parts):
+    for k, (part, move) in enumerate(parts):
         ids = move[np.load(part / "actions.npy")]
         targets = np.zeros(len(ids), TARGET_DTYPE)
         targets["top1"] = targets["original_top1"] = targets["topk_ids"][:, 0] = ids
@@ -269,7 +269,7 @@ def nexto_play(folder, collections=Path("data")):
         blocks.append({"id": k, "rows": len(ids), **{f"{kind}_bytes": (scratch / f"{k:05d}.{kind}.npy").stat().st_size
                                                      for kind in ("obs", "targets")}})
     rows = sum(b["rows"] for b in blocks)
-    print(f"{rows:,} rows of Nexto's own play, from {parts[0].parent.parent.name}", flush=True)
+    print(f"{rows:,} rows of Nexto's own play, from {' and '.join(sorted({part.parent.parent.name for part, _ in parts}))}", flush=True)
     (scratch / "manifest.json").write_text(json.dumps({"schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
                                                        "rows": rows, "blocks": blocks}, indent=2))
     _publish(scratch, folder)

@@ -78,12 +78,12 @@ def finish_first_job(data):
 
 
 def collect_nexto(folder, shard):
-    """What nexto_bc.py collects: rows, and moves of its own table, whose order is another one. The newest collection didn't finish."""
+    """What nexto_bc.py collects: rows, and moves of its own table, whose order is another one. Of the second collection one part didn't finish."""
     from rlgym.rocket_league.action_parsers import LookupTableAction
 
     rng, x = np.random.default_rng(3), rows_of(shard)[0][:5000]
     table = rng.permutation(np.array(LookupTableAction.make_lookup_table(), np.float32))
-    for name, done in (("nexto_exact_v3", True), ("nexto_exact_v4", False)):
+    for name, done in (("nexto_exact_v3", True), ("nexto_exact_more", False)):
         for k in range(2):
             part = folder / name / f"train/part_{k:04d}"
             part.mkdir(parents=True)
@@ -245,8 +245,8 @@ class TestMoreShards(unittest.TestCase):
             x, table = collect_nexto(root / "data", full)
             nexto = more_shards.nexto_play(Path(tmp) / "nexto", root / "data")
             z, labels = rows_of(nexto)
-            actions = np.concatenate([np.load(p) for p in sorted((root / "data/nexto_exact_v3").glob("train/*/actions.npy"))])
-            self.assertTrue(np.array_equal(z, np.concatenate([x, x])))
+            actions = np.concatenate([np.load(p) for p in [*sorted((root / "data/nexto_exact_v3").glob("train/*/actions.npy")), root / "data/nexto_exact_more/train/part_0000/actions.npy"]])
+            self.assertTrue(np.array_equal(z, np.concatenate([x] * 3)))
             self.assertTrue(np.array_equal(load_action_table()[labels["topk_ids"][:, 0]], table[actions]))
             before = hashes(root)
 

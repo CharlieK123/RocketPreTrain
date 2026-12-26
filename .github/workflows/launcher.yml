@@ -144,3 +144,14 @@ jobs:
       - run: python remote/test_real_nexto.py
       - run: python remote/test_equal_training.py
       - run: python remote/test_train_on.py
+  colab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy torch zstandard
+      - run: pip install --no-deps rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_colab.py

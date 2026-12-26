@@ -19,6 +19,7 @@ a full tank takes the place of the turn rate only while the wheels are down.
 """
 import json
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import torch
@@ -98,12 +99,24 @@ def tell(x, tank, span, good=0, yaw=False, air=True):
     return y
 
 
+def ahead(items):
+    """The same items, with the next one made in the background while one is in use. None must not be among them."""
+    with ThreadPoolExecutor(1) as helper:
+        coming = helper.submit(next, items, None)
+        while (item := coming.result()) is not None:
+            coming = helper.submit(next, items, None)
+            yield item
+
+
 class Plays:
     """The training batches of some shards' plays, for Optimise. best: only the best quarter.
     plans: whether it is told both plans, or a pair, whether it is told the way to a full tank and the next touch.
     graded: whether it is told how good each play was.
     near: how many times a pass shows the plays near the ball. The others come once, and `rows` counts all of them once.
-    yaw, air: as for tell."""
+    yaw, air: as for tell.
+    background: whether the next rows are read while the last ones are in use. That is faster, but takes 1 GB more memory."""
+
+    background = False
 
     def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, air=True):
         self.best, self.graded, self.size, self.device, self.seed = best, graded, size, device, seed
@@ -129,14 +142,20 @@ class Plays:
             some = np.concatenate([some, np.repeat(some[close], self.near - 1)])
         return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
 
-    def __call__(self, epoch, begin=0):
-        """begin: the share of the pass to leave out at its start."""
+    def pools(self, epoch, begin):
+        """The rows that are shuffled together, and their order."""
         rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
         parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
         for k in range(round(begin * len(parts) / count) * count, len(parts), count):
             together = zip(*(self.read(*part) for part in parts[k:k + count]))
             pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]
-            for n in torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device).split(self.size):
+            yield pool, torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device)
+
+    def __call__(self, epoch, begin=0):
+        """begin: the share of the pass to leave out at its start."""
+        pools = self.pools(epoch, begin)
+        for pool, order in ahead(pools) if self.background else pools:
+            for n in order.split(self.size):
                 yield self.batch(*(v[n] for v in pool))
 
     def batch(self, inputs, moves, odds, tank, span, good):

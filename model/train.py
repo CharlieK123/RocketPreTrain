@@ -25,7 +25,8 @@ def Optimise(
     rate=None,
     muon=False,
     about=None,
-    hold=False
+    hold=False,
+    after=None
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -50,6 +51,11 @@ def Optimise(
     hold: for a short training that teaches a finished bot something new. In rows with batch.held the bot learns the odds
     that it had before this training, not the move of the row. That keeps the rest of its play as it was. Every batch
     needs heat, held and weight.
+
+    compile_model: for a card that waits for the processor. The network is compiled, "reduce-overhead" also records its
+    calls, and Muon turns all matrices together. Batches of another size than minibatch_size go through the plain network.
+
+    after: called with the number of the epoch once its checkpoint is saved.
     """
     if hold and go_on:
         raise ValueError("hold is for a new training, not for one that goes on")
@@ -72,10 +78,9 @@ def Optimise(
 
     use_bf16 = using_cuda and torch.cuda.is_bf16_supported()
 
-    if compile_model:
-        model.compile(mode="default")
+    fast = torch.compile(model, mode=compile_model if isinstance(compile_model, str) else "default") if compile_model else model
 
-    optim = Muon(model.parameters(), lr=lr) if muon else torch.optim.AdamW(
+    optim = Muon(model.parameters(), lr=lr, one_go=bool(compile_model)) if muon else torch.optim.AdamW(
         model.parameters(),
         lr=lr,
         eps=1e-5,
@@ -147,7 +152,12 @@ def Optimise(
                 dtype=torch.bfloat16,
                 enabled=use_bf16
             ):
-                logits = model(*objects)
+                if len(targets) == minibatch_size:
+                    if compile_model:
+                        torch.compiler.cudagraph_mark_step_begin()
+                    logits = fast(*objects)
+                else:
+                    logits = model(*objects)
 
             # FP32 soft cross-entropy
             heat = getattr(batch, "heat", None)
@@ -216,5 +226,7 @@ def Optimise(
         torch.save(saved, temporary)
         _publish(temporary, path)
         print(f"Saved {path}", flush=True)
+        if after:
+            after(epoch + 1)
 
     return model

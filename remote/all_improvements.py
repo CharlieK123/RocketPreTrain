@@ -192,10 +192,10 @@ def try_out(train, plays, muon, steps):
     return took / len(batches)
 
 
-def ready(args, data, last):
+def ready(args, data, last, prepared=False):
     """The shards that it learns from, prepared. A training that goes on keeps those that it began with."""
     wanted = [] if args.all else ["--only", *map(str, range(args.shards + 1))]
-    failed = subprocess.run([sys.executable, str(HERE / "prepare_shards.py"), "--device", args.device, *wanted]).returncode
+    failed = 0 if prepared else subprocess.run([sys.executable, str(HERE / "prepare_shards.py"), "--device", args.device, *wanted]).returncode
     if not args.all:
         if failed:
             C.stop("not all of the shards could be prepared. A double-click tries it again.")
@@ -207,8 +207,9 @@ def ready(args, data, last):
     return shards
 
 
-def train(args, data, prefix, paths):
-    """From the shards to the last of the checkpoints."""
+def train(args, data, prefix, paths, prepared=False, compile_model=False, seconds=None):
+    """From the shards to the last of the checkpoints. For colab.py: prepared, if the shards are, how the network is compiled
+    (Optimise), and the seconds a step takes then."""
     import torch
     from model.train import Optimise
     from same_training import falling
@@ -217,13 +218,14 @@ def train(args, data, prefix, paths):
     C.stage("Checks before anything is written")
     if args.device == "cuda" and not torch.cuda.is_available():
         C.stop("PyTorch cannot see the GPU.")
-    print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
-          + ("It takes about 8 hours once they are prepared. To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
-             else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
+    if not prepared:
+        print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
+              + ("It takes about 8 hours once they are prepared. To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
+                 else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
     done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
     last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
 
-    shards = ready(args, data, last)
+    shards = ready(args, data, last, prepared)
     folders, new_games = [data / FOLDER / f"shard_{i:05d}" for i in shards], [data / FOLDER / f"shard_{args.shards:05d}"]
     steps = args.lessons or (args.passes * Plays(folders, best=True).rows // (BATCH - args.nexto) if args.all else STEPS)
     C.stage("Kick-offs: the run-ups that win the ball drive against each other in the simulator")
@@ -239,10 +241,10 @@ def train(args, data, prefix, paths):
         net = learn(Trips(folders, args.device), Trips(new_games, args.device), args.device, min(TANK_STEPS, steps))
         tanks, muon = {name: v.cpu() for name, v in net.state_dict().items()}, True
 
-    def run(epochs, batches, to, muon, go_on=None, log_every=1000):
+    def run(epochs, batches, to, muon, go_on=None, log_every=1000, **more):
         Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device), device=args.device, log_every=log_every,
                  checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon,
-                 lr=RATE if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})})
+                 lr=RATE if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})}, **more)
 
     C.stage("Short training test")
     few = min(40, steps)
@@ -256,20 +258,24 @@ def train(args, data, prefix, paths):
         muon = False
         took = try_out(run, plays, muon, few)
     size = steps // len(paths)
-    C.stage(f"Training: {NAME}, {steps:,} steps of {BATCH:,} rows, about {(len(paths) - done) * size * took / 60:.0f} minutes")
+    C.stage(f"Training: {NAME}, {steps:,} steps of {BATCH:,} rows, about {(len(paths) - done) * size * (seconds or took) / 60:.0f} minutes")
     check = Plays(new_games, best=True, plans=(True, False), air=False, device=args.device)
-    for n in range(done, len(paths)):
-        start = time.monotonic()
-        run(n + 1, lessons(plays, size, PIECES if args.all else 1), prefix, muon, go_on=paths[n - 1] if n else None)
-        (kick_offs, *_), (loss, same, _) = foresight(paths[n], itertools.islice(check(0), 64))
-        print(f"{n + 1} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
+    start = time.monotonic()
+
+    def report(n):
+        nonlocal start
+        (kick_offs, *_), (loss, same, _) = foresight(paths[n - 1], itertools.islice(check(0), 64))
+        print(f"{n} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
               f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time. On the way to a kick-off ball the loss is {kick_offs:.2f}. "
               f"That one may rise, because it learns other kick-offs than these.", flush=True)
         if args.nexto:
-            _, (loss, same, _) = foresight(paths[n], itertools.islice(unseen(0), 64))
+            _, (loss, same, _) = foresight(paths[n - 1], itertools.islice(unseen(0), 64))
             print(f"  On Nexto's play in matches that it hasn't seen: loss {loss:.4f}, its likeliest move is Nexto's {same:.1%} of the time.", flush=True)
-        if n and (not args.all or n % PIECES):
-            paths[n - 1].unlink()
+        if n > 1 and (not args.all or (n - 1) % PIECES):
+            paths[n - 2].unlink()
+        start = time.monotonic()
+
+    run(len(paths), lessons(plays, size, PIECES if args.all else 1), prefix, muon, go_on=paths[done - 1] if done else None, after=report, compile_model=compile_model)
 
 
 def show_life(file):

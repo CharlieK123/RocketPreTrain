@@ -106,6 +106,7 @@ jobs:
       - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
         shell: bash
       - run: python remote/test_reenact.py
+      - run: python remote/test_shooting.py
       - run: python remote/test_practice.py
   same:
     runs-on: windows-latest

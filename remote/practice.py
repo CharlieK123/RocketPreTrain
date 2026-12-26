@@ -3,7 +3,7 @@
     python remote/practice.py --fix smooth                 # practise, train, then the viewer
     python remote/practice.py --fix smooth --scores        # beside it, in a second window: the matches
 
-There are two rounds, each with a short training of its own.
+There are three rounds, each with a short training of its own.
 
 1. It drives moments of people's games again, from shortly before the player touched the ball, and learns from the tries
    that stay nearest to the player's own way (reenact.py). Half of every batch are such rows, half are rows of the shards.
@@ -17,13 +17,17 @@ There are two rounds, each with a short training of its own.
    that it had before this training (`held`). Without that the training washes out a part of what it could do before. The
    shards' rows with the ball on the car count nothing: there it is to change.
 
+3. It takes people's shots on target again, and learns the moves that made it likelier that the ball goes in
+   (shooting.py). The rest of the batch is held as in round 2, with the rows of its own matches from there.
+
 All of it is supervised training as before. Nobody drives for the bot and no rule picks its moves. Moves that it drew
 itself came from odds that were made sharper, and are learned as such (`heat`). Learned as they are, they would make it
 surer of itself every time.
 
 In the lab (small bots, network alone, goals per 5 minutes, two trainings each) the first round alone won 0.7 straight
 against the bots that it came from. Both rounds win 0.5 straight against one training with all of it at once, and score more
-from dribbles. Practice rows in the main training cost more than they won.
+from dribbles. The third won another 0.9, and dribbles got better with it too. Practice rows in the main training cost more
+than they won.
 
 Each round leaves its rows and a checkpoint. A job that was stopped goes on after the last of them.
 """
@@ -43,6 +47,7 @@ import numpy as np
 import all_improvements as A
 import clean_shards as C
 import reenact
+import shooting
 from calm import CONTACT, HEIGHT, UP, carrying, restarted
 from equal_training import BATCH, line_up
 from every_play import KEPT, TOP
@@ -57,10 +62,11 @@ TRIES, SECONDS, SIDE = 12, 9, 64  # tries of each moment, how long they last, an
 MOST = 4  # tries of one moment that it learns from
 LYING, APART = 4, 4  # the ball has to lie there for so many rows, and to be gone for so many before it counts as the next time
 AIR = 15  # rows after a jump with the ball in which it still counts as part of the dribble
-REENACTED, COACHES = 300_000, 4  # rows of people's moments, and the processes that simulate them
-ROUNDS = {"shards": .5, "reenacted": .5}, {"shards": .4, "matches": .228, "dribbles": .216, "pushes": .06, "flicks": .06, "driving": .036}  # the rows of a batch
-HELD = (), ("shards", "matches")  # in these rows of each round it learns the odds that it had before the round
-HEATS = {**dict.fromkeys(ROUNDS[1], HEAT), "shards": 1., "reenacted": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
+REENACTED, SHOTS, COACHES = 300_000, 14_400, 4  # rows of people's moments, shots of people, and the processes that simulate both
+ROUNDS = ({"shards": .5, "reenacted": .5}, {"shards": .4, "matches": .228, "dribbles": .216, "pushes": .06, "flicks": .06, "driving": .036},
+          {"shards": .4, "matches": .228, "shots": .372})  # the rows of a batch
+HELD = (), ("shards", "matches"), ("shards", "matches")  # in these rows of each round it learns the odds that it had before the round
+HEATS = {**dict.fromkeys(ROUNDS[1], HEAT), "shards": 1., "reenacted": reenact.HEAT, "shots": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
 
 
@@ -333,10 +339,17 @@ def play_on(args, name, files, others, number):
 
 def collect(args, data, name, files, others, number, out):
     """The rows of a round, in a file."""
+    def coached(kind, lessons, count):
+        return dict(zip((f"seen_{kind}", f"move_{kind}"), lessons(files[name], shards_of(args, data, files[name]), count, args.device, min(COACHES, args.workers), number)))
+
     if "reenacted" in ROUNDS[number - 1]:
         C.stage(f"Round {number}: {name} drives moments of people's games again, {reenact.TRIES} tries at once, and the ones nearest to the player go on")
-        rows = dict(zip(("seen_reenacted", "move_reenacted"), reenact.lessons(files[name], shards_of(args, data, files[name]), args.reenacted, args.device,
-                                                                            min(COACHES, args.workers), number)))
+        rows = coached("reenacted", reenact.lessons, args.reenacted)
+    elif "shots" in ROUNDS[number - 1]:
+        C.stage(f"Round {number}: {name} takes people's shots on target again, {reenact.TRIES} times each")
+        rows = coached("shots", shooting.lessons, args.shots)
+        with np.load(out.with_name(f"round_{number - 1}.npz")) as before:
+            rows |= {k: before[k] for k in ("seen_matches", "move_matches")}
     else:
         rows = play_on(args, name, files, others, number)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -424,6 +437,7 @@ def main():
     p.add_argument("--scores", action="store_true", help="No practice and no viewer: wait for the bot, then play its matches")
     p.add_argument("--no-viewer", action="store_true", help="End once the bot is trained, so that in_turn.py can go on with the next trial")
     p.add_argument("--reenacted", type=int, default=REENACTED, help="Rows of people's moments")
+    p.add_argument("--shots", type=int, default=SHOTS, help="Shots of people that it takes again")
     p.add_argument("--jobs", type=int, default=JOBS)
     p.add_argument("--matches", type=int, default=GAMES, help="Matches side by side in each job")
     p.add_argument("--tries", type=int, default=TRIES)

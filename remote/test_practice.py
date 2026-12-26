@@ -2,6 +2,7 @@
 import contextlib
 import copy
 import io
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,9 @@ import numpy as np
 
 import practice as P
 from test_all_improvements import COOL, NEW, NEXTO, SmallPC, played
+from test_reenact import shard
 from test_retrain import REPO
+from test_shooting import recorded
 from bc_loader import load_action_table
 from nexto_bc import Match
 
@@ -240,8 +243,9 @@ class TestPractice(unittest.TestCase):
                 for _ in range(2):
                     yield ObservationBatch(x.split(OBJ_LENGTHS, 1), torch.full((len(x),), 7), torch.full((len(x), TOP), 7), torch.ones(len(x), TOP), *[None] * 5)
 
-        kinds = "reenacted", "matches", *P.STARTS
-        for number, shares, held, heat in (1, P.ROUNDS[0], [], .8), (2, P.ROUNDS[1], ["matches"], .5):
+        kinds = "reenacted", "shots", "matches", *P.STARTS
+        for number, held in (1, []), (2, ["matches"]), (3, ["matches"]):
+            shares = P.ROUNDS[number - 1]
             self.assertAlmostEqual(sum(shares.values()), 1)
             with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
                 np.savez(f"{tmp}/x.npz", **{f"{what}_{kind}": v for m, kind in enumerate(kinds) if kind in shares
@@ -251,7 +255,9 @@ class TestPractice(unittest.TestCase):
             shards = round(P.BATCH * shares["shards"])
             for batch in batches:
                 self.assertEqual({len(v) for v in (*batch.objects, batch.top1, batch.topk_ids, batch.topk_probs, batch.heat, batch.held, batch.weight)}, {P.BATCH})
-                self.assertTrue((batch.top1[:shards] == 7).all() and (batch.heat[:shards] == 1).all() and (batch.heat[shards:] == heat).all())
+                self.assertTrue((batch.top1[:shards] == 7).all() and (batch.heat[:shards] == 1).all())
+                coached = (batch.top1[shards:] == 1000) | (batch.top1[shards:] == 1001)  # reenacted moments and shots, drawn less sharply
+                self.assertTrue(torch.equal(batch.heat[shards:, 0], torch.where(coached, .8, .5)))
                 self.assertTrue((batch.held[:shards] == bool(held)).all())
                 self.assertEqual((batch.weight == 0).nonzero()[:, 0].tolist(), list(range(shards // 4)))
                 for m, kind in enumerate(kinds):
@@ -265,15 +271,19 @@ class TestPractice(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             pc = SmallPC(tmp, 3)
             pc.command += ["--lessons", "8", "--shards", "2"]
-            practice = [sys.executable, str(REPO / "remote/practice.py"), *pc.command[2:], "--jobs", "2", "--matches", "2", "--tries", "2", "--reenacted", "100"]
+            practice = [sys.executable, str(REPO / "remote/practice.py"), *pc.command[2:], "--jobs", "2", "--matches", "2", "--tries", "2", "--reenacted", "100", "--shots", "8"]
             pc.command, train = practice, pc.command
             self.assertIn("the bot that is to practise is missing", pc.run(code=1))
             pc.command = train
             pc.run()
+            some = pc.inner / "data" / P.A.FOLDER / "shard_00001"
+            shutil.rmtree(some)
+            seen, hits = recorded()  # cars that press at random never shoot
+            shard(some, seen, np.zeros(len(seen), int), hits)
             pc.command, before = practice, pc.files()
 
             base = pc.inner / "checkpoint_v4_all-improvements_2-mean_4.pt"
-            done = [pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-practised-{n}_1.pt" for n in (1, 2)]
+            done = [pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-practised-{n}_1.pt" for n in (1, 2, 3)]
             pc.stop_after(done[0])
             scores = pc.start("--scores")
             out = pc.run()
@@ -281,11 +291,13 @@ class TestPractice(unittest.TestCase):
             self.assertIn("=== Round 2: a short training, 8 steps", out)
             self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
             self.assertIn("goes on from its own dribbles", out)
+            self.assertIn("=== Round 3", out)
+            self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\), \d+ of [\d,]+ \(shots\)")
             self.assertNotIn("drives moments", out)
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)
-            new = f"{NEW} practised 2 times"
+            new = f"{NEW} practised 3 times"
             self.assertEqual(played(scored), [(new + COOL, NEXTO + COOL), (new + COOL, NEW + COOL)])
             self.assertIn(f"BLUE = {new + COOL}    ORANGE = {NEXTO + COOL}", out)
 
@@ -293,14 +305,14 @@ class TestPractice(unittest.TestCase):
             after = pc.files()
             self.assertEqual({k: after[k] for k in before if k.name != "all_improvements-matches.json"},
                              {k: v for k, v in before.items() if k.name != "all_improvements-matches.json"})
-            old, one, two = (torch.load(path, weights_only=True) for path in (base, *done))
-            for saved in one, two:
+            old, *later = (torch.load(path, weights_only=True) for path in (base, *done))
+            for saved in later:
                 self.assertEqual(saved["average"].keys(), old["average"].keys())
                 self.assertTrue(all(torch.isfinite(v).all() for v in saved["average"].values()))
                 self.assertTrue(all(torch.equal(v, old["tanks"][k]) for k, v in saved["tanks"].items()))
                 self.assertEqual(int(saved["optimizer"]["state"][0]["step"]), 8)
             name = "transformer.policy.fc2.weight"
-            steps = [float((b["average"][name] - a["average"][name]).norm() / a["average"][name].norm()) for a, b in ((old, one), (one, two))]
+            steps = [float((b["average"][name] - a["average"][name]).norm() / a["average"][name].norm()) for a, b in zip([old, *later], later)]
             self.assertTrue(all(0 < step < .2 for step in steps), steps)
             self.assertNotIn("Round", pc.run().split("=== The viewer")[0])  # finished: only the viewer opens
             self.assertEqual(pc.files(), after)

@@ -345,8 +345,17 @@ def room_for(room, count):
     return (np.ndarray((count, 98), np.float32, room.buf), np.ndarray(count, np.int64, room.buf, count * 392), np.ndarray(count, np.int64, room.buf, count * 400))
 
 
-def work(pipe, name, moments):
-    """A process. It gets a shard, a number of rows and a seed, asks for the bot's moves, and sends what it has kept."""
+def play(folder, rows, seed, field, ask):
+    """A process's part of the work: so many rows of practice from one shard, and how its moments ended."""
+    practice, kept, count = Practice(Moments(folder), field, ask, seed), [], 0
+    while count < rows:
+        kept.append(practice.go())
+        count += len(kept[-1][1])
+    return *(np.concatenate(v)[:rows] for v in zip(*kept)), practice.ended
+
+
+def work(pipe, name, moments, play):
+    """A process. It gets parts of the work for play(), asks for the bot's moves, and sends what comes of it."""
     room = SharedMemory(name)
     inputs, tanks, moves = room_for(room, moments * TRIES)
     field = Field(moments * TRIES, L.load_action_table())
@@ -359,12 +368,7 @@ def work(pipe, name, moments):
 
     try:
         while True:
-            folder, rows, seed = pipe.recv()
-            practice, kept, count = Practice(Moments(folder), field, ask, seed), [], 0
-            while count < rows:
-                kept.append(practice.go())
-                count += len(kept[-1][1])
-            pipe.send(("done", *(np.concatenate(v)[:rows] for v in zip(*kept)), practice.ended))
+            pipe.send(("done", *play(*pipe.recv(), field, ask)))
     except (EOFError, OSError):  # the program was stopped
         return
     except Exception:
@@ -405,12 +409,12 @@ class Driver:
 class Helper:
     """One of the processes, and the part of the work that it is at."""
 
-    def __init__(self, moments):
+    def __init__(self, moments, play):
         context = multiprocessing.get_context("spawn")
         self.room = SharedMemory(create=True, size=moments * TRIES * 408)
         self.inputs, self.tanks, self.moves = room_for(self.room, moments * TRIES)
         self.pipe, there = context.Pipe()
-        self.process = context.Process(target=work, args=(there, self.room.name, moments), daemon=True)
+        self.process = context.Process(target=work, args=(there, self.room.name, moments, play), daemon=True)
         main = sys.modules["__main__"].__dict__
         file = main.pop("__file__", None)  # or each process would load all that the running program does, PyTorch too
         try:
@@ -434,18 +438,12 @@ class Helper:
         self.room.unlink()
 
 
-def lessons(checkpoint, folders, rows, device="cuda", workers=4, seed=67, moments=MOMENTS):
-    """The bot of this checkpoint drives moments from these prepared shards.
-    Returns so many rows to learn from: what it saw [n, 98], as every_play keeps it and with its tank told, and its moves [n]."""
-    from every_play import KEPT
-
-    count = -(-rows // PART)
-    order = np.random.default_rng(seed).permutation(len(folders))
-    todo = [(folders[order[k % len(order)]], min(PART, rows - k * PART), [seed, k]) for k in range(count)]
-    driver, start, seen, moves, ended, team = Driver(checkpoint, device, seed), time.monotonic(), [], [], {}, {}
+def together(driver, play, todo, workers, moments):
+    """What play() gives for each of these parts, as soon as a process has done it. The driver draws the moves for all of them."""
+    todo, team = list(todo), {}
     try:
-        for _ in range(min(workers, count)):
-            helper = Helper(moments)
+        for _ in range(min(workers, len(todo))):
+            helper = Helper(moments, play)
             team[helper.pipe] = helper
             helper.go(todo.pop(0))
         while team:
@@ -470,19 +468,11 @@ def lessons(checkpoint, folders, rows, device="cuda", workers=4, seed=67, moment
                 if kind == "moves":
                     asked.append((helper, *about))
                     continue
-                x, move, tank, ends = about
-                seen.append(driver.told(x, tank)[:, KEPT].cpu().numpy().astype(np.float16))
-                moves.append(move.astype(np.int16))
-                for why, times in ends.items():
-                    ended[why] = ended.get(why, 0) + times
-                if len(moves) % 5 == 0 or len(moves) == count:
-                    done, took = sum(map(len, moves)), time.monotonic() - start
-                    print(f"  {done:,} of {rows:,} rows, {done / took:,.0f} a second | how the moments ended: "
-                          + ", ".join(f"{why} {times / max(sum(ended.values()), 1):.0%}" for why, times in ended.items()), flush=True)
                 if todo:
                     helper.go(todo.pop(0))
                 else:
                     team.pop(pipe).close()
+                yield about
             if asked:
                 drawn = driver(np.concatenate([h.inputs[:n] for h, n, _ in asked]), np.concatenate([h.tanks[:n] for h, n, _ in asked]),
                                np.concatenate([np.full(n, draws) for _, n, draws in asked]))
@@ -492,4 +482,24 @@ def lessons(checkpoint, folders, rows, device="cuda", workers=4, seed=67, moment
     finally:
         for helper in team.values():
             helper.close()
+
+
+def lessons(checkpoint, folders, rows, device="cuda", workers=4, seed=67, moments=MOMENTS):
+    """The bot of this checkpoint drives moments from these prepared shards.
+    Returns so many rows to learn from: what it saw [n, 98], as every_play keeps it and with its tank told, and its moves [n]."""
+    from every_play import KEPT
+
+    count = -(-rows // PART)
+    order = np.random.default_rng(seed).permutation(len(folders))
+    todo = [(folders[order[k % len(order)]], min(PART, rows - k * PART), [seed, k]) for k in range(count)]
+    driver, start, seen, moves, ended = Driver(checkpoint, device, seed), time.monotonic(), [], [], {}
+    for x, move, tank, ends in together(driver, play, todo, workers, moments):
+        seen.append(driver.told(x, tank)[:, KEPT].cpu().numpy().astype(np.float16))
+        moves.append(move.astype(np.int16))
+        for why, times in ends.items():
+            ended[why] = ended.get(why, 0) + times
+        if len(moves) % 5 == 0 or len(moves) == count:
+            done, took = sum(map(len, moves)), time.monotonic() - start
+            print(f"  {done:,} of {rows:,} rows, {done / took:,.0f} a second | how the moments ended: "
+                  + ", ".join(f"{why} {times / max(sum(ended.values()), 1):.0%}" for why, times in ended.items()), flush=True)
     return np.concatenate(seen), np.concatenate(moves)

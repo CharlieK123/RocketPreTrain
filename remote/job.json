@@ -1,22 +1,23 @@
 {
-  "id": "023-smooth",
-  "about": "Ten-shard trial: a bot that learns from steadier places of cars and ball (about 40 minutes), then watch it play. Please leave both windows open",
+  "id": "025-real-nexto",
+  "about": "Watch our best bot, and then our Nexto-trained bot, against the real Nexto. The first match starts by itself. Press any key to stop it, then Enter for the second. Please leave both windows open",
   "command": [
-    "remote/all_improvements.py",
-    "--fix",
-    "smooth"
+    "remote/real_nexto.py"
   ],
   "repeat": true,
   "beside": {
-    "id": "024-smooth-scores",
-    "about": "Waits for that training, then plays the new bot's matches against the Nexto bot and last night's bot, about 20 minutes. You can watch meanwhile",
+    "id": "027-rlgym-check-and-practice",
+    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then whatever isn't done yet of the scored games against the real Nexto and of the ten-shard trials of the magnified view and of Nexto's rows. Last the practice for dribbles, flicks, defending and shots on top of the bot with Nexto's rows, about an hour with its matches. You can watch meanwhile",
     "command": [
-      "remote/all_improvements.py",
-      "--fix",
-      "smooth",
-      "--scores",
-      "--workers",
-      "6"
+      "remote/in_turn.py",
+      "remote/rlgym_check.py",
+      "remote/real_nexto.py --scores --workers 6",
+      "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
+      "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",
+      "remote/all_improvements.py --nexto --before magnified --no-viewer",
+      "remote/all_improvements.py --nexto --before magnified --scores --workers 6",
+      "remote/practice.py --fix with-Nexto --judged --no-viewer",
+      "remote/practice.py --fix with-Nexto --judged --scores --workers 6"
     ]
   }
 }

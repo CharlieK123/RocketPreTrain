@@ -8,6 +8,8 @@ There are three rounds, each with a short training of its own.
 
 1. It drives moments of people's games again, from shortly before the player touched the ball, and learns from the tries
    that stay nearest to the player's own way (reenact.py). Half of every batch are such rows, half are rows of the shards.
+   A bot that also had Nexto's play in its main training learns no move from the shards' rows here, they are held as in
+   round 2. Otherwise the round washes out a part of what Nexto taught it.
 
 2. It practises its own dribbles. Copies of people lose the ball off the front of the car: players hardly ever show how to
    save a ball that is already rolling away, and the bot gets there all the time. So it plays matches, and every moment in
@@ -73,7 +75,7 @@ REENACTED, SHOTS, COACHES = 300_000, 14_400, 4  # rows of people's moments, shot
 ROUNDS = ({"shards": .5, "reenacted": .5}, {"shards": .4, "matches": .228, "dribbles": .216, "pushes": .06, "flicks": .06, "driving": .036},
           {"shards": .4, "matches": .228, "shots": .372},
           {"shards": .4, "matches": .192, "judged": .348, "flicks": .048, "driving": .012})  # the rows of a batch. With --judged the last one is the second round
-HELD = (), *[("shards", "matches")] * 3  # in these rows of each round it learns the odds that it had before the round
+HELD = (), *[("shards", "matches")] * 3  # in these rows of each round it learns the odds that it had before the round (held_in)
 HEATS = {**dict.fromkeys((*ROUNDS[1], *ROUNDS[3]), HEAT), "shards": 1., "reenacted": reenact.HEAT, "shots": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
 
@@ -363,15 +365,20 @@ def collect(args, data, name, files, others, number, out, before):
     os.replace(scratch, out)
 
 
+def held_in(number, bot):
+    """The kinds of row in which a bot, given by its file, learns the odds that it had before the round. number: which of ROUNDS."""
+    return HELD[number - 1] or ("shards",) * ("with-Nexto" in bot.name)
+
+
 class Mixed:
     """Batches of rows from the shards and from practice, with the shares of a round. The rows of the shards come first."""
 
-    def __init__(self, plays, file, number, steps, device, seed=67):
+    def __init__(self, plays, file, number, held, steps, device, seed=67):
         import torch
         from every_play import tell, unfold
 
         self.plays, self.steps, self.device, self.rng = plays, steps, device, np.random.default_rng(seed)
-        shares, self.held = ROUNDS[number - 1], HELD[number - 1]
+        shares, self.held = ROUNDS[number - 1], held
         saved, people = np.load(file), np.load(LESSONS)
         rows = {kind: [saved[f"{what}_{kind}"] for what in ("seen", "move")] for kind in shares if f"move_{kind}" in saved}
         for kind, k in KINDS.items():
@@ -387,7 +394,7 @@ class Mixed:
         self.count = {kind: round((BATCH - plays.size) * shares[kind] / whole) for kind in rows}
         self.count[next(iter(rows))] += BATCH - plays.size - sum(self.count.values())
         self.decks = {kind: np.empty(0, np.int64) for kind in rows}
-        print("Practice rows in a batch: " + ", ".join(f"{n} of {len(rows[kind][1]):,} ({kind})" for kind, n in self.count.items()), flush=True)
+        print("Practice rows in a batch: " + ", ".join(f"{n} of {len(rows[kind][1]):,} ({kind})" for kind, n in self.count.items()) + f". Held: {', '.join(held) or 'none'}", flush=True)
 
     def draw(self, kind):
         while len(self.decks[kind]) < self.count[kind]:
@@ -426,13 +433,13 @@ def learn(args, data, before, file, number, steps, out):
     from same_training import falling
 
     saved = torch.load(before, map_location="cpu", weights_only=True)
-    plays = A.Lessons(shards_of(args, data, before), args.device)
+    plays, held = A.Lessons(shards_of(args, data, before), args.device), held_in(number, before)
     model = network_of(saved["average"])
     model.load_state_dict(saved["average"])
     about = {k: saved[k] for k in ("tanks", "shards") if k in saved}
-    Optimise(epochs=1, minibatch_size=BATCH, shards=Mixed(plays, file, number, steps, args.device), model=model, device=args.device, log_every=500,
+    Optimise(epochs=1, minibatch_size=BATCH, shards=Mixed(plays, file, number, held, steps, args.device), model=model, device=args.device, log_every=500,
              checkpoint_prefix=str(out).removesuffix("_1.pt"), label_version="v2", average=C.AVERAGE, mirror=True, muon=True,
-             lr=RATE * A.RATE, rate=falling(steps * BATCH), about=about, hold=bool(HELD[number - 1]))
+             lr=RATE * A.RATE, rate=falling(steps * BATCH), about=about, hold=bool(held))
 
 
 def main():

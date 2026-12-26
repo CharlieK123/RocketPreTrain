@@ -245,13 +245,15 @@ class TestPractice(unittest.TestCase):
                     yield ObservationBatch(x.split(OBJ_LENGTHS, 1), torch.full((len(x),), 7), torch.full((len(x), TOP), 7), torch.ones(len(x), TOP), *[None] * 5)
 
         kinds = "reenacted", "shots", "matches", "judged", *P.STARTS
-        for number, held in (1, []), (2, ["matches"]), (3, ["matches"]), (4, ["matches"]):
+        people, nexto = Path("checkpoint_v4_all-improvements_10-mean_4.pt"), Path("checkpoint_v4_all-improvements-with-Nexto_10-mean_4.pt")
+        for number, bot, held in ((1, people, ()), (1, nexto, ("shards",)), *((n, bot, ("shards", "matches")) for n in (2, 3, 4) for bot in (people, nexto))):
             shares = P.ROUNDS[number - 1]
+            self.assertEqual(P.held_in(number, bot), held)
             self.assertAlmostEqual(sum(shares.values()), 1)
             with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
                 np.savez(f"{tmp}/x.npz", **{f"{what}_{kind}": v for m, kind in enumerate(kinds) if kind in shares
                                             for what, v in (("seen", np.full((300, len(KEPT)), m, np.float16)), ("move", np.full(300, 1000 + m, np.int16)))})
-                batches = list(P.Mixed(Plays(), f"{tmp}/x.npz", number, 5, "cpu")(0))
+                batches = list(P.Mixed(Plays(), f"{tmp}/x.npz", number, held, 5, "cpu")(0))
             self.assertEqual(len(batches), 5)
             shards = round(P.BATCH * shares["shards"])
             for batch in batches:

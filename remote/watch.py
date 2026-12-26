@@ -176,13 +176,14 @@ def main():
         sys.exit("No two bots to play against each other.")
     print("The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and\n"
           "presses a button only once it is sure. No such word: it draws every move by chance.")
-    choice = "1"
+    choice, last = "1", 0
     while choice != "q":
-        number = choice.removesuffix("g").strip()
+        number = choice.removesuffix("g").strip() or str(last % len(pairs) + 1)  # Enter alone: the next one
         if number not in [str(i + 1) for i in range(len(pairs))]:
             print(f"Please type a number from 1 to {len(pairs)}, or q.")
         else:
-            a, b, _ = pairs[int(number) - 1]
+            last = int(number)
+            a, b, _ = pairs[last - 1]
             print("Loading...", flush=True)
             # A fresh process per match, because rlviser-py can open its window only once.
             r = subprocess.run([sys.executable, __file__, "--play", a, str(files[plain(a)]), b, str(files[plain(b)]),
@@ -194,7 +195,7 @@ def main():
             print(f"  {i:2d}  {a} (blue) vs {b} (orange){result and f'. In 256 games blue {result}'}")
         print(f"Add g, such as {len(pairs)}g, to make bots without such a word always play their most likely move.")
         try:
-            choice = input("Type a number and press Enter, or q to finish: ").strip().lower()
+            choice = input(f"Press Enter for match {last % len(pairs) + 1}, or type another number and press Enter, or q to finish: ").strip().lower()
         except EOFError:
             choice = "q"
         print()

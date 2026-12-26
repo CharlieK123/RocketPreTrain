@@ -33,17 +33,18 @@ def direction(place):
 
 
 class Light(nn.Module):
+    SIZE = 234 + 3 * len(GEOMETRY) + 3 * len(DIRECTIONS)  # numbers that features gives for a row
+
     def __init__(self, width=1024, action_space=279, unseen=UNSEEN):
         """unseen: the inputs that it gets zeros for, in training and in play."""
         super().__init__()
-        size = 234 + 3 * len(GEOMETRY) + 3 * len(DIRECTIONS)
         self.register_buffer("seen", torch.ones(234))
         self.seen[list(unseen)] = 0
-        self.register_buffer("mu", torch.zeros(size))
-        self.register_buffer("sd", torch.ones(size))
+        self.register_buffer("mu", torch.zeros(self.SIZE))
+        self.register_buffer("sd", torch.ones(self.SIZE))
         layers = []
         for i in range(3):
-            layers += [nn.Linear(width if i else size, width), nn.LayerNorm(width), nn.GELU()]
+            layers += [nn.Linear(width if i else self.SIZE, width), nn.LayerNorm(width), nn.GELU()]
         self.net = nn.Sequential(*layers, nn.Linear(width, action_space))
 
     def features(self, x):
@@ -70,7 +71,9 @@ def network_of(weights):
         from model.history import like
         return like(weights)
     if "net.0.weight" in weights:
-        return Light(len(weights["net.0.weight"]), len(weights["net.9.weight"]))
+        from model.quick import Quick
+        width, size = weights["net.0.weight"].shape
+        return (Quick if size == Quick.SIZE else Light)(width, len(weights["net.9.weight"]))
     from main import Model
     return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
                  fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9)

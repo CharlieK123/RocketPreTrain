@@ -95,6 +95,8 @@ jobs:
         run: python remote/test_smooth_rows.py
       - if: "!cancelled()"
         run: python remote/test_sight.py
+      - if: "!cancelled()"
+        run: python remote/speed.py --seconds 0 --device cpu
   practice:
     runs-on: windows-latest
     timeout-minutes: 60  # one of GitHub's machines can take three times as long as another

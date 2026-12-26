@@ -9,9 +9,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
 from bc_loader import PAD_XY, load_action_table
 from main import Model
-from model.light import network_of
+from model.light import Light, network_of
 from model.mirror import Mirror
-from model.sight import FAR, FAST, FIELD, FINE, SIZE, closer, roll_on, sights
+from model.quick import Quick
+from model.sight import FAR, FAST, FIELD, FINE, SIZE, Sight, closer, roll_on, sights
 
 SIZES = 26, 22, 9, 7, 170
 
@@ -138,6 +139,20 @@ class Network(unittest.TestCase):
         self.assertFalse(any("sight" in name for name in Model().state_dict()))
         self.assertEqual(sum(w.numel() for w in Model().parameters()), 7049755)
         self.assertIsNone(network_of(Model().state_dict()).encoder.sight)
+
+    def test_quick(self):
+        x, _, _ = rows()
+        light, quick = Light(64).scale_to(x), Quick(64, 90).scale_to(x)
+        torch.testing.assert_close(quick.features(x), Sight(fine=True).seen(x))  # as much as main.Model
+        self.assertEqual(sum(w.numel() for w in Quick().parameters()), 917783)
+        for net in light, quick:
+            net(*x.split(SIZES, 1)).logsumexp(1).sum().backward()
+            self.assertTrue(all(w.grad is not None for w in net.parameters()))
+            again = network_of(net.state_dict())
+            self.assertIs(type(again), type(net))
+            again.load_state_dict(net.state_dict())
+            with torch.no_grad():
+                torch.testing.assert_close(again(*x[:9].split(SIZES, 1)), net(*x[:9].split(SIZES, 1)))
 
 
 if __name__ == "__main__":

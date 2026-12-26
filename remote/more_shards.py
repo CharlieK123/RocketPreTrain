@@ -230,23 +230,31 @@ def who_plays(folders):
           f"{len(often):,} of them in 10 games or more, together {sum(often):,} times.", flush=True)
 
 
+def nexto_parts(collections=Path("data")):
+    """The biggest finished collection of nexto_bc.py: its parts, and for each move of its own table the number among our 279."""
+    from bc_loader import load_action_table
+
+    finished = [parts for source in collections.glob("nexto_exact*") if (parts := sorted((source / "train").glob("part_*")))
+                and all((part / "complete.json").is_file() for part in parts)]
+    if not finished:
+        return [], None
+    parts = max(finished, key=lambda parts: sum(len(np.load(part / "actions.npy", mmap_mode="r")) for part in parts))
+    same = np.abs(np.load(parts[0].parent.parent / "action_table.npy")[:, None] - load_action_table()).sum(-1) < 1e-6
+    if (same.sum(1) != 1).any():
+        raise ValueError("Some of Nexto's moves aren't among the 279 exactly once.")
+    return parts, same.argmax(1)
+
+
 def nexto_play(folder, collections=Path("data")):
     """The rows that the Nexto bot learned from (nexto_bc.py) as a prepared shard, its moves as numbers of our 279."""
-    from bc_loader import load_action_table
     from loader import OBJ_LENGTHS, SCHEMA, TARGET_DTYPE, PreparedShard, _manifest, _publish, _signature
 
     if folder.exists():
         return PreparedShard(folder, _manifest(folder)["rows"])
-    for source in sorted(collections.glob("nexto_exact*"), reverse=True):
-        parts = sorted((source / "train").glob("part_*"))
-        if parts and all((part / "complete.json").is_file() for part in parts):
-            break
-    else:
+    parts, move = nexto_parts(collections)
+    if not parts:
         return None
-    gap = np.abs(np.load(source / "action_table.npy")[:, None] - load_action_table()).sum(-1)
-    if gap.min(1).max() > 1e-6:
-        raise ValueError("Some of Nexto's moves are not among the 279.")
-    move, blocks = gap.argmin(1), []
+    blocks = []
     scratch = folder.with_name(folder.name + ".partial")
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
@@ -261,7 +269,7 @@ def nexto_play(folder, collections=Path("data")):
         blocks.append({"id": k, "rows": len(ids), **{f"{kind}_bytes": (scratch / f"{k:05d}.{kind}.npy").stat().st_size
                                                      for kind in ("obs", "targets")}})
     rows = sum(b["rows"] for b in blocks)
-    print(f"{rows:,} rows of Nexto's own play, from {source.name}", flush=True)
+    print(f"{rows:,} rows of Nexto's own play, from {parts[0].parent.parent.name}", flush=True)
     (scratch / "manifest.json").write_text(json.dumps({"schema": SCHEMA, "signature": _signature(), "obj_lengths": OBJ_LENGTHS,
                                                        "rows": rows, "blocks": blocks}, indent=2))
     _publish(scratch, folder)

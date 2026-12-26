@@ -1,4 +1,5 @@
 """Run all_improvements.py on a small copy of the PC: rows, kick-offs, both networks, matches, the viewer, and a job that was stopped."""
+import contextlib
 import os
 import platform
 import shutil
@@ -75,6 +76,42 @@ class TestLessons(unittest.TestCase):
         # An epoch that is longer than a pass goes on with the next one.
         self.assertEqual(len(list(A.lessons(Pass(), 9 * size)(0))), 9 * size)
 
+    def test_nexto(self):
+        """A quarter of every batch is Nexto's play: what it saw, the same move by its number in our table, and learned kick-offs too."""
+        import json
+        import all_improvements as A
+        from bc_loader import load_action_table
+        from every_play import KEPT, _signature
+
+        n, table = 5000, load_action_table()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            folder = Path("shard_00000")
+            folder.mkdir()
+            inputs = np.zeros((n, len(KEPT)), np.float16)
+            inputs[:, A.HIT], inputs[:, 20] = 1, 9
+            for name, values in {"inputs": inputs, "moves": np.full((n, 12), 5, np.int16), "odds": np.full((n, 12), 1 / 12, np.float16),
+                                 "plans": np.full((n, 2), 3, np.int8), "how_good": np.full(n, .8, np.float16)}.items():
+                np.save(folder / f"{name}.npy", values)
+            (folder / "manifest.json").write_text(json.dumps({"signature": _signature(), "rows": n}))
+            seen, did = collect_nexto(Path("data"), 1500)
+            plays = A.Lessons([folder], "cpu", 4000, nexto=True)
+            first, again, other = ([b for b in plays(k)] for k in (0, 0, 1))
+        people = A.BATCH - A.NEXTO
+        self.assertEqual([len(b.top1) - A.NEXTO for b in first], [people, people, people, n - 3 * people])
+        self.assertTrue(all((a.top1 == b.top1).all() for a, b in zip(first, again)))
+        self.assertFalse(all((a.top1 == b.top1).all() for a, b in zip(first, other)))
+        self.assertTrue(all((b.top1[:-A.NEXTO] == 5).all() for b in first))
+        x, move = (np.concatenate(v) for v in zip(*((np_cat(b.objects)[-A.NEXTO:], b.top1[-A.NEXTO:].numpy()) for b in first)))
+        self.assertTrue(all((b.topk_probs[-A.NEXTO:, 0] == 1).all() and (b.topk_probs[-A.NEXTO:, 1:] == 0).all() for b in first))
+        self.assertTrue((x[:, [6, 7, 8, 57, 58, 60, 61, 62, 63]] == 0).all())
+        hit = x[:, A.HIT] > .5
+        self.assertTrue(.02 < 1 - hit.mean() < .9)
+        shown = [*range(6), *range(9, 57), *range(64, 234)]
+        for row, m in zip(x[hit][:200], move[hit]):
+            same = np.abs(seen[:, shown] - row[shown]).max(1) < 2e-3
+            self.assertTrue(same.any() and (did[same] == table[m]).all(1).any())
+        self.assertGreater((table[move[~hit], 0] > .99).mean(), .6)  # the learned kick-offs, not Nexto's random ones
+
 
 def np_cat(objects):
     import torch
@@ -130,6 +167,34 @@ class TestTanks(unittest.TestCase):
         told, there = errand.tell(x, tank), errand.tell(turned, mirror.pad[tank])
         self.assertTrue(torch.allclose(there[:, 7], told[:, 7], atol=1e-3))
         self.assertTrue(torch.allclose(there[:, 6], -told[:, 6], atol=1e-3))
+
+
+def collect_nexto(folder, n):
+    """Two parts of live rows as nexto_bc.py keeps them, the moves drawn at random from Nexto's table in another order. Returns what was seen and done."""
+    from nexto_bc import Match
+    from rlgym.rocket_league.action_parsers import LookupTableAction
+
+    rng, match, x = np.random.default_rng(3), Match(), []
+    table = rng.permutation(np.array(LookupTableAction.make_lookup_table(), np.float32))
+    move = rng.integers(0, 90, (n, 2))
+    match.new_game()
+    for step in range(n):
+        x.append(match.observation())
+        if step == 100:  # nobody would hit the ball, so it falls on a car
+            ball = match.engine._arena.ball.get_state()
+            ball.pos = match.engine._arena.get_cars()[0].get_state().pos
+            match.engine._arena.ball.set_state(ball)
+        match.step(table[move[step]])
+    match.close()
+    x = np.array(x, np.float16)
+    for k in range(2):
+        part = folder / f"nexto_exact_v3/train/part_{k:04d}"
+        part.mkdir(parents=True)
+        np.save(part / "obs.npy", x[:, k])
+        np.save(part / "actions.npy", move[:, k].astype(np.uint8))
+        (part / "complete.json").write_text("{}")
+    np.save(folder / "nexto_exact_v3/action_table.npy", table)
+    return np.concatenate([x[:, 0], x[:, 1]]).astype(np.float32), table[move.T.ravel()]
 
 
 class SmallPC:
@@ -261,17 +326,20 @@ class TestAllImprovements(unittest.TestCase):
             self.assertNotIn("=== Matches", pc.run("--scores"))
             self.assertEqual(pc.files(), after)
 
-            out = pc.run("--fix", "dribbles")  # a change on trial leaves the bot without it alone, and meets it
+            self.assertIn("rows that the Nexto bot learned from are missing", pc.run("--nexto", code=1))
+            collect_nexto(pc.root / "data", 300)
+            out = pc.run("--nexto")  # a change on trial leaves the bot without it alone, and meets it
+            self.assertIn("600 rows of Nexto's own play", out)
             self.assertIn("4 of 4 quarters", out)
-            self.assertEqual(pc.trained(), ["2-mean_4.pt", "dribbles_2-mean_4.pt"])
-            fixed = NEW.replace(" improvements ", " improvements dribbles ")
+            self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
+            fixed = NEW.replace(" improvements ", " improvements with Nexto ")
             self.assertIn(f"3  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
             files = pc.files()
             self.assertEqual({k: files[k] for k in after}, after)
             second = pc.inner / "checkpoint_v4_all-improvements-flicks_2-mean_4.pt"
-            shutil.copy(pc.inner / "checkpoint_v4_all-improvements-dribbles_2-mean_4.pt", second)
-            out = pc.run("--fix", "flicks", "--before", "dribbles")  # the next one can meet the bot of the change before it
-            self.assertIn(f"3  {fixed.replace('dribbles', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
+            shutil.copy(pc.inner / "checkpoint_v4_all-improvements-with-Nexto_2-mean_4.pt", second)
+            out = pc.run("--fix", "flicks", "--before", "with Nexto")  # the next one can meet the bot of the change before it
+            self.assertIn(f"3  {fixed.replace('with Nexto', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
             second.unlink()
             after = files
 

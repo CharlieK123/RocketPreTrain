@@ -9,12 +9,16 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279):
+    def __init__(self, action_space=279, sight=False, fine=False):
+        """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
+        fine: with sight, also both cars and the ball magnified."""
         super().__init__()
 
         self.encoder = EntityEncoder(
             dim=256,
-            hidden_size=256
+            hidden_size=256,
+            sight=sight,
+            fine=fine
         )
 
         self.transformer = Transformer(
@@ -28,6 +32,11 @@ class Model(nn.Module):
             drop=0.0
         )
 
+    def scale_to(self, rows):
+        """Mean and spread of all it sees, from some training rows [n, 234]."""
+        self.encoder.sight.scale_to(rows)
+        return self
+
     def forward(self, *objects):
         x = self.encoder(*objects)
         return self.transformer(x)
@@ -38,10 +47,12 @@ def main():
     p.add_argument("--idm", choices=("v2", "v4"), default="v4")
     p.add_argument("--epochs", type=int, default=7)
     p.add_argument("--prepare-only", action="store_true")
+    p.add_argument("--data", default="data")
     a = p.parse_args()
     if a.epochs < 1:
         p.error("--epochs must be positive")
-    prefix = "checkpoint_v4" if a.idm == "v4" else "checkpoint_v2_new"
+    # Runs before the orientation fix are checkpoint_v4_* and checkpoint_v2_new_*.
+    prefix = f"checkpoint_{a.idm}_orientfix"
 
     if not torch.cuda.is_available() and not a.prepare_only:
         raise RuntimeError("CUDA is unavailable")
@@ -61,8 +72,10 @@ def main():
         assert model(*dummy).shape == (2, 279)
 
     # Same ten shards and identical prepared observations as the V2 experiment.
-    b2 = BackblazeLoader(root="data")
+    b2 = BackblazeLoader(root=a.data)
     if a.idm == "v4":
+        # V4 labels overlay the V2-prepared observations, so those must exist first.
+        b2.prepare_shards(rank="gc", indices=range(10), workers=4)
         shards = b2.prepare_v4_shards(rank="gc", indices=range(10), workers=2)
     else:
         shards = b2.prepare_shards(rank="gc", indices=range(10), workers=4)

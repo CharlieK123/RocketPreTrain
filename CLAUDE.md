@@ -8,6 +8,7 @@ Build a strong 1v1 Rocket League agent: use behavioural cloning (BC) to initiali
 ## Latest finding — 24 Dec 2026
 - exact Nexto labels + native 90-action set + live observations: 5M training and 250k validation perspective rows, collected successfully. Epoch 1 qualitatively dominated earlier IDM-labelled BC bots despite much less training exposure. Epoch 3 checkpoint has been requested for viewing; no E3 performance numbers supplied. This is not a controlled win-rate measurement or proof of the IDM as sole cause.
 - Prior V2/V4 human replay policies were weak in closed loop even after 7 epochs on ~38.8M perspective rows. V4 higher top1 agreement did not translate into an observed gameplay improvement.
+- **Confirmed 24 Dec 2026:** all V2/V4 human BC runs were trained with car pitch and roll flipped. Fixed in `bc_loader.fix_orientation`. V4 retrained for 1 epoch on the fixed data beat the old V4 epoch 1 in 29 of 32 simulated games, but still lost 24 of 32 to exact Nexto BC epoch 1. See CURRENT_STATE.
 - Do **not** launch a bigger IDM training or relabel the full dataset before controlled ablations. Test exact Nexto targets mapped to 279 actions, audit replay/sim feature parity, then compare exact vs inferred labels on matched states. Preserve the strong exact baseline.
 
 ## Non-negotiable invariants
@@ -25,7 +26,7 @@ Build a strong 1v1 Rocket League agent: use behavioural cloning (BC) to initiali
 - `nexto_bc.py`: exact Nexto collector/trainer/renderer; see `NEXTO_BASELINE.md`, `test_nexto_bc.py`.
 - Sibling repos: [RocketIDM](https://github.com/CharlieK123/RocketIDM) (IDM source, simulation adapter), [RocketBC](https://github.com/CharlieK123/RocketBC) (legacy visualiser and IDM rollout tools).
 - Local Windows project paths and commands: [Operations](docs/handoff/OPERATIONS.md). B2 object names and raw schema: [Dataset](docs/handoff/DATASET.md).
-- [Architecture](docs/handoff/ARCHITECTURE.md), [IDM history](docs/handoff/IDM_HISTORY.md), [Experiments](docs/handoff/EXPERIMENTS.md), [Evidence index](docs/handoff/EVIDENCE.md).
+- [Architecture](docs/handoff/ARCHITECTURE.md), [IDM history](docs/handoff/IDM_HISTORY.md), [Experiments](docs/handoff/EXPERIMENTS.md), [Evidence index](docs/handoff/EVIDENCE.md), [The move into RLGym](docs/handoff/RLGYM.md).
 
 ## Handover workflow
 1. Read current code and actual local manifests/logs (do not assume every historical path is present). Reconcile documentation with source/checkpoint artifact versions.

@@ -1,6 +1,8 @@
 import torch
 import torch.nn as nn
 
+from model.sight import FINE, SIZE, Sight
+
 
 class MLP(nn.Module):
     def __init__(self, input_size, hidden_size, output_size, drop=0.0):
@@ -57,16 +59,29 @@ class MultiHeadAttPool(nn.Module):
 
 
 class EntityEncoder(nn.Module):
-    def __init__(self, dim, hidden_size):
+    def __init__(self, dim, hidden_size, sight=False, fine=False):
+        """sight: every input comes with mean 0 and spread 1, and the fourth token, whose own seven inputs are mostly
+        clock and score, also gets what model/sight.py works out.
+        fine: with sight, both cars and the ball bring their places and speeds once more, magnified."""
         super().__init__()
 
-        self.self_encoder = MLP(26, hidden_size, dim)
-        self.opp_encoder = MLP(22, hidden_size, dim)
-        self.ball_encoder = MLP(9, hidden_size, dim)
-        self.env_encoder = MLP(7, hidden_size, dim)
+        self.sight = Sight(fine) if sight else None
+        own, other, ball = FINE if sight and fine else (0, 0, 0)
+
+        self.self_encoder = MLP(26 + own, hidden_size, dim)
+        self.opp_encoder = MLP(22 + other, hidden_size, dim)
+        self.ball_encoder = MLP(9 + ball, hidden_size, dim)
+        self.env_encoder = MLP(7 + (SIZE if sight else 0), hidden_size, dim)
         self.boost_encoder = MLP(170, hidden_size, dim)
 
     def forward(self, self_vec, opp_vec, ball_vec, env_vec, boost_vec):
+        if self.sight:
+            x = self.sight(torch.cat((self_vec, opp_vec, ball_vec, env_vec, boost_vec), -1))
+            self_vec, opp_vec, ball_vec, env_vec, boost_vec, more, *closer = x.split((26, 22, 9, 7, 170, SIZE, *(FINE if self.sight.fine else ())), -1)
+            env_vec = torch.cat((env_vec, more), -1)
+            if closer:
+                self_vec, opp_vec, ball_vec = (torch.cat(pair, -1) for pair in zip((self_vec, opp_vec, ball_vec), closer))
+
         x = torch.stack((
             self.self_encoder(self_vec),
             self.opp_encoder(opp_vec),

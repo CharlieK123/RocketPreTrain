@@ -1,5 +1,19 @@
 {
-  "id": "001-orientation",
-  "about": "Check whether car pitch/roll is flipped in one raw replay shard (read-only)",
-  "command": ["remote/check_orientation.py"]
+  "id": "030-big-run",
+  "about": "The big run: one bot learns from 109 shards, with Nexto's own play in a quarter of every batch. First about 45 minutes in which more of that play is made, if the last job hasn't finished it, then about 8 hours of training, in as many sittings as you like. Close both windows whenever you want: the next double-click goes on, at most half an hour further back. At the very end the viewer opens",
+  "command": [
+    "remote/in_turn.py",
+    "remote/plain_nexto.py",
+    "remote/all_improvements.py --all --nexto --plain --before with-Nexto"
+  ],
+  "beside": {
+    "id": "030-big-run-scores",
+    "about": "Matches while the bot learns: first the ten-shard bot against the real Nexto, then the new bot after each of its five passes. The first of those come after about two hours. Please leave this window open",
+    "command": [
+      "remote/in_turn.py",
+      "remote/real_nexto.py --scores --workers 3 --fix with-Nexto",
+      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain --all"
+    ]
+  }
 }

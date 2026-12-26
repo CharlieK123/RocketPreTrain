@@ -1,11 +1,11 @@
-name: launcher
+name: tests
 on:
   push:
-    paths: [run_claude.bat, .gitattributes, remote/runner.py, remote/test_runner.py, .github/workflows/launcher.yml]
+    paths: ["**.py", "**.bat", "**.csv", .gitattributes, .github/workflows/launcher.yml]
 permissions:
   contents: read
 jobs:
-  windows:
+  launcher:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -14,3 +14,134 @@ jobs:
         with:
           python-version: "3.12"
       - run: python remote/test_runner.py
+  pipeline:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python -m unittest -v test_loader test_orientation test_nexto_bc test_compare_bots test_timing_repair test_mirror test_rlgym_env
+      - if: "!cancelled()"
+        run: python remote/test_retrain.py
+  copies:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_clean_shards.py
+      - run: python -X faulthandler remote/test_muon.py
+  more:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_errand.py
+      - run: python remote/test_touch.py
+      - run: python remote/test_more_shards.py
+  shards:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy<2" torch zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_get_shards.py
+        env:
+          REAL_BACKBLAZE: 1
+      - run: python remote/test_get_shards.py --speed 5
+  rows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy<2" torch zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_prepare_shards.py
+  improvements:
+    runs-on: windows-latest
+    timeout-minutes: 60  # one of GitHub's machines can take three times as long as another
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1 rlviser-py
+      - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
+        shell: bash
+      - run: python remote/test_plain_nexto.py
+      - run: python remote/test_all_improvements.py
+      - if: "!cancelled()"
+        run: python remote/test_learned_kick_offs.py
+      - if: "!cancelled()"
+        run: python remote/test_flips.py
+      - if: "!cancelled()"
+        run: python remote/test_on_time.py
+      - if: "!cancelled()"
+        run: python remote/test_smooth_rows.py
+      - if: "!cancelled()"
+        run: python remote/test_sight.py
+  practice:
+    runs-on: windows-latest
+    timeout-minutes: 60  # one of GitHub's machines can take three times as long as another
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1 rlviser-py
+      - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
+        shell: bash
+      - run: python remote/test_reenact.py
+      - run: python remote/test_shooting.py
+      - run: python remote/test_judged.py
+      - run: python remote/test_practice.py
+  same:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_same_training.py
+  decision:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_decision_transformer.py
+  viewer:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1 rlviser-py
+      - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
+        shell: bash
+      - run: python remote/test_watch.py
+      - run: python remote/test_real_nexto.py
+      - run: python remote/test_equal_training.py
+      - run: python remote/test_train_on.py

@@ -1,0 +1,49 @@
+# From our matches into RLGym (26 Dec 2026)
+
+Asked by Charlie before the big run: are the inputs the same once PPO runs inside RocketSim and RLGym, and what does the move cost? No PPO or self-play was run.
+
+## Same inputs, moves and timing
+
+- `rlgym_env.make_env()` builds an `rlgym.api.RLGym` environment. Beside `nexto_bc.Match`, where every bot was scored, all 234 inputs were the same to the last bit in 176,000 rows, with goals, overtime, finished games and demolished cars (rocketsim 2.2.1, rlgym-api 2.0.0, rlgym-rocket-league 2.0.1, Linux). `test_rlgym_env.py` repeats it with 12,000 rows and with a whole bot, on Windows too.
+- `remote/rlgym_check.py`: the same with the newest bot on the PC. Run there on 26 Dec with the trained bot `checkpoint_v4_all-improvements-with-Nexto_10-mean_4.pt`, boost plan and drawn moves included (`results/029-prepare-shards.txt` on `claude/pc-results`, code `d3f1b89`): 18,000 of 18,000 rows and 18,000 of 18,000 moves the same to the last bit, with 17 goals, 2 finished games, 3,028 rows in overtime and 90 with a demolished car. The two simulators drifted apart once.
+- RocketSim isn't repeatable on Windows: two `Match`es with the same start and moves drift apart in 9 of 150 kick-offs, two environments in 9, one of each in 9 (first difference up to 0.01). On Linux none did.
+
+## What an environment for this bot has to do
+
+`rlgym_env.py` gets pads, the hit input, timing and the 279 moves right, `clean_shards.picking` hides, plans and draws. Goals lost per 5 minutes if it is forgotten, two lab bots (0.85M weights) against themselves, 480 to 1,440 minutes a line:
+
+| Forgotten | Goals lost (standard error) | Score |
+| --- | --- | --- |
+| own turning (inputs 6 to 8) not hidden | 6.7 (0.3) | 137-784 |
+| moves drawn from the plain odds instead of the squared ones | 4.2 (0.3) | 206-610 |
+| "the ball has been hit" (59) always 0 | 3.4 (0.3) | 210-540 |
+| clock, overtime, scores, kick-off (57, 58, 60 to 63) not hidden | 2.8 (0.3) | 254-525 |
+| no boost plan | 1.2 (0.2) | 639-863 |
+| always the likeliest move | 0.5 (0.3) | 355-400 |
+| pad timers in the simulator's order | 0.4 (0.2) | 715-796 |
+| pads always shown as ready | 0.1 (0.2) | 781-809 |
+| the plan's luck drawn anew every move | -0.1 (0.2) | 761-741 |
+| every move one tick late (RLGym's `rlbot_delay=True`) | -0.4 (0.2) | 1,174-1,068 |
+| nothing, to show the noise | -0.2 (0.2) | 769-734 |
+
+PPO also has to
+- use the odds that the move was drawn from (the network's logits times 2) for its log-probabilities,
+- keep each row as the bot saw it, with the drawn tank in inputs 6 and 7. The luck of the draw lasts up to 3 seconds, so it can't be drawn again from the row,
+- leave the inputs alone: `standardize_obs=False`, as in RLGym's own guide.
+
+## Rows from replays against rows from RLGym
+
+1,615,611 rows of games between two lab bots in the simulator, stored twice: as RLGym sees them, and as a replay holds them (car bodies 6.3 ticks old on average, ball 3.5, uneven), the latter through `fix_orientation`, `fast_rows`, `smooth_rows` and `unfold`, with the move that was in force at the car body's time as label. Two trainings of each kind (0.85M weights, 4,650 steps of 1,024 rows), 480 minutes per pair, network alone at temperature 0.5.
+
+| Match | Score | Goals per 5 minutes (standard error) |
+| --- | --- | --- |
+| RLGym rows against replay rows, four pairs | 1,591-1,269 | +0.84 (0.15) |
+| replay rows, the last 750 steps on RLGym rows, against replay rows only | 801-716 | +0.44 (0.21) |
+| the same against RLGym rows only | 691-828 | -0.71 (0.21) |
+| replay rows with RLGym's exact flags (16 to 19, 42 to 45) and pad timers, against plain replay rows | 622-850 | -1.19 (0.20) |
+
+So this cost comes from learning on replays, is part of every score so far, and isn't added by RLGym. Exact flags on late bodies are worse than flags worked out from those bodies, as the PC does it.
+
+Physics against 130 public 1v1 games (medians, in brackets the same test on simulated games recorded like replays): ball after 2 s of flight 1.3 units off (0), its speed after a touch on the ground 7 to 9 off a change of 640 to 790 (6 to 7), in the air 9 to 15 (2 to 25), a car after 1 s of recorded controls 17.5 units off 1,400 (8 to 9).
+
+Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, PPO itself.

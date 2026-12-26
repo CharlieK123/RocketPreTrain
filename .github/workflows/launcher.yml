@@ -74,7 +74,7 @@ jobs:
       - run: python remote/test_prepare_shards.py
   improvements:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # one of GitHub's machines can take three times as long as another
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -97,7 +97,7 @@ jobs:
         run: python remote/test_sight.py
   practice:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # one of GitHub's machines can take three times as long as another
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

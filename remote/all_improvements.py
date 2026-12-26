@@ -284,6 +284,18 @@ def train(args, data, prefix, paths):
             paths[n - 1].unlink()
 
 
+def fetch(paths):
+    """A bot that has learned more elsewhere, such as on Colab, comes back through this PC's Downloads folder."""
+    for path in reversed(paths):
+        if path.exists():
+            return
+        if (there := Path.home() / "Downloads" / path.name).is_file():
+            print(f"{path.name} from the Downloads folder is further than what is here, so this goes on from it.", flush=True)
+            shutil.copyfile(there, path.with_suffix(".part"))
+            path.with_suffix(".part").replace(path)
+            return
+
+
 def show_life(file):
     """Touch a file every few seconds for as long as this program runs, for the second window."""
     def beat():
@@ -362,7 +374,10 @@ def main():
     if args.scores:
         import compare_bots
         results = []
-        for path in paths[PIECES - 1::PIECES]:  # after each pass, and without --all only at the end
+        for n in range(PIECES, len(paths) + 1, PIECES):  # after each pass, and without --all only at the end
+            path = paths[n - 1]
+            if not path.exists() and any(later.exists() for later in paths[n:]):
+                continue  # it learned that pass elsewhere
             wait_for(path, alive)
             new = title(path, name)
             files[new] = path
@@ -374,6 +389,7 @@ def main():
         return
 
     show_life(alive)
+    fetch(paths)
     if not paths[-1].exists():
         if args.all and args.nexto and args.more:
             subprocess.run([sys.executable, str(HERE / "more_nexto.py"), "--rows", str(args.more)], check=True)

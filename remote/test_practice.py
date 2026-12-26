@@ -374,8 +374,6 @@ class TestPractice(unittest.TestCase):
             judged = [torch.load(pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-judged-{n}_1.pt", weights_only=True)["average"][name] for n in (2, 3)]
             self.assertTrue(all(torch.isfinite(v).all() for v in judged))
             self.assertTrue(0 < float((judged[0] - later[0]["average"][name]).norm()) < 2 * float((judged[1] - later[0]["average"][name]).norm()))
-            steps = [f"{one}{COOL}" for one in (NEW, f"{NEW} practised", f"{NEW} practised 2 times, judged", f"{new}, judged")]
-            self.assertEqual(played(pc.run("--judged", "--scores")), [(steps[-1], NEXTO + COOL), (steps[-1], NEW + COOL), *((one, REAL) for one in steps)])
 
 
 if __name__ == "__main__":

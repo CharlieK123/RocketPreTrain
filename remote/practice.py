@@ -489,8 +489,6 @@ def main():
     names = [f"{name} practised{f' {n} times' if n > 1 else ''}{', judged' if kind == 'judged' else ''}" for n, kind in enumerate(kinds, 1)]
     alive = home / "practice.alive"
     bouts = [(nexto + C.COOL, names[-1] + C.COOL), (name + C.COOL, names[-1] + C.COOL)]
-    if args.judged:  # against the real Nexto: before the practice, and after each round
-        bouts += [(C.REAL, one + C.COOL) for one in (name, *names)]
 
     if args.scores:
         import compare_bots

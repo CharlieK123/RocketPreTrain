@@ -303,7 +303,7 @@ class SmallPC:
 
     def run(self, *more, code=0):
         job = self.start(*more)
-        out = job.communicate("q\n", timeout=900)[0]
+        out = job.communicate("q\n", timeout=1800)[0]  # three minutes on most of GitHub's machines, more than 15 on its slowest
         print(out)
         if job.returncode != code:
             raise AssertionError(f"{more} ended with {job.returncode} instead of {code}")

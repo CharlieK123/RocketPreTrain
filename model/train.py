@@ -51,6 +51,8 @@ def Optimise(
     that it had before this training, not the move of the row. That keeps the rest of its play as it was. Every batch
     needs heat, held and weight.
     """
+    if hold and go_on:
+        raise ValueError("hold is for a new training, not for one that goes on")
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
 

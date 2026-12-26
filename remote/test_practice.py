@@ -240,28 +240,24 @@ class TestPractice(unittest.TestCase):
                 for _ in range(2):
                     yield ObservationBatch(x.split(OBJ_LENGTHS, 1), torch.full((len(x),), 7), torch.full((len(x), TOP), 7), torch.ones(len(x), TOP), *[None] * 5)
 
-        def rows(k, n):
-            return {f"{what}_{kind}": v for m, kind in enumerate(("matches", "reenacted", *P.STARTS))
-                    for what, v in (("seen", np.full((n, len(KEPT)), m, np.float16)), ("move", np.full(n, 1000 * k + m, np.int16)))}
-
-        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
-            for k in 1, 2:
-                np.savez(f"{tmp}/{k}.npz", **rows(k, 300))
-            batches = list(P.Mixed(Plays(), [Path(f"{tmp}/{k}.npz") for k in (1, 2)], 5, "cpu")(0))
-        self.assertEqual(len(batches), 5)
-        shards = round(P.BATCH * P.SHARES["shards"])
-        for batch in batches:
-            sizes = {len(v) for v in (*batch.objects, batch.top1, batch.topk_ids, batch.topk_probs, batch.heat, batch.held, batch.weight)}
-            self.assertEqual(sizes, {P.BATCH})
-            self.assertTrue((batch.top1[:shards] == 7).all() and batch.held[:shards].all() and (batch.heat[:shards] == 1).all())
-            self.assertEqual((batch.weight == 0).nonzero()[:, 0].tolist(), list(range(shards // 4)))
-            move, held, heat = (v[shards:].flatten() for v in (batch.top1, batch.held, batch.heat))
-            matches, reenacted = move == 2000, move == 2001
-            self.assertTrue(held[matches].all() and (heat[matches] == .5).all())
-            self.assertFalse(held[~matches].any())
-            self.assertTrue((heat[reenacted] == .8).all())
-            self.assertAlmostEqual(float(reenacted.sum()) / P.BATCH, P.SHARES["reenacted"], delta=.01)
-            self.assertAlmostEqual(float(matches.sum()) / P.BATCH, P.SHARES["matches"], delta=.01)
+        kinds = "reenacted", "matches", *P.STARTS
+        for number, shares, held, heat in (1, P.ROUNDS[0], [], .8), (2, P.ROUNDS[1], ["matches"], .5):
+            self.assertAlmostEqual(sum(shares.values()), 1)
+            with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+                np.savez(f"{tmp}/x.npz", **{f"{what}_{kind}": v for m, kind in enumerate(kinds) if kind in shares
+                                            for what, v in (("seen", np.full((300, len(KEPT)), m, np.float16)), ("move", np.full(300, 1000 + m, np.int16)))})
+                batches = list(P.Mixed(Plays(), f"{tmp}/x.npz", number, 5, "cpu")(0))
+            self.assertEqual(len(batches), 5)
+            shards = round(P.BATCH * shares["shards"])
+            for batch in batches:
+                self.assertEqual({len(v) for v in (*batch.objects, batch.top1, batch.topk_ids, batch.topk_probs, batch.heat, batch.held, batch.weight)}, {P.BATCH})
+                self.assertTrue((batch.top1[:shards] == 7).all() and (batch.heat[:shards] == 1).all() and (batch.heat[shards:] == heat).all())
+                self.assertTrue((batch.held[:shards] == bool(held)).all())
+                self.assertEqual((batch.weight == 0).nonzero()[:, 0].tolist(), list(range(shards // 4)))
+                for m, kind in enumerate(kinds):
+                    these = batch.top1 == 1000 + m
+                    self.assertAlmostEqual(float(these.sum()) / P.BATCH, shares.get(kind, 0), delta=.01)
+                    self.assertTrue((batch.held[these] == (kind in held)).all())
 
     def test_whole_job(self):
         import torch
@@ -283,7 +279,9 @@ class TestPractice(unittest.TestCase):
             out = pc.run()
             self.assertNotIn("=== Round 1", out)
             self.assertIn("=== Round 2: a short training, 8 steps", out)
-            self.assertRegex(out, r"Practice rows in a batch: 5\d\d of 100 \(reenacted\), \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
+            self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
+            self.assertIn("goes on from its own dribbles", out)
+            self.assertNotIn("drives moments", out)
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)

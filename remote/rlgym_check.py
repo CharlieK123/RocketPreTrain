@@ -6,6 +6,11 @@ must be the same to the last bit, and so must both moves, the boost plan include
 start close to their end. After a demolition both start again from a kick-off, because the simulator draws by itself where
 the car comes back.
 
+On Windows the simulator isn't repeatable: two arenas with the same start and the same moves drift apart after about one
+kick-off in 17, two Matches as often as two environments or one of each (150 kick-offs of each pair on GitHub's Windows
+machines, never on Linux). The first difference is up to 0.01. When that happens, the inputs that Match's own code makes of
+the environment's state still have to be the same to the last bit, and both start again from a kick-off.
+
     python remote/rlgym_check.py                       the newest bot of all_improvements.py
     python remote/rlgym_check.py --bot checkpoint.pt
 """
@@ -19,15 +24,19 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 SHORT = 5.  # seconds on the clock of a game that starts close to its end
+DRIFTS = 1 / 300  # of the decisions, five times what Windows has by itself. Another timing or physics would drift at once
 
 
 def side_by_side(players, table, decisions, seed):
-    """players: for the match and for the environment two functions each, from a row [1, 234] to controls [1, 8]. Returns counts."""
+    """players: for the match and for the environment two functions each, from a row [1, 234] to controls [1, 8]. Returns counts.
+
+    "drifted": decisions at which the two simulators were no longer the same. Their rows count as same if both codes make
+    the same ones of the environment's state."""
     from nexto_bc import AGENTS, Match
     from rlgym_env import make_env
 
     number = {move.tobytes(): i for i, move in enumerate(np.asarray(table, np.float32) + 0)}
-    c = dict.fromkeys(("rows", "same rows", "moves", "same moves", "goals", "games", "rows in overtime", "rows with a demolished car"), 0)
+    c = dict.fromkeys(("rows", "same rows", "moves", "same moves", "goals", "games", "rows in overtime", "rows with a demolished car", "drifted"), 0)
     match, kick_off = None, seed * 10 ** 6
     for step in range(decisions):
         if match is None:
@@ -40,6 +49,11 @@ def side_by_side(players, table, decisions, seed):
                 match.remaining = env.shared_info["board"]["remaining"] = SHORT
                 rows = env.obs_builder.build_obs(AGENTS, env.state, env.shared_info)
         one, two = match.observation(), np.stack([rows[agent] for agent in AGENTS])
+        drifted = (one.view(np.uint32) != two.view(np.uint32)).any()
+        if drifted:
+            match.state = env.state
+            one = match.observation()
+        c["drifted"] += int(drifted)
         c["rows"] += 2
         c["same rows"] += int((one.view(np.uint32) == two.view(np.uint32)).all(1).sum())
         c["rows in overtime"] += 2 * int(two[0, 58] > 0)
@@ -60,10 +74,14 @@ def side_by_side(players, table, decisions, seed):
                 random.seed(kick_off)
             rows = env.reset()
         now = [car.is_demoed for car in env.state.cars.values()]
-        if any(before and not after for before, after in zip(demolished, now)):
+        if drifted or any(before and not after for before, after in zip(demolished, now)):
             match = None
         demolished = now
     return c
+
+
+def same(c):
+    return c["same rows"] == c["rows"] and c["same moves"] == c["moves"] and c["drifted"] <= 2 + DRIFTS * c["rows"] / 2
 
 
 def whole_bot(path, seed, device="cpu"):
@@ -93,7 +111,7 @@ def main():
     c = side_by_side(*whole_bot(args.bot, 67), args.decisions, 67)
     for what, count in c.items():
         print(f"  {what:28s} {count:,}")
-    if c["same rows"] < c["rows"] or c["same moves"] < c["moves"]:
+    if not same(c):
         sys.exit("STOPPED: the environment isn't the same as the matches. Don't train in it.")
     print("Every input and every move is the same, to the last bit.")
 

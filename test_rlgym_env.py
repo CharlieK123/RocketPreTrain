@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -10,7 +11,8 @@ import torch
 sys.path.append(str(Path(__file__).resolve().parent / "remote"))
 from bc_loader import PAD_XY, load_action_table
 from model.observation import ObservationBuilder
-from rlgym_check import side_by_side, whole_bot
+import rlgym_env
+from rlgym_check import same, side_by_side, whole_bot
 from rlgym_env import make_env, pad_order
 
 TABLE = load_action_table()
@@ -31,10 +33,17 @@ def chaser(seed):
 class RLGymEnv(unittest.TestCase):
     def test_same_rows(self):
         c = side_by_side([[chaser(1), chaser(2)] for _ in range(2)], TABLE, 6000, 1)
-        self.assertEqual(c["same rows"], c["rows"], c)
-        self.assertEqual(c["same moves"], c["moves"], c)
+        print(c)
+        self.assertTrue(same(c), c)
         self.assertGreater(c["goals"], 0, c)
         self.assertGreater(c["rows in overtime"], 0, c)
+
+    def test_one_tick_late_is_noticed(self):
+        """RLGym's engine holds every move back by a tick unless it is told not to."""
+        engine = rlgym_env.RocketSimEngine
+        with mock.patch.object(rlgym_env, "RocketSimEngine", lambda rlbot_delay: engine()):
+            c = side_by_side([[chaser(1), chaser(2)] for _ in range(2)], TABLE, 200, 1)
+        self.assertFalse(same(c), c)
 
     def test_a_demolished_car(self):
         """Its row, and what the other one sees of it, in the match and in the environment."""
@@ -63,8 +72,7 @@ class RLGymEnv(unittest.TestCase):
             torch.save({"model": Model(sight=True, fine=True).state_dict(), "tanks": ErrandNet().state_dict()}, path)
             players, table = whole_bot(path, 5)
             c = side_by_side(players, table, 300, 5)
-        self.assertEqual(c["same rows"], c["rows"], c)
-        self.assertEqual(c["same moves"], c["moves"], c)
+        self.assertTrue(same(c), c)
 
     def test_pads(self):
         """The simulator has four pads in another order than the rows, and RLGym's list one that is 2 units off, which the builder refuses."""

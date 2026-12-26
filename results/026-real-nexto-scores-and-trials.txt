@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f32478a889b5c5a2fd077f399a73636495e7cd80
-seconds: 3692
+seconds: 4349
 
 
 ##### Job 1 of 5: remote/real_nexto.py --scores --workers 6
@@ -372,3 +372,30 @@ It takes about 35 minutes, then the viewer opens by itself.
 
 === Kick-offs: the run-ups that win the ball drive against each other in the simulator
 9,874,666 best plays from 10 shards.
+5,000,000 rows of Nexto's own play, 512 in every batch of 2,048. It sees each about 1.9 times.
+
+=== Full boost tanks: a small network learns when people go for one
+  learned from these shards: loss 0.302 in games it hasn't seen, tells a trip from no trip 91.6% of the time (chance 50%)
+  learned from public games: loss 0.337 in games it hasn't seen, tells a trip from no trip 90.3% of the time (chance 50%)
+
+=== Short training test
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmp7rbumt_0\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6012 | Acc: 1.96% | 27,535 samples/s
+Epoch 1 | Step 40 | Loss: 5.5195 | Acc: 7.37% | 27,521 samples/s
+Saved ~\AppData\Local\Temp\tmp7rbumt_0\try_1.pt
+
+=== Training: all improvements, 18,948 steps of 2,048 rows, about 36 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.7206 | Acc: 20.78% | 26,207 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5751 | Acc: 21.93% | 26,150 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.4964 | Acc: 22.75% | 26,074 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4399 | Acc: 23.48% | 26,060 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto_10-mean_1.pt
+1 of 4 quarters of the training, 6.3 minutes for this one. In games it hasn't seen: loss 3.3862, its likeliest move is the person's 25.8% of the time. On the way to a kick-off ball the loss is 7.04. That one may rise, because it learns other kick-offs than these.
+  On Nexto's play in matches that it hasn't seen: loss 3.0541, its likeliest move is Nexto's 23.7% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.1721 | Acc: 27.65% | 25,921 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1560 | Acc: 27.98% | 25,977 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.1403 | Acc: 28.26% | 25,999 samples/s

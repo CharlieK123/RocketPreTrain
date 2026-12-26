@@ -1,6 +1,7 @@
 """Run all_improvements.py on a small copy of the PC: rows, kick-offs, both networks, matches, the viewer, and a job that was stopped."""
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -267,6 +268,11 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn(f"3  {fixed + COOL} (blue) vs {NEW + COOL} (orange)\n", out)
             files = pc.files()
             self.assertEqual({k: files[k] for k in after}, after)
+            second = pc.inner / "checkpoint_v4_all-improvements-flicks_2-mean_4.pt"
+            shutil.copy(pc.inner / "checkpoint_v4_all-improvements-dribbles_2-mean_4.pt", second)
+            out = pc.run("--fix", "flicks", "--before", "dribbles")  # the next one can meet the bot of the change before it
+            self.assertIn(f"3  {fixed.replace('dribbles', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
+            second.unlink()
             after = files
 
             check = subprocess.run([sys.executable, str(REPO / "remote/first_touch.py"), "--device", "cpu", "--shards", "2"], cwd=pc.root, env=pc.env,

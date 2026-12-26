@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3e57af94720b061dc2cc7342f293abea137fd567
-seconds: 664
+seconds: 1349
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -48,3 +48,124 @@ data\nexto_exact_more\train\part_0016: with its last move Nexto finds the kept m
 data\nexto_exact_more\train\part_0018: with its last move Nexto finds the kept moves 0.378 likely, its own 0.378. 9,750,000 of 15,250,250 rows, 9.2 minutes
 data\nexto_exact_more\train\part_0019: with its last move Nexto finds the kept moves 0.400 likely, its own 0.398. 10,000,000 of 15,250,250 rows, 9.3 minutes
 data\nexto_exact_more\train\part_0020: with its last move Nexto finds the kept moves 0.416 likely, its own 0.417. 10,250,000 of 15,250,250 rows, 11.0 minutes
+data\nexto_exact_more\train\part_0021: with its last move Nexto finds the kept moves 0.390 likely, its own 0.389. 10,500,000 of 15,250,250 rows, 11.0 minutes
+data\nexto_exact_more\train\part_0023: with its last move Nexto finds the kept moves 0.393 likely, its own 0.393. 10,750,000 of 15,250,250 rows, 11.0 minutes
+data\nexto_exact_more\train\part_0022: with its last move Nexto finds the kept moves 0.392 likely, its own 0.391. 11,000,000 of 15,250,250 rows, 11.0 minutes
+data\nexto_exact_more\train\part_0025: with its last move Nexto finds the kept moves 0.408 likely, its own 0.409. 11,250,000 of 15,250,250 rows, 11.0 minutes
+data\nexto_exact_more\train\part_0024: with its last move Nexto finds the kept moves 0.367 likely, its own 0.368. 11,500,000 of 15,250,250 rows, 11.1 minutes
+data\nexto_exact_more\train\part_0026: with its last move Nexto finds the kept moves 0.399 likely, its own 0.398. 11,750,000 of 15,250,250 rows, 11.1 minutes
+data\nexto_exact_more\train\part_0027: with its last move Nexto finds the kept moves 0.403 likely, its own 0.402. 12,000,000 of 15,250,250 rows, 11.1 minutes
+data\nexto_exact_more\train\part_0028: with its last move Nexto finds the kept moves 0.401 likely, its own 0.402. 12,250,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0029: with its last move Nexto finds the kept moves 0.385 likely, its own 0.384. 12,500,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0030: with its last move Nexto finds the kept moves 0.394 likely, its own 0.394. 12,750,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0031: with its last move Nexto finds the kept moves 0.373 likely, its own 0.372. 13,000,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0033: with its last move Nexto finds the kept moves 0.372 likely, its own 0.372. 13,250,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0032: with its last move Nexto finds the kept moves 0.389 likely, its own 0.390. 13,500,000 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\validation\part_0000: with its last move Nexto finds the kept moves 0.307 likely, its own 0.309. 13,500,250 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0034: with its last move Nexto finds the kept moves 0.390 likely, its own 0.390. 13,750,250 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0035: with its last move Nexto finds the kept moves 0.394 likely, its own 0.395. 14,000,250 of 15,250,250 rows, 12.9 minutes
+data\nexto_exact_more\train\part_0036: with its last move Nexto finds the kept moves 0.390 likely, its own 0.392. 14,250,250 of 15,250,250 rows, 14.1 minutes
+data\nexto_exact_more\train\part_0039: with its last move Nexto finds the kept moves 0.374 likely, its own 0.374. 14,500,250 of 15,250,250 rows, 14.1 minutes
+data\nexto_exact_more\train\part_0038: with its last move Nexto finds the kept moves 0.395 likely, its own 0.395. 14,750,250 of 15,250,250 rows, 14.1 minutes
+data\nexto_exact_more\train\part_0037: with its last move Nexto finds the kept moves 0.393 likely, its own 0.396. 15,000,250 of 15,250,250 rows, 14.1 minutes
+data\nexto_exact_v3\validation\part_0000: with its last move Nexto finds the kept moves 0.391 likely, its own 0.391. 15,250,250 of 15,250,250 rows, 14.1 minutes
+
+##### Job 2 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+This Nexto's files: agent.py fd1bedc7ab2f, encoder.py 6ac003ba81fe, nexto_obs.py 0beee566b8b7, nexto-model.pt bf5343b5eeac
+
+=== 0 more rows of Nexto's own play, 0.0 of 17 GB
+Preflight passed: live controls, demo audit, and 8-tick stepping.
+Collecting 10,000,000 train + 250 validation rows | 6 workers | 41 parts
+Ready train/0000 | 250,000 / 10,000,250 | 5s
+Ready train/0003 | 500,000 / 10,000,250 | 5s
+Ready train/0001 | 750,000 / 10,000,250 | 5s
+Ready train/0005 | 1,000,000 / 10,000,250 | 5s
+Ready train/0002 | 1,250,000 / 10,000,250 | 5s
+Ready train/0006 | 1,500,000 / 10,000,250 | 5s
+Ready train/0007 | 1,750,000 / 10,000,250 | 5s
+Ready train/0008 | 2,000,000 / 10,000,250 | 5s
+Ready train/0009 | 2,250,000 / 10,000,250 | 5s
+Ready train/0010 | 2,500,000 / 10,000,250 | 5s
+Ready train/0012 | 2,750,000 / 10,000,250 | 5s
+Ready train/0013 | 3,000,000 / 10,000,250 | 5s
+Ready train/0014 | 3,250,000 / 10,000,250 | 5s
+Ready train/0004 | 3,500,000 / 10,000,250 | 5s
+Ready train/0015 | 3,750,000 / 10,000,250 | 5s
+Ready train/0016 | 4,000,000 / 10,000,250 | 5s
+Ready train/0017 | 4,250,000 / 10,000,250 | 5s
+Ready train/0018 | 4,500,000 / 10,000,250 | 5s
+Ready train/0019 | 4,750,000 / 10,000,250 | 5s
+Ready train/0020 | 5,000,000 / 10,000,250 | 5s
+Ready train/0021 | 5,250,000 / 10,000,250 | 5s
+Ready train/0011 | 5,500,000 / 10,000,250 | 5s
+Ready train/0023 | 5,750,000 / 10,000,250 | 5s
+Ready train/0024 | 6,000,000 / 10,000,250 | 5s
+Ready train/0025 | 6,250,000 / 10,000,250 | 5s
+Ready train/0026 | 6,500,000 / 10,000,250 | 5s
+Ready train/0027 | 6,750,000 / 10,000,250 | 5s
+Ready train/0028 | 7,000,000 / 10,000,250 | 5s
+Ready train/0029 | 7,250,000 / 10,000,250 | 5s
+Ready train/0030 | 7,500,000 / 10,000,250 | 5s
+Ready train/0031 | 7,750,000 / 10,000,250 | 5s
+Ready train/0032 | 8,000,000 / 10,000,250 | 5s
+Ready train/0034 | 8,250,000 / 10,000,250 | 5s
+Ready train/0033 | 8,500,000 / 10,000,250 | 5s
+Ready train/0035 | 8,750,000 / 10,000,250 | 5s
+Ready train/0036 | 9,000,000 / 10,000,250 | 5s
+Ready train/0037 | 9,250,000 / 10,000,250 | 5s
+Ready train/0038 | 9,500,000 / 10,000,250 | 5s
+Ready train/0039 | 9,750,000 / 10,000,250 | 5s
+Ready train/0022 | 10,000,000 / 10,000,250 | 5s
+Ready validation/0000 | 10,000,250 / 10,000,250 | 5s
+Collection complete.
+
+=== New labels for 0 rows of Nexto's own play, 62 of 62 parts are done
+
+=== Checks before anything is written
+7 GB of memory and 17 GB of the disk are free. A shard that has to be prepared takes 0.3 GB of it.
+It takes about 8 hours once they are prepared. To stop, close the windows: the next double-click goes on, at most half an hour further back.
+
+=== 110 shards with labels are here, 0 of them still have to be prepared
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards.
+15,000,000 rows of Nexto's own play, 512 in every batch of 2,048. It sees each about 12.7 times.
+
+=== Full boost tanks: a small network learns when people go for one
+  learned from these shards: loss 0.302 in games it hasn't seen, tells a trip from no trip 91.6% of the time (chance 50%)
+  learned from public games: loss 0.337 in games it hasn't seen, tells a trip from no trip 90.3% of the time (chance 50%)
+
+=== Short training test
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpiqhfwbfl\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6160 | Acc: 0.65% | 21,297 samples/s
+Epoch 1 | Step 40 | Loss: 5.5855 | Acc: 3.43% | 21,160 samples/s
+Saved ~\AppData\Local\Temp\tmpiqhfwbfl\try_1.pt
+
+=== Training: all improvements, 370,875 steps of 2,048 rows, about 928 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 4.0789 | Acc: 20.79% | 19,907 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.6970 | Acc: 23.59% | 19,981 samples/s
+Epoch 1 | Step 3,000 | Loss: 3.5372 | Acc: 25.06% | 19,952 samples/s

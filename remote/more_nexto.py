@@ -27,17 +27,29 @@ SEED = 10_000  # of the first part. The first collection has 123 to 142, and 1,0
 SIZE = 2 * sum(nexto_bc.DIMS) + 1  # bytes a row
 
 
+def places():
+    """Where a Nexto might be: the usual places first, then every folder of that name up to five deep in the home folder."""
+    yield from (Path.cwd() / ".local/nexto", Path.cwd() / "nexto", *Path.cwd().glob("*/.local/nexto"), None)
+    home = Path.home()
+    print("Nexto isn't in its usual places. Looking through the home folder.", flush=True)
+    for folder, inside, _ in os.walk(home):
+        deep = len(Path(folder).relative_to(home).parts)
+        inside[:] = [d for d in inside if deep < 5 and d not in ("AppData", "node_modules") and (d[0] != "." or d == ".local")]
+        if "nexto" in inside:
+            yield Path(folder) / "nexto"
+
+
 def same_nexto(first):
     """The folder with the Nexto that played the first collection."""
     wanted = json.loads((first / "manifest.json").read_text())["teacher"]
-    for place in (Path.cwd() / ".local/nexto", Path.cwd() / "nexto", *Path.cwd().glob("*/.local/nexto"), None):
+    for place in places():
         try:
             package = nexto_bc.find_nexto(place)
         except FileNotFoundError:
             continue
         if {name: nexto_bc.digest(package / name) for name in nexto_bc.REQUIRED} == wanted:
             return package
-    C.stop("the Nexto that played the first matches isn't where it was.")
+    C.stop("the Nexto that played the first matches isn't on this PC any more.")
 
 
 def main():

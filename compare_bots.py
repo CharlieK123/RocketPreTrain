@@ -85,6 +85,11 @@ class Stats:
             self.bad |= stuck
 
 
+def move(bot, obs, matches, cars):
+    """A bot's controls for its car in each match. The real Nexto (remote/real_nexto.py) looks at the matches itself."""
+    return bot.act_in(matches, cars) if hasattr(bot, "act_in") else bot.act(obs)
+
+
 def play(a, b, games, seed=0, steps=STEPS, watch=None):
     """Return goals [games, 2] and Stats [games][2], always in (a, b) order.
 
@@ -110,7 +115,7 @@ def play(a, b, games, seed=0, steps=STEPS, watch=None):
                                                           for g, m in enumerate(matches)])[rows[:, None], side])
             controls = np.empty((games, 2, 8), np.float32)
             for k, bot in enumerate((a, b)):
-                controls[rows, side[:, k]] = bot.act(obs[rows, side[:, k]])
+                controls[rows, side[:, k]] = move(bot, obs[rows, side[:, k]], matches, side[:, k])
             for g, m in enumerate(matches):
                 before = tuple(m.scores)
                 m.step(controls[g])

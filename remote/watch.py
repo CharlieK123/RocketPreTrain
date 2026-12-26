@@ -91,6 +91,7 @@ def play(names, paths, greedy, steps):
     import torch
     from calm import BALL, FLICK, carrying
     from clean_shards import plain, player
+    from compare_bots import move
     from nexto_bc import FPS, Match
     from rlgym.rocket_league.rlviser import RLViserRenderer
 
@@ -123,7 +124,7 @@ def play(names, paths, greedy, steps):
         due, step, carried, flips = time.perf_counter(), 0, np.full(2, -1000), np.ones(2, bool)
         while not match.done and (not steps or step < steps):
             obs = match.observation()
-            controls = [bot.act(obs[k:k + 1])[0] for k, bot in enumerate(bots)]
+            controls = [move(bot, obs[k:k + 1], [match], [k])[0] for k, bot in enumerate(bots)]
             before = sum(match.scores)
             match.step(np.stack(controls))
             step += 1

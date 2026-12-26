@@ -53,6 +53,7 @@ LIVELY = " lively and recorded kick-offs"  # the same as KICKS, but boost, slide
 FLICKS = " lively with flicks and recorded kick-offs"  # lively, and while the ball lies on the car the odds of a jump add up until it comes, then those of a flip
 COOL = " network alone at temperature 0.5"  # draws each move from its odds squared, and no rule of ours changes them. Without any such word it draws from the odds as they are
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
+REAL = "the real Nexto"  # not one of our networks but Nexto itself (real_nexto.py)
 WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, EARLY
 POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4, LIVELY: 2, FLICKS: 2}
 PART = 32  # games of a match that one process plays
@@ -487,6 +488,9 @@ _bots = {}
 
 def player(name, files, device, seed, drive=True):
     """A bot as it plays in a match, from a name such as "no spin calm"."""
+    if name == REAL:
+        from real_nexto import RealNexto
+        return RealNexto(files[name])
     how = next((h for h in WAYS if name.endswith(h)), "")
     bot = name.removesuffix(how)
     if bot not in _bots:

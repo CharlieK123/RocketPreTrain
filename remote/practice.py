@@ -52,6 +52,7 @@ MOST = 4  # tries of one moment that it learns from
 LYING, APART = 4, 4  # the ball has to lie there for so many rows, and to be gone for so many before it counts as the next time
 AIR = 15  # rows after a jump with the ball in which it still counts as part of the dribble
 SHARES = {"dribbles": .23, "pushes": .08, "flicks": .21, "driving": .10, "matches": .38}  # of the rows that aren't from shards
+HEATS = dict.fromkeys(SHARES, HEAT)  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
 
 
@@ -359,7 +360,7 @@ class Mixed:
             sure = torch.zeros(len(move), TOP, device=self.device)
             sure[:, 0] = 1
             heat = torch.ones(len(batch.top1) + len(move), 1, device=self.device)
-            heat[len(batch.top1):] = HEAT
+            heat[len(batch.top1):, 0] = torch.cat([torch.full((len(n),), HEATS[kind], device=self.device) for kind, n in some])
             yield ObservationBatch(tuple(torch.cat(both) for both in zip(batch.objects, unfold(x).split(OBJ_LENGTHS, 1))), torch.cat([batch.top1, move]),
                                    torch.cat([batch.topk_ids, move[:, None].expand(-1, TOP)]), torch.cat([batch.soft_target_probs, sure]), *[None] * 5, heat=heat)
 

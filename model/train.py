@@ -1,3 +1,4 @@
+import copy
 import time
 from pathlib import Path
 import torch
@@ -23,7 +24,8 @@ def Optimise(
     go_on=None,
     rate=None,
     muon=False,
-    about=None
+    about=None,
+    hold=False
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -44,6 +46,10 @@ def Optimise(
     falls: small networks were best with one that starts at 1e-2 and ends at a fiftieth of that.
 
     about: a dictionary that goes into every checkpoint as well, for what else the bot needs in play.
+
+    hold: for a short training that teaches a finished bot something new. In rows with batch.held the bot learns the odds
+    that it had before this training, not the move of the row. That keeps the rest of its play as it was. Every batch
+    needs heat, held and weight.
     """
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
@@ -59,6 +65,7 @@ def Optimise(
     torch.set_float32_matmul_precision("high")
 
     model = model.to(device)
+    before = copy.deepcopy(model).eval().requires_grad_(False) if hold else None
     model.train()
 
     use_bf16 = using_cuda and torch.cuda.is_bf16_supported()
@@ -144,7 +151,14 @@ def Optimise(
             heat = getattr(batch, "heat", None)
             log_probs = F.log_softmax(logits.float() if heat is None else logits.float() / heat, dim=-1)
             selected = log_probs.gather(-1, topk_ids)
-            loss = -(topk_probs * selected).sum(-1).mean()
+            losses = -(topk_probs * selected).sum(-1)
+            if hold:
+                held = batch.held
+                with torch.no_grad(), torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
+                    old = before(*(values[held] for values in objects))
+                losses[held] = -(F.softmax(old.float() / heat[held], dim=-1) * log_probs[held]).sum(-1)
+                losses = losses * batch.weight
+            loss = losses.mean()
 
             # Backpropagation
             loss.backward()

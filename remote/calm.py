@@ -114,9 +114,9 @@ def restarted(obs):
 
 def carrying(obs):
     """The ball lies on the roof: car flat on the floor, ball right above it and moving along with it."""
-    ball, speed = obs[:, BALL][:, :3] * 5120, np.linalg.norm(obs[:, BALL][:, 3:], axis=1) * 2300
+    ball, speed = obs[:, BALL][:, :3] * 5120, (obs[:, BALL][:, 3:] ** 2).sum(1) ** .5 * 2300  # obs may also be a tensor
     flat = (obs[:, CONTACT] > .5) & (obs[:, HEIGHT] * 2044 < 40) & (obs[:, UP] > .95)
-    return flat & (ball[:, 2] > 100) & (ball[:, 2] < 210) & (np.linalg.norm(ball[:, :2], axis=1) < 150) & (speed < 500)
+    return flat & (ball[:, 2] > 100) & (ball[:, 2] < 210) & ((ball[:, :2] ** 2).sum(1) ** .5 < 150) & (speed < 500)
 
 
 def running_up(obs):

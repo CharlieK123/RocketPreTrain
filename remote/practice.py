@@ -12,13 +12,15 @@ on its car, or rolls along the floor in front of it, is kept with the whole stat
 plays on many times, with other luck in the draws of its moves. What it did in the tries that ended in a goal is what it
 learns, by the same supervised training as before. Nobody drives for it and no rule picks its moves.
 
-The training is short and shows five kinds of rows beside those of the shards, which are half of every batch:
+The training is short. The batches hold rows of the shards and five kinds of rows from practice:
   - people's moments that it has driven again, most of all,
   - its own dribbles and pushes that ended in a goal,
   - flicks and dribbles of people from public replays, driven again in the simulator (flick_lessons.npz),
-  - its own moves in the rest of its matches, so that everything else stays as it is.
+  - what it saw in the rest of its matches.
 Its own moves were drawn from its odds squared, and are learned as such (`heat`). Learned as they are, they would make it
-surer of itself every time.
+surer of itself every time. In the rows of the shards and of its matches it learns no move at all, but the odds that it had
+before this training (`held`), so that all the rest of its play stays as it is. Without that, the training washes out a part
+of what the bot could do before. The shards' rows with the ball on the car count nothing: there it is to change.
 
 In the lab (small bots, network alone, goals per 5 minutes, two trainings each) people's moments alone won 0.7 straight
 against the bots that they came from, and dribbles alone 0.2. With 70% of the first and 30% of the second in one training
@@ -59,8 +61,9 @@ MOST = 4  # tries of one moment that it learns from
 LYING, APART = 4, 4  # the ball has to lie there for so many rows, and to be gone for so many before it counts as the next time
 AIR = 15  # rows after a jump with the ball in which it still counts as part of the dribble
 REENACTED, COACHES = 300_000, 4  # rows of people's moments in a round, and the processes that simulate them
-SHARES = {"reenacted": .7, "dribbles": .07, "pushes": .024, "flicks": .063, "driving": .03, "matches": .113}  # of the rows that aren't from shards
-HEATS = {**dict.fromkeys(SHARES, HEAT), "reenacted": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
+SHARES = {"shards": .4, "matches": .23, "reenacted": .26, "dribbles": .04, "pushes": .015, "flicks": .035, "driving": .02}  # of each batch
+HELD = "shards", "matches"  # here it learns the odds that it had before the training
+HEATS = {**dict.fromkeys(SHARES, HEAT), "shards": 1., "reenacted": reenact.HEAT}  # the temperature at which the moves of each kind of row were drawn, and are learned
 KINDS = {"flicks": 0, "driving": 1}  # in flick_lessons.npz
 
 
@@ -338,7 +341,7 @@ def collect(args, data, name, files, others, number, out):
 
 
 class Mixed:
-    """Batches of which one half comes from the shards and the other from practice, in SHARES."""
+    """Batches of rows from the shards and from practice, in SHARES. The rows of the shards come first."""
 
     def __init__(self, plays, rounds, steps, device, seed=67):
         """rounds: the files of all rounds so far. Of the dribbles and pushes in the ones before the last, a third comes in."""
@@ -355,10 +358,11 @@ class Mixed:
             x = tell(unfold(torch.from_numpy(people["x"][mine].astype(np.float32))).numpy(), people["pad"][mine], np.full(mine.sum(), -1), air=False)
             rows[kind] = [x[:, KEPT].astype(np.float16), people["a"][mine]]
         rows = {kind: v for kind, v in rows.items() if len(v[1])}
-        whole = sum(SHARES[kind] for kind in rows)
         self.rows = {kind: (torch.from_numpy(x).to(device), torch.from_numpy(a.astype(np.int64)).to(device)) for kind, (x, a) in rows.items()}
-        self.count = {kind: round(plays.size * SHARES[kind] / whole) for kind in rows}
-        self.count["matches"] += plays.size - sum(self.count.values())
+        plays.size = round(BATCH * SHARES["shards"])
+        whole = sum(SHARES[kind] for kind in rows)
+        self.count = {kind: round((BATCH - plays.size) * SHARES[kind] / whole) for kind in rows}
+        self.count["matches"] += BATCH - plays.size - sum(self.count.values())
         self.decks = {kind: np.empty(0, np.int64) for kind in rows}
         print("Practice rows in a batch: " + ", ".join(f"{n} of {len(rows[kind][1]):,} ({kind})" for kind, n in self.count.items()), flush=True)
 
@@ -382,10 +386,13 @@ class Mixed:
             move = torch.cat([self.rows[kind][1][n] for kind, n in some])
             sure = torch.zeros(len(move), TOP, device=self.device)
             sure[:, 0] = 1
-            heat = torch.ones(len(batch.top1) + len(move), 1, device=self.device)
-            heat[len(batch.top1):, 0] = torch.cat([torch.full((len(n),), HEATS[kind], device=self.device) for kind, n in some])
+            kinds = [("shards", batch.top1), *some]
+            heat, held = (torch.cat([torch.full((len(n),), value(kind), device=self.device) for kind, n in kinds]) for value in (HEATS.get, HELD.__contains__))
+            weight = torch.ones(len(heat), device=self.device)
+            weight[:len(batch.top1)][carrying(torch.cat(batch.objects, 1))] = 0
             yield ObservationBatch(tuple(torch.cat(both) for both in zip(batch.objects, unfold(x).split(OBJ_LENGTHS, 1))), torch.cat([batch.top1, move]),
-                                   torch.cat([batch.topk_ids, move[:, None].expand(-1, TOP)]), torch.cat([batch.soft_target_probs, sure]), *[None] * 5, heat=heat)
+                                   torch.cat([batch.topk_ids, move[:, None].expand(-1, TOP)]), torch.cat([batch.soft_target_probs, sure]), *[None] * 5,
+                                   heat=heat[:, None], held=held, weight=weight)
 
 
 def learn(args, data, before, rounds, out):
@@ -397,13 +404,12 @@ def learn(args, data, before, rounds, out):
 
     saved = torch.load(before, map_location="cpu", weights_only=True)
     plays = A.Lessons(shards_of(args, data, before), args.device)
-    plays.size = BATCH // 2
     model = network_of(saved["average"])
     model.load_state_dict(saved["average"])
     about = {k: saved[k] for k in ("tanks", "shards") if k in saved}
     Optimise(epochs=1, minibatch_size=BATCH, shards=Mixed(plays, rounds, args.lessons, args.device), model=model, device=args.device, log_every=500,
              checkpoint_prefix=str(out).removesuffix("_1.pt"), label_version="v2", average=C.AVERAGE, mirror=True, muon=True,
-             lr=RATE * A.RATE, rate=falling(args.lessons * BATCH), about=about)
+             lr=RATE * A.RATE, rate=falling(args.lessons * BATCH), about=about, hold=True)
 
 
 def main():

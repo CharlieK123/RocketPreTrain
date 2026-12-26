@@ -337,6 +337,8 @@ class ObservationBatch:
     row: object
     perspective: object
     heat: object = None  # the temperature at which a row's move was drawn, if not 1
+    held: object = None  # rows that learn the odds from before the training in place of their move, see Optimise(hold=True)
+    weight: object = None  # with held: how much each row counts
 
     @property
     def soft_target_probs(self):

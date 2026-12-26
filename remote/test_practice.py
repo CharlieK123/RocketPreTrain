@@ -1,5 +1,6 @@
 """practice.py: moments of a match to go on from, what counts as a dribble, which rows become lessons, and the whole job on a small copy of the PC."""
 import contextlib
+import copy
 import io
 import subprocess
 import sys
@@ -198,6 +199,70 @@ class TestPractice(unittest.TestCase):
         self.assertAlmostEqual(ends[1], 1, delta=.1)
         self.assertGreater(ends[0], 1.8)
 
+    def test_hold(self):
+        """What the bot did in the held rows stays, whatever their moves say, and the other rows teach it theirs."""
+        import torch
+        from loader import ObservationBatch
+        from model.train import Optimise
+
+        class Net(torch.nn.Linear):
+            def forward(self, *objects):
+                return super().forward(torch.cat(objects, 1))
+
+        torch.manual_seed(0)
+        rows, move = torch.eye(3).repeat(20, 1), torch.tensor([[0], [1], [0]]).repeat(20, 1)
+        batch = ObservationBatch(rows.split([1, 2], 1), move[:, 0], move, torch.ones(60, 1), *[None] * 5, heat=torch.tensor([[1.], [.8], [.5]]).repeat(20, 1),
+                                 held=torch.tensor([True, False, True]).repeat(20), weight=torch.tensor([1., 1., 0.]).repeat(20))
+        start, ends = Net(3, 3), []
+        for hold in False, True:
+            with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+                model = Optimise(epochs=1, minibatch_size=60, shards=lambda _: [batch] * 300, model=copy.deepcopy(start), device="cpu",
+                                 checkpoint_prefix=f"{tmp}/x", lr=3e-2, hold=hold)
+            ends.append(model(torch.eye(3)).softmax(1).detach())
+        before = start(torch.eye(3)).softmax(1).detach()
+        self.assertGreater(ends[0][0, 0], .9)
+        torch.testing.assert_close(ends[1][0], before[0], atol=.02, rtol=0)
+        self.assertGreater(ends[1][1, 1], .9)
+        self.assertLess(ends[1][2, 0], .9)  # its weight is 0, so nobody tells it to press this
+
+    def test_batches(self):
+        """Each kind of row has its share of a batch, and only practice teaches moves."""
+        import torch
+        from every_play import KEPT, TOP
+        from loader import OBJ_LENGTHS, ObservationBatch
+
+        class Plays:
+            size = 0
+
+            def __call__(self, epoch):
+                x = torch.zeros(self.size, 234)
+                x[:, 16], x[:, 14], x[: self.size // 4, 50] = 1, 1, 150 / 5120  # the ball lies on every fourth car
+                for _ in range(2):
+                    yield ObservationBatch(x.split(OBJ_LENGTHS, 1), torch.full((len(x),), 7), torch.full((len(x), TOP), 7), torch.ones(len(x), TOP), *[None] * 5)
+
+        def rows(k, n):
+            return {f"{what}_{kind}": v for m, kind in enumerate(("matches", "reenacted", *P.STARTS))
+                    for what, v in (("seen", np.full((n, len(KEPT)), m, np.float16)), ("move", np.full(n, 1000 * k + m, np.int16)))}
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            for k in 1, 2:
+                np.savez(f"{tmp}/{k}.npz", **rows(k, 300))
+            batches = list(P.Mixed(Plays(), [Path(f"{tmp}/{k}.npz") for k in (1, 2)], 5, "cpu")(0))
+        self.assertEqual(len(batches), 5)
+        shards = round(P.BATCH * P.SHARES["shards"])
+        for batch in batches:
+            sizes = {len(v) for v in (*batch.objects, batch.top1, batch.topk_ids, batch.topk_probs, batch.heat, batch.held, batch.weight)}
+            self.assertEqual(sizes, {P.BATCH})
+            self.assertTrue((batch.top1[:shards] == 7).all() and batch.held[:shards].all() and (batch.heat[:shards] == 1).all())
+            self.assertEqual((batch.weight == 0).nonzero()[:, 0].tolist(), list(range(shards // 4)))
+            move, held, heat = (v[shards:].flatten() for v in (batch.top1, batch.held, batch.heat))
+            matches, reenacted = move == 2000, move == 2001
+            self.assertTrue(held[matches].all() and (heat[matches] == .5).all())
+            self.assertFalse(held[~matches].any())
+            self.assertTrue((heat[reenacted] == .8).all())
+            self.assertAlmostEqual(float(reenacted.sum()) / P.BATCH, P.SHARES["reenacted"], delta=.01)
+            self.assertAlmostEqual(float(matches.sum()) / P.BATCH, P.SHARES["matches"], delta=.01)
+
     def test_whole_job(self):
         import torch
 
@@ -218,7 +283,7 @@ class TestPractice(unittest.TestCase):
             out = pc.run()
             self.assertNotIn("=== Round 1", out)
             self.assertIn("=== Round 2: a short training, 8 steps", out)
-            self.assertRegex(out, r"Practice rows in a batch: 7\d\d of 100 \(reenacted\), \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
+            self.assertRegex(out, r"Practice rows in a batch: 5\d\d of 100 \(reenacted\), \d+ of [\d,]+ \(matches\), \d+ of 32,060 \(flicks\), \d+ of 24,645 \(driving\)")
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)

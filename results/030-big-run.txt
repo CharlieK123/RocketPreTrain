@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3e57af94720b061dc2cc7342f293abea137fd567
-seconds: 2706
+seconds: 3333
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -189,3 +189,11 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-
   On Nexto's play in matches that it hasn't seen: loss 2.6528, its likeliest move is Nexto's 37.9% of the time.
 BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.0510 | Acc: 31.67% | 25,831 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.0428 | Acc: 31.82% | 25,912 samples/s
+Epoch 2 | Step 3,000 | Loss: 3.0368 | Acc: 31.95% | 25,946 samples/s
+Epoch 2 | Step 4,000 | Loss: 3.0327 | Acc: 32.04% | 25,961 samples/s
+Epoch 2 | Step 5,000 | Loss: 3.0281 | Acc: 32.13% | 26,065 samples/s
+Epoch 2 | Step 6,000 | Loss: 3.0239 | Acc: 32.22% | 26,051 samples/s
+Epoch 2 | Step 7,000 | Loss: 3.0200 | Acc: 32.29% | 26,046 samples/s
+Epoch 2 | Step 8,000 | Loss: 3.0171 | Acc: 32.35% | 26,041 samples/s
+Epoch 2 | Step 9,000 | Loss: 3.0145 | Acc: 32.40% | 26,086 samples/s

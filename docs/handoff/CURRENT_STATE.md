@@ -1,11 +1,27 @@
-# Current state — 2026-12-25
+# Current state — 2026-12-26
 
 **Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
 
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: steadier places of cars and ball (26 Dec 2026)
+## Latest result: people's rows with some of Nexto's play, and the real Nexto (26 Dec 2026)
+Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `claude/pc-results`. 256 games a match, network alone at temperature 0.5, one training of each bot. All bots learned from the same ten shards in 18,948 steps, the one with Nexto's rows took 512 of the 2,048 rows of every batch from Nexto's own play (5M rows, each seen 1.9 times).
+
+| Bot | Against | Won-drawn-lost | Goals per game (SE) |
+|---|---|---|---|
+| with Nexto's rows | the same bot without them (magnified) | 160-35-61 | **+1.86 (0.20)** |
+| with Nexto's rows | exact Nexto BC, 15M rows | 198-17-41 | +2.75 (0.20) |
+| magnified view, people only | exact Nexto BC, 15M rows | 159-30-67 | +1.42 (0.19) |
+| magnified view, people only | the same bot without it (smooth) | 110-42-104 | +0.18 (0.19) |
+| smooth, people only | the real Nexto (`remote/real_nexto.py`) | 2-6-248 | -7.00 (0.19) |
+| exact Nexto BC, 15M rows | the real Nexto | 0-0-256 | -7.82 (0.18) |
+
+- **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The whole gap comes from open play.
+- **Next on the PC** (job 028): the check that the trained bot sees and does the same in RLGym (RLGYM.md), the bot with Nexto's rows against the real Nexto at temperature 0.5 and 0.3. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
+- The run on all shards waits for Charlie's go.
+
+## Earlier result: steadier places of cars and ball (26 Dec 2026)
 Jobs `023-smooth` and `024-smooth-scores` (code `ffa0c09`, `remote/all_improvements.py --fix smooth`, the second with `--scores --workers 6`), logs in `results/` on `claude/pc-results`. The recipe, ten shards, 39M rows and 18,948 steps of the section below. New: `remote/smooth_rows.py` takes the shaking out of the replays' places, and the four quarters of a pass share one order (the ten-shard run is one pass a quarter, so that part only matters for `--all`). Checkpoint `checkpoint_v4_all-improvements-smooth_10-mean_4.pt`. 256 games a match, both sides picking the same way:
 
 | Smooth bot (39M rows) against | Picking on both sides | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off | The bot of the section below |

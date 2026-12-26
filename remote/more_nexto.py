@@ -63,6 +63,7 @@ def main():
     if not (first / "manifest.json").is_file():
         C.stop(f"the rows that the Nexto bot learned from are missing ({first}).")
     package = same_nexto(first)
+    print(f"This Nexto's files: {', '.join(f'{name} {nexto_bc.digest(package / name)[:12]}' for name in nexto_bc.REQUIRED)}", flush=True)
     there = sum(json.loads(done.read_text())["rows"] for done in more.glob("train/*/complete.json"))
     free = shutil.disk_usage(first).free
     C.stage(f"{args.rows - there:,} more rows of Nexto's own play, {(args.rows - there) * SIZE / 1e9:.1f} of {free / 1e9:.0f} GB")

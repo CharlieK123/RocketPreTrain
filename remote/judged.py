@@ -37,6 +37,7 @@ import bc_loader as L  # noqa: E402
 import reenact  # noqa: E402
 from model.observation import Ball, Car  # noqa: E402
 from calm import carrying, pushing  # noqa: E402
+from clean_shards import REAL  # noqa: E402
 from reenact import BACK, BOOST, DEMO, DOWN, PLACE, TICKS  # noqa: E402
 
 TRIES, AHEAD, GO = 16, 18, 5  # tries side by side, rows until they are judged, and rows after which the next ones begin
@@ -89,6 +90,7 @@ class Duels(reenact.Field):
         self.theirs = np.zeros((count, 26), np.float32)
         self.hit, self.goal = np.zeros(count, bool), np.zeros(count, np.int64)  # goal: 1 if blue has just scored, -1 if orange
         self.left = np.zeros(count, np.float32)  # seconds on the clock. The score stays at 0-0
+        self.pressed = np.full(count, -1)  # the orange car's last move since the kick-off, for Nexto
 
     def _touch(self, arena, car, data):
         self.hit[data] = True
@@ -96,7 +98,7 @@ class Duels(reenact.Field):
     def kick_off(self, places, rng):
         for i in places:
             self.arenas[i].reset_kickoff(int(rng.integers(1 << 30)))
-        self.hit[places] = False
+        self.hit[places], self.pressed[places] = False, -1
         self.left[places] = rng.uniform(30, 300, len(places))
         self.read(places)
 
@@ -117,7 +119,7 @@ class Duels(reenact.Field):
 
     def step(self, moves, who):
         """Eight ticks of the matches `who`. moves [2, n]: what the blue cars and the orange ones of all matches press."""
-        self.goal[:] = 0
+        self.goal[:], self.pressed[who] = 0, moves[1, who]
         for i, mine, its in zip(who.tolist(), *moves[:, who].tolist()):
             self.me[i].set_controls(self.moves[0][mine])
             self.other[i].set_controls(self.moves[1][its])
@@ -129,7 +131,7 @@ class Duels(reenact.Field):
 
     def snapshot(self):
         """Everything that load() needs, of all matches."""
-        return self.states, self.rest.copy(), self.hit.copy(), self.left.copy()
+        return self.states, self.rest.copy(), self.hit.copy(), self.left.copy(), self.pressed.copy()
 
     @staticmethod
     def only(snapshot, k):
@@ -138,14 +140,14 @@ class Duels(reenact.Field):
 
     def load(self, places, snapshot, source):
         """These matches go on from what those of `source` were like then."""
-        states, rest, hit, left = snapshot
+        states, rest, hit, left, pressed = snapshot
         for i, k in zip(places.tolist(), source.tolist()):
             me, other, ball = states[k]
             self.me[i].set_state(me)
             self.other[i].set_state(other)
             self.arenas[i].ball.set_state(ball)
             self.put_pads(i, rest[k].tolist(), np.flatnonzero(rest[k] != self.rest[i]).tolist())
-        self.hit[places], self.left[places], self.goal[places] = hit[source], left[source], 0
+        self.hit[places], self.left[places], self.pressed[places], self.goal[places] = hit[source], left[source], pressed[source], 0
         self.read(places.tolist())
 
     def see(self):
@@ -164,6 +166,10 @@ class Duels(reenact.Field):
             parts = self.view.build_obs(car(me), car(other), Ball(*(ball[:, k:k + 3] for k in (0, 3, 6))), clock, rest / self.view.cooldown)
             out.append(np.concatenate([*parts[:4], parts[4][:, 1::5]], 1))
         return np.stack(out)
+
+    def bare(self):
+        """The same matches as they are [n, 96], for Nexto, which sees them in its own way: both cars, the ball, the pads and the orange car's last move."""
+        return np.concatenate([self.car, self.theirs, self.ball, self.rest, self.pressed[:, None].astype(np.float32)], 1)
 
 
 class Lying:
@@ -278,26 +284,26 @@ def drill(duels, ask, judge, moments, rng, seconds=SECONDS):
 
 
 def room_for(room, count):
-    """The memory that a process shares: what both cars see, in which matches they know nothing of before, their moves, which
-    full tank the bot was told of, and what the judge says."""
+    """The memory that a process shares: what both cars see, the same for Nexto, in which matches they know nothing of before, their moves,
+    which full tank the bot was told of, and what the judge says."""
     out, at = [], 0
-    for shape, kind in ((2, count, 98), np.float32), ((count,), np.int64), ((2, count), np.int64), ((count,), np.int64), ((count,), np.float32):
+    for shape, kind in ((2, count, 98), np.float32), ((count, 96), np.float32), ((count,), np.int64), ((2, count), np.int64), ((count,), np.int64), ((count,), np.float32):
         out.append(np.ndarray(shape, kind, room.buf, at))
         at += out[-1].nbytes + 63 & -64
     return out
 
 
 def size_of(count):
-    return 64 * 8 + count * (2 * 98 * 4 + 8 + 2 * 8 + 8 + 4)
+    return 64 * 8 + count * (2 * 98 * 4 + 96 * 4 + 8 + 2 * 8 + 8 + 4)
 
 
 def work(pipe, name, count, tables, rows, seconds, share, seed):
     """A process. It plays its matches, sends what the judge can learn from, waits for the judge, and practises its share of the moments."""
     room, rng = SharedMemory(name), np.random.default_rng(seed)
-    inputs, fresh, moves, tanks, says = room_for(room, count)
+    inputs, bare, fresh, moves, tanks, says = room_for(room, count)
 
     def ask(x, new, tries):
-        inputs[:], fresh[:] = x, new
+        inputs[:], bare[:], fresh[:] = x, duels.bare(), new
         pipe.send(("moves", tries))
         pipe.recv()
         return moves.copy(), tanks.copy()
@@ -322,6 +328,31 @@ def work(pipe, name, count, tables, rows, seconds, share, seed):
         return
     except Exception:
         pipe.send(("failed", traceback.format_exc()))
+
+
+class RealNexto:
+    """Nexto itself as the other car, as nexto_bc.Teacher plays it: always the move that it finds best."""
+
+    def __init__(self, package, device):
+        from nexto_batch import BatchTeacher
+        from nexto_bc import Teacher
+        self.net = BatchTeacher(Teacher(Path(package)), device)
+        self.table = self.net.table
+
+    def sees(self, bare):
+        """What Duels.bare() says, in the form of nexto_batch.py. The blue cars' last moves are left out, they only count for the blue cars."""
+        cars, last, pressed = bare[:, :52].reshape(-1, 26), bare[:, 95].astype(int), np.zeros((len(bare), 2, 8), np.float32)
+        cars = np.concatenate([cars[:, :6], cars[:, 9:12], cars[:, 15:18], cars[:, 6:9], cars[:, BOOST:BOOST + 1] / 100, cars[:, DEMO:DEMO + 1],
+                               cars[:, DOWN:DOWN + 2]], 1).reshape(-1, 2, 19)
+        pressed[:, 1] = self.table[last] * (last >= 0)[:, None]
+        return cars, bare[:, 52:61], bare[:, 61:95] == 0, pressed
+
+    def best(self, bare):
+        """Its moves [n] in the orange cars."""
+        import torch
+
+        with torch.autocast("cuda", enabled=False):
+            return self.net.logits(*self.sees(bare))[:, 1].argmax(-1).cpu().numpy()
 
 
 class Table:
@@ -356,7 +387,7 @@ class Table:
         return self.big[torch.where(x[:, HIT] > .5, choice, 0)]
 
     def moves(self, asked):
-        """asked: [(who asks, the names of its two bots, inputs [2, n, 98], fresh [n], tries)]. Gives each of them its moves [2, n] and tanks [n]."""
+        """asked: [(who asks, the names of its two bots, inputs [2, n, 98], bare [n, 96], fresh [n], tries)]. Gives each of them its moves [2, n] and tanks [n]."""
         import torch
         from every_play import tell, unfold
         from loader import OBJ_LENGTHS
@@ -365,7 +396,13 @@ class Table:
         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=str(self.device).startswith("cuda")):
             for name in dict.fromkeys(name for _, names, *_ in asked for name in names):
                 bot, parts, seats = self.bots[name], [], []
-                for k, (who, names, inputs, fresh, tries) in enumerate(asked):
+                if name == REAL:
+                    some = [k for k, (_, names, *_) in enumerate(asked) if names[1] == REAL]
+                    best = bot.best(np.concatenate([asked[k][3] for k in some]))
+                    for k, one in zip(some, np.split(best, np.cumsum([len(asked[k][3]) for k in some]))):
+                        out[k][1] = one
+                    continue
+                for k, (who, names, inputs, _, fresh, tries) in enumerate(asked):
                     for side in (s for s in (0, 1) if names[s] == name):
                         x = unfold(torch.from_numpy(inputs[side]).to(self.device))
                         if bot.told:
@@ -454,7 +491,7 @@ class Helper:
         context = multiprocessing.get_context("spawn")
         self.names = names
         self.room = SharedMemory(create=True, size=size_of(count))
-        self.inputs, self.fresh, self.moves, self.tanks, self.says = room_for(self.room, count)
+        self.inputs, self.bare, self.fresh, self.moves, self.tanks, self.says = room_for(self.room, count)
         self.pipe, there = context.Pipe()
         self.process = context.Process(target=work, args=(there, self.room.name, count, tables, *about), daemon=True)
         main = sys.modules["__main__"].__dict__
@@ -470,7 +507,7 @@ class Helper:
         self.process.terminate()
         self.process.join()
         self.pipe.close()
-        self.inputs = self.fresh = self.moves = self.tanks = self.says = None
+        self.inputs = self.bare = self.fresh = self.moves = self.tanks = self.says = None
         self.room.close()
         self.room.unlink()
 
@@ -506,7 +543,7 @@ def serve(team, table, until):
             else:
                 asked.append((helper, *about))
         if asked:
-            answers = table.moves([(id(helper), helper.names, helper.inputs, helper.fresh, tries) for helper, tries in asked])
+            answers = table.moves([(id(helper), helper.names, helper.inputs, helper.bare, helper.fresh, tries) for helper, tries in asked])
             for (helper, _), (moves, tanks) in zip(asked, answers):
                 helper.moves[:], helper.tanks[:] = moves, tanks
                 helper.pipe.send(None)

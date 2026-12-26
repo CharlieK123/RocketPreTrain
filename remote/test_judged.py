@@ -14,6 +14,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import judged as J  # noqa: E402
 from bc_loader import load_action_table  # noqa: E402
 from calm import carrying, pushing  # noqa: E402
+from clean_shards import REAL  # noqa: E402
 from every_play import KEPT  # noqa: E402
 
 TABLE = load_action_table()
@@ -44,7 +45,8 @@ def play_with_goals(*args):
 
 class TestJudged(unittest.TestCase):
     def test_same_as_the_matches(self):
-        """It sees and simulates what nexto_bc.Match does, in which the bots are watched and scored."""
+        """It sees and simulates what nexto_bc.Match does, in which the bots are watched and scored, and tells Nexto the same."""
+        from nexto_batch import from_state
         from nexto_bc import Match
         rng, match, duels = np.random.default_rng(1), Match(), J.Duels(2, [TABLE, TABLE])
         random.seed(1)
@@ -55,7 +57,10 @@ class TestJudged(unittest.TestCase):
             pads = np.array(match.engine._arena.get_boost_pads(), object)[match.builder._sim_pad_order]
             state = *(car.get_state() for car in cars), match.engine._arena.ball.get_state()
             duels.load(np.arange(2), ([state], np.array([[p.get_state().cooldown for p in pads]], np.float32), np.array([match.hit]),
-                                      np.array([match.remaining], np.float32)), np.zeros(2, int))
+                                      np.array([match.remaining], np.float32), np.array([pick[1] if k else -1])), np.zeros(2, int))
+            told = *from_state(match.state, match.builder._sim_pad_order), match.previous * [[0], [1]]
+            for mine, its in zip(J.RealNexto.sees(SimpleNamespace(table=TABLE), duels.bare()), told):
+                np.testing.assert_allclose(mine, [np.reshape(its, mine.shape[1:])] * 2, atol=.01)
             seen = duels.see()
             for i in range(2):
                 np.testing.assert_allclose(np.delete(seen[:, i], [KEPT.index(c) for c in SCORES], 1), np.delete(x, [KEPT.index(c) for c in SCORES], 1), atol=1e-5)
@@ -75,6 +80,9 @@ class TestJudged(unittest.TestCase):
         for _ in range(3):
             duels.step(np.zeros((2, 3), int), np.arange(3))
         self.assertEqual(duels.goal.tolist(), [1, -1, 0])
+        self.assertEqual(duels.pressed.tolist(), [0, 0, 0])
+        duels.kick_off([1], np.random.default_rng(1))
+        self.assertEqual(duels.pressed.tolist(), [0, -1, 0])
 
     def test_matches(self):
         """The moments lie so long before the goals, and every row knows the next goal."""
@@ -201,7 +209,7 @@ class TestJudged(unittest.TestCase):
         x[:, :, 15], x[:, :, 59], x[:] = .3, 1, x[:, :1]
         plans = []
         for k in range(5):
-            [(moves, tanks)] = table.moves([("a", ("ours", "theirs"), x, np.full(64, k == 0), 16)])
+            [(moves, tanks)] = table.moves([("a", ("ours", "theirs"), x, None, np.full(64, k == 0), 16)])
             mine, theirs = moves.reshape(2, 4, 16)
             self.assertTrue((theirs == theirs[:, :1]).all())
             self.assertGreater(len(np.unique(theirs[:, 0])), 1)
@@ -209,7 +217,7 @@ class TestJudged(unittest.TestCase):
             self.assertTrue((tanks.reshape(4, 16) == tanks.reshape(4, 16)[:, :1]).all())
             plans.append(tanks[::16])
         self.assertGreater(np.mean(np.diff(plans, axis=0) == 0), .7)
-        [(moves, tanks)] = table.moves([("a", ("theirs", "ours"), x, np.ones(64, bool), 1)])
+        [(moves, tanks)] = table.moves([("a", ("theirs", "ours"), x, None, np.ones(64, bool), 1)])
         self.assertEqual(set(tanks), {-1})
         self.assertGreater(len(np.unique(moves[1])), 30)
 
@@ -223,9 +231,21 @@ class TestJudged(unittest.TestCase):
         self.assertGreater(right, .8)
 
     def test_lessons(self):
-        """All of it, with two processes."""
+        """All of it, with two processes. In one of them Nexto drives the other car, and knows its last move."""
+        last = []
+
+        def best(bare):
+            last.append(bare[:, 95].astype(int))
+            return (last[-1] + 1) % 90
+
+        nexto = SimpleNamespace(table=TABLE[:90], best=best)
         with mock.patch.object(J, "work", play_with_goals):
-            rows = J.lessons(self.bots(), "ours", ["theirs", "ours"], "cpu", workers=2, count=2 * J.TRIES, rows=150, seconds=1, steps=60)
+            rows = J.lessons({**self.bots(), REAL: nexto}, "ours", [REAL, "ours"], "cpu", workers=2, count=2 * J.TRIES, rows=150, seconds=1, steps=60)
+        self.assertEqual({len(some) for some in last}, {2 * J.TRIES})
+        self.assertEqual(set(last[0]), {-1})
+        for before, now in zip(last, last[1:150]):  # in the matches
+            self.assertTrue(((now == -1) | (now == (before + 1) % 90)).all())
+        self.assertGreater(sum((now == -1).sum() for now in last[1:150]), 10)  # after goals
         for kind in "judged", "matches":
             seen, moves = rows[f"seen_{kind}"], rows[f"move_{kind}"]
             self.assertEqual((seen.dtype, moves.dtype, seen.shape), (np.float16, np.int16, (len(moves), 98)))

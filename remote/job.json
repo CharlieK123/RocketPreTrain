@@ -1,22 +1,21 @@
 {
-  "id": "025-real-nexto",
-  "about": "Watch our best bot, and then our Nexto-trained bot, against the real Nexto. The first match starts by itself. Press any key to stop it, then Enter for the second. Please leave both windows open",
+  "id": "027-watch-the-bot-with-nexto-rows",
+  "about": "Watch the bot that learned from people and some of Nexto's games against the real Nexto. The first match starts by itself. Any key stops it, Enter plays another one. Please leave both windows open",
   "command": [
-    "remote/real_nexto.py"
+    "remote/real_nexto.py",
+    "--fix",
+    "with-Nexto"
   ],
   "repeat": true,
   "beside": {
-    "id": "027-rlgym-check-and-real-nexto",
-    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then whatever isn't done yet of the ten-shard trials of the magnified view and of Nexto's rows. Last, 256 games against the real Nexto: the bot with Nexto's rows, drawing its moves with the usual luck and with less, and our two older bots with less luck. About 5 to 10 minutes each. You can watch meanwhile",
+    "id": "029-prepare-shards",
+    "about": "Prepares the 99 new shards for the big run (1 to 1.5 hours, nothing is deleted). Then a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes), more matches of Nexto against itself for the big run to learn from (about 35 minutes), and the newest bot against the real Nexto (about 10 to 20 minutes). It can be stopped at any time: the next double-click goes on where it was",
     "command": [
       "remote/in_turn.py",
+      "remote/prepare_shards.py",
       "remote/rlgym_check.py",
-      "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
-      "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",
-      "remote/all_improvements.py --nexto --before magnified --no-viewer",
-      "remote/all_improvements.py --nexto --before magnified --scores --workers 6",
-      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto",
-      "remote/real_nexto.py --scores --workers 6"
+      "remote/more_nexto.py",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto"
     ]
   }
 }

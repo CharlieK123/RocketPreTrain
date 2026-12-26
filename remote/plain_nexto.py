@@ -158,14 +158,17 @@ def main():
     from more_nexto import same_nexto
 
     data = Path("data")
-    if not (data / COLLECTED[0] / "manifest.json").is_file():
-        C.stop(f"the rows that the Nexto bot learned from are missing ({data / COLLECTED[0]}).")
-    package = same_nexto(data / COLLECTED[0])
     parts = [part for split in ("train", "validation") for part, _ in nexto_parts(split)]
-    beta = {name: json.loads((data / name / "manifest.json").read_text())["beta"] for name in {part.parts[1] for part in parts}}
-    jobs = [(str(package), part, beta[part.parts[1]]) for part in parts if not (answers(part) / "complete.json").is_file()]
-    rows = sum(json.loads((part / "complete.json").read_text())["rows"] for _, part, _ in jobs)
-    C.stage(f"New labels for {rows:,} rows of Nexto's own play, {len(parts) - len(jobs)} of {len(parts)} parts are done")
+    if not parts:
+        C.stop(f"the rows that the Nexto bot learned from are missing ({data / COLLECTED[0]}).")
+    left = [part for part in parts if not (answers(part) / "complete.json").is_file()]
+    rows = sum(json.loads((part / "complete.json").read_text())["rows"] for part in left)
+    C.stage(f"New labels for {rows:,} rows of Nexto's own play, {len(parts) - len(left)} of {len(parts)} parts are done")
+    if not left:
+        return
+    package = str(same_nexto(data / COLLECTED[0]))
+    beta = {name: json.loads((data / name / "manifest.json").read_text())["beta"] for name in {part.parts[1] for part in left}}
+    jobs = [(package, part, beta[part.parts[1]]) for part in left]
     if rows * 4 * TOP > shutil.disk_usage(data).free - 5e9:
         C.stop("the disk is too full.")
     start, done = time.monotonic(), 0

@@ -220,14 +220,19 @@ def choose_passes(found, price, first, units, rows, gpu):
 # ---------------------------------------------------------------- rows
 
 def signed_in(api):
+    """Backblaze, or the end with WRONG_KEYS if it is the keys' fault that it doesn't let us in."""
     keys = [os.environ.pop(name, "").strip() for name in ("B2_APPLICATION_KEY_ID", "B2_APPLICATION_KEY")]
     try:
         if not all(keys):
             raise G.Refused("One of the two keys is missing")
-        return G.Backblaze(*keys, api)
+        store = G.Backblaze(*keys, api)
+        store.list(f"v2-15hz/{G.RANK}")
+        return store
     except G.Refused as e:
-        print(f"Backblaze: {e}.", flush=True)
-        sys.exit(WRONG_KEYS)
+        if any(sign in str(e) for sign in ("missing", "with 400", "with 401", "with 403", "cannot see")):
+            print(f"{e}.", flush=True)
+            sys.exit(WRONG_KEYS)
+        C.stop(f"Backblaze can't be reached: {e}")
 
 
 def shards(args, data, kept, device, here):

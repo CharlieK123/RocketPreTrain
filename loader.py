@@ -336,6 +336,7 @@ class ObservationBatch:
     label_corrected: object
     row: object
     perspective: object
+    heat: object = None  # the temperature at which a row's move was drawn, if not 1
 
     @property
     def soft_target_probs(self):

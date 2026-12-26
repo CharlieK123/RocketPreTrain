@@ -141,7 +141,8 @@ def Optimise(
                 logits = model(*objects)
 
             # FP32 soft cross-entropy
-            log_probs = F.log_softmax(logits.float(), dim=-1)
+            heat = getattr(batch, "heat", None)
+            log_probs = F.log_softmax(logits.float() if heat is None else logits.float() / heat, dim=-1)
             selected = log_probs.gather(-1, topk_ids)
             loss = -(topk_probs * selected).sum(-1).mean()
 

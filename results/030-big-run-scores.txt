@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: a2134fca2f883ec89a3cf3da311df6718fa3b3af
-seconds: 6044
+seconds: 6849
 
 
 ##### Job 1 of 3: remote/real_nexto.py --scores --workers 3 --fix with-Nexto
@@ -101,3 +101,5 @@ all improvements with Nexto plain 109 shards 152M rows network alone at temperat
 The training runs in the other window. The matches start by themselves. Please leave this window open.
 
 === Matches
+
+big run bot 109 shards 304M rows network alone at temperature 0.5 vs current best 39M rows network alone at temperature 0.5: 256 games, won 160, drew 33, lost 63

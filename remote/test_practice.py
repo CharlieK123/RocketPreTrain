@@ -19,6 +19,7 @@ from test_reenact import shard
 from test_retrain import REPO
 from test_shooting import recorded
 from bc_loader import load_action_table
+from calm import HEIGHT, UP
 from nexto_bc import Match
 
 TABLE = load_action_table()
@@ -36,7 +37,7 @@ def shoot(match, speed):
 def on_the_roof(n):
     """What a car sees that drives along the floor with the ball on its roof."""
     obs = np.zeros((n, 234), np.float32)
-    obs[:, P.HEIGHT], obs[:, P.UP], obs[:, 9], obs[:, P.CONTACT] = 17 / 2044, 1, 1, 1
+    obs[:, HEIGHT], obs[:, UP], obs[:, 9], obs[:, P.CONTACT] = 17 / 2044, 1, 1, 1
     obs[:, 3], obs[:, 50] = 1000 / 2300, 130 / 5120
     return obs
 
@@ -243,8 +244,8 @@ class TestPractice(unittest.TestCase):
                 for _ in range(2):
                     yield ObservationBatch(x.split(OBJ_LENGTHS, 1), torch.full((len(x),), 7), torch.full((len(x), TOP), 7), torch.ones(len(x), TOP), *[None] * 5)
 
-        kinds = "reenacted", "shots", "matches", *P.STARTS
-        for number, held in (1, []), (2, ["matches"]), (3, ["matches"]):
+        kinds = "reenacted", "shots", "matches", "judged", *P.STARTS
+        for number, held in (1, []), (2, ["matches"]), (3, ["matches"]), (4, ["matches"]):
             shares = P.ROUNDS[number - 1]
             self.assertAlmostEqual(sum(shares.values()), 1)
             with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
@@ -316,6 +317,18 @@ class TestPractice(unittest.TestCase):
             self.assertTrue(all(0 < step < .2 for step in steps), steps)
             self.assertNotIn("Round", pc.run().split("=== The viewer")[0])  # finished: only the viewer opens
             self.assertEqual(pc.files(), after)
+
+            out = pc.run("--judged", "--duels", "16", "--steps", "300")
+            self.assertNotIn("Round 1", out)  # with the judge it goes on from the same first round
+            self.assertRegex(out, r"the judge has learned from [\d,]+ rows")
+            self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\),( \d+ of [\d,]+ \(judged\),)? \d+ of 32,060 \(flicks\)")  # these small bots hardly ever score, so there may be nothing to practise
+            self.assertIn("=== Round 3", out)
+            self.assertIn(f"BLUE = {new}, judged{COOL}    ORANGE = {NEXTO + COOL}", out)
+            now = pc.files()
+            self.assertEqual({k: now[k] for k in after}, after)
+            judged = [torch.load(pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-judged-{n}_1.pt", weights_only=True)["average"][name] for n in (2, 3)]
+            self.assertTrue(all(torch.isfinite(v).all() for v in judged))
+            self.assertTrue(0 < float((judged[0] - later[0]["average"][name]).norm()) < 2 * float((judged[1] - later[0]["average"][name]).norm()))
 
 
 if __name__ == "__main__":

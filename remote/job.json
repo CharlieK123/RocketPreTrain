@@ -1,21 +1,19 @@
 {
-  "id": "027-watch-the-bot-with-nexto-rows",
-  "about": "Watch the bot that learned from people and some of Nexto's games against the real Nexto. The first match starts by itself. Any key stops it, Enter plays another one. Please leave both windows open",
+  "id": "030-big-run",
+  "about": "The big run: one bot learns from 109 shards, with Nexto's own play in a quarter of every batch. First about 45 minutes in which more of that play is made, if the last job hasn't finished it, then about 8 hours of training, in as many sittings as you like. Close both windows whenever you want: the next double-click goes on, at most half an hour further back. At the very end the viewer opens",
   "command": [
-    "remote/real_nexto.py",
-    "--fix",
-    "with-Nexto"
+    "remote/in_turn.py",
+    "remote/plain_nexto.py",
+    "remote/all_improvements.py --all --nexto --plain --before with-Nexto"
   ],
-  "repeat": true,
   "beside": {
-    "id": "029-prepare-shards",
-    "about": "Prepares the 99 new shards for the big run (1 to 1.5 hours, nothing is deleted). Then a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes), more matches of Nexto against itself for the big run to learn from (about 35 minutes), and the newest bot against the real Nexto (about 10 to 20 minutes). It can be stopped at any time: the next double-click goes on where it was",
+    "id": "030-big-run-scores",
+    "about": "Matches while the bot learns: first the ten-shard bot against the real Nexto, then the new bot after each of its five passes. The first of those come after about two hours. Please leave this window open",
     "command": [
       "remote/in_turn.py",
-      "remote/prepare_shards.py",
-      "remote/rlgym_check.py",
-      "remote/more_nexto.py",
-      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto"
+      "remote/real_nexto.py --scores --workers 3 --fix with-Nexto",
+      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain --all"
     ]
   }
 }

@@ -31,8 +31,8 @@ With --nexto a quarter of every batch are rows of Nexto's own play, those that t
 more of the kind if more_nexto.py has collected them. On the ten shards the number of steps stays the same, so it sees a
 quarter fewer rows of people. With --all it still sees all their best plays PASSES times, so the night gets a third longer.
 The bot has a name of its own, " with Nexto". A bot that sees the same rows more than about 12 times learns them by heart.
-So after every quarter this also prints the loss on Nexto's play in matches that it hasn't seen. It must not climb. --nexto
-205 takes a tenth of every batch instead.
+So a night begins with more_nexto.py (--more 0 leaves that out), and after every quarter of the training this also prints
+the loss on Nexto's play in matches that it hasn't seen. It must not climb. --nexto 205 takes a tenth of every batch instead.
 """
 import argparse
 import itertools
@@ -50,6 +50,7 @@ import numpy as np
 
 import clean_shards as C
 import learned_kick_offs
+import more_nexto
 from equal_training import BATCH, line_up, rows_seen
 from every_play import KEPT, PART, TOP, Plays, unfold
 from prepare_shards import FOLDER, free_memory
@@ -58,7 +59,7 @@ from tanks import HIT
 NAME = "all improvements"
 SHARDS = 10  # it learns from the first ten, as its predecessor, and is checked on the next one
 STEPS, PIECES = 18948, 4  # as many steps as its predecessor. With --all PIECES are those of a pass
-PASSES, FEWEST = 6, 50  # with --all. With fewer shards the night is better spent on something else
+PASSES, FEWEST = 5, 50  # with --all. With fewer shards the night is better spent on something else
 KICK_OFFS, MORE_KICK_OFFS = 130_000, 500_000  # rows of them. There are about 260,000 different ones
 NEXTO = 512  # rows of every batch with --nexto, if it isn't told another number
 RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
@@ -216,8 +217,8 @@ def train(args, data, prefix, paths):
     C.stage("Checks before anything is written")
     if args.device == "cuda" and not torch.cuda.is_available():
         C.stop("PyTorch cannot see the GPU.")
-    print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. This needs about {31 if args.all else 4} GB of the disk.\n"
-          + ("It takes about 8 hours. To stop, close the windows: the next double-click goes on where it was." if args.all
+    print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
+          + ("It takes about 8 hours once they are prepared. To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
              else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
     done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
     last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
@@ -306,6 +307,7 @@ def main():
     p.add_argument("--fix", default="", help="The name of a change on trial. The bot gets it too, and is compared with the ten-shard bot without the change")
     p.add_argument("--before", default="", help="The fix of the ten-shard bot that it is compared with. Without it: the one that had none")
     p.add_argument("--nexto", type=int, nargs="?", const=NEXTO, default=0, metavar="ROWS", help=f"So many rows of every batch come from Nexto's own play, {NEXTO} without a number")
+    p.add_argument("--more", type=int, default=more_nexto.ROWS, metavar="ROWS", help="With --all and --nexto: so many more rows of Nexto's play are made first, once")
     p.add_argument("--passes", type=int, default=PASSES, help="With --all: how many times it sees the best plays")
     p.add_argument("--fewest", type=int, default=FEWEST, help="With --all: how many shards it needs")
     p.add_argument("--shards", type=int, default=SHARDS, help="It learns from the shards before this one, or with --all from all others. This one checks it")
@@ -358,6 +360,8 @@ def main():
 
     show_life(alive)
     if not paths[-1].exists():
+        if args.all and args.nexto and args.more:
+            subprocess.run([sys.executable, str(HERE / "more_nexto.py"), "--rows", str(args.more)], check=True)
         train(args, data, str(paths[-1]).removesuffix(f"_{len(paths)}.pt"), paths)
     if args.no_viewer:
         return

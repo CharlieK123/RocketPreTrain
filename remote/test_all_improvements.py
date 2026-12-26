@@ -473,6 +473,21 @@ class TestAllImprovements(unittest.TestCase):
             quick = f"quick bot 64 4 shards {int(net['optimizer']['state'][0]['step']) * 2048 / 1e6:.0f}M rows"
             self.assertEqual(played(pc.run(*small, "--scores"))[:2], [(quick + COOL, new + COOL), (quick + COOL, best + COOL)])
 
+            # A second night: the big run has done its five passes, a sixth goes on from there and plays the bot after five.
+            five, six = (pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_{n}.pt" for n in (20, 24))
+            torch.save(last | {"epoch": 20}, five)
+            piece[3].unlink()
+            piece[7].unlink()
+            out = pc.run("--passes", "6", "--no-viewer")
+            self.assertNotIn("20 of 24 quarters", out)
+            self.assertIn("24 of 24 quarters of a pass", out)
+            longer = torch.load(six, weights_only=True)
+            self.assertEqual(longer["shards"], [0, 2, 3])
+            self.assertGreater(longer["optimizer"]["state"][0]["step"], last["optimizer"]["state"][0]["step"])
+            torch.save(last | {"epoch": 20, "shards": [0, 2]}, five)  # only so that the two have different names in this small copy
+            finished = new.replace("3 shards", "2 shards")
+            self.assertEqual(played(pc.run("--passes", "6", "--scores"))[:3], [(finished + COOL, best + COOL), (new + COOL, finished + COOL), (new + COOL, best + COOL)])
+
 
 if __name__ == "__main__":
     unittest.main()

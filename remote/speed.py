@@ -1,5 +1,5 @@
-"""How fast this PC plays and learns with main.Model and with the quick networks for PPO (model/quick.py). It learns
-made-up moves and keeps nothing.
+"""How fast this PC plays and learns with main.Model, with a small version of it, 128 wide with 4 blocks, and with the quick
+networks for PPO (model/quick.py). It learns made-up moves and keeps nothing.
 
     python remote/speed.py                         # on the graphics card, then on one processor core, about 2 minutes
     python remote/speed.py --seconds 0 --device cpu    # a test
@@ -20,14 +20,18 @@ def main():
     import torch.nn.functional as F
     from learned_kick_offs import rows
     from main import Model
+    from model.modules import EntityEncoder
     from model.quick import Quick
+    from model.transformer import Transformer
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--seconds", type=float, default=2, help="for each number")
     p.add_argument("--device", choices=("cuda", "cpu"), help="only this one")
     args = p.parse_args()
     made = rows(max(map(max, AT_ONCE.values())))
-    networks = {"main.Model": Model(sight=True, fine=True), **{f"Quick({width})": Quick(width) for width in (1024, 512, 256)}}
+    small = Model(sight=True, fine=True)
+    small.encoder, small.transformer = EntityEncoder(128, 128, sight=True, fine=True), Transformer(128, 4, 4, 512, 4, 256, 279)
+    networks = {"main.Model": Model(sight=True, fine=True), "its small": small, **{f"Quick({width})": Quick(width) for width in (1024, 512, 256)}}
     torch.set_num_threads(1)
 
     for device in [args.device] if args.device else ["cuda", "cpu"]:

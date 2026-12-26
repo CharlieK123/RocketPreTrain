@@ -39,6 +39,10 @@ the loss on Nexto's play in matches that it hasn't seen. It must not climb. --ne
 With --plain too, the labels of those rows are what Nexto does when it sees only what our bot sees, its 12 likeliest moves
 with their odds. plain_nexto.py makes them first. The bot's name ends on " with Nexto plain".
 
+With --all, --passes 10 goes on from a bot that has finished its five passes: same shards, weights and optimiser, the
+learning rate starts again at half of its first peak. Each further pass plays the bot after five passes. In the lab ten
+passes beat five by 0.6 goals a game (docs/handoff/EXPERIMENTS.md).
+
 With --quick it's a small plain network for PPO (model/quick.py) that learns the same rows in the same way, 512 wide or as
 wide as the number behind it. With --all it's called the quick bot, and also plays the big run bot if that is done.
 """
@@ -408,6 +412,9 @@ def main():
             new, last = title(path, called), path == paths[-1]
             files[new] = path
             matches = [*bouts(new), (before + C.COOL, new + C.BOTH)] if last else bouts(new)[:1]  # a match beside it halves the speed of the training
+            if args.all and n > PASSES * PIECES and (finished := paths[PASSES * PIECES - 1]).exists():  # do more passes still make it better?
+                files[title(finished, called)] = finished
+                matches = [(title(finished, called) + C.COOL, new + C.COOL), *(matches if last else [])]
             if args.quick and last and big:
                 files[title(big[0], BIG)] = big[0]
                 matches.insert(0, (title(big[0], BIG) + C.COOL, new + C.COOL))

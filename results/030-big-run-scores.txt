@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3e57af94720b061dc2cc7342f293abea137fd567
-seconds: 1533
+seconds: 7045
 
 
 ##### Job 1 of 3: remote/real_nexto.py --scores --workers 3 --fix with-Nexto
@@ -70,3 +70,71 @@ Goal difference per game: -5.08 (95% interval -5.44 to -4.71)
   (14.9 minutes)
 
 all improvements with Nexto 39M rows network alone at temperature 0.3 vs the real Nexto: 252 games, won 3, drew 6, lost 243
+Goal difference per game: -5.86 (95% interval -6.25 to -5.48)
+                                                                                             the real Nexto  all improvements with Nexto 39M rows network alone at temperature 0.3
+  goals per game                                                                                       8.55                                                                   2.69
+    within 6 s of a kick-off                                                                           0.75                                                                   0.61
+  ball touches per minute                                                                              35.8                                                                   58.1
+  flips per minute                                                                                     11.1                                                                   11.4
+  full boost tanks per minute                                                                           4.0                                                                    2.7
+  clean landings                                                                                      91.4%                                                                  77.6%
+  time with wheels down                                                                               69.0%                                                                  69.4%
+  time driving on walls                                                                                3.0%                                                                   3.8%
+  time stuck on roof or side                                                                           0.4%                                                                   0.8%
+  average speed (uu/s)                                                                                 1422                                                                   1441
+  average speed towards ball                                                                            434                                                                    512
+  average boost                                                                                          48                                                                     44
+
+                                              8 of 10 people                                                         the real Nexto  all improvements with Nexto 39M rows network alone at temperature 0.3
+  ball touches per minute                       15.2 to 23.5                                                                  22.4                                                                   19.2 
+    with the other car close by                   4.7 to 9.0                                                                  10.1*                                                                   7.1 
+  shots on goal per minute                      1.89 to 4.30                                                                  3.71                                                                   2.34 
+  touches with wheels off the ground              49% to 71%                                                                   59%                                                                    40%*
+  speed when touching the ball                  1352 to 1601                                                                  1444                                                                   1333*
+  speed the ball gains towards the goal           289 to 672                                                                   706*                                                                   208*
+  flips per minute                              10.1 to 15.1                                                                  11.8                                                                    8.3*
+  full boost tanks per minute                     3.2 to 5.3                                                                   4.4                                                                    3.0*
+  small boost pads per minute                    8.8 to 14.0                                                                   9.5                                                                    5.9*
+  boost used per minute                           433 to 567                                                                   425*                                                                   250*
+  boost in the tank                                 36 to 49                                                                    51*                                                                    48 
+  time behind the ball                            69% to 81%                                                                   75%                                                                    64%*
+  time nearer to the ball than the other          41% to 58%                                                                   51%                                                                    49% 
+  time within 250 units of the ball                6% to 12%                                                                   12%*                                                                   17%*
+  distance to the ball                          1133 to 1556                                                                  1498                                                                   1437 
+  time with wheels down                           49% to 64%                                                                   67%*                                                                   73%*
+  time driving on walls                             4% to 9%                                                                    3%*                                                                    4% 
+  time at top speed                               12% to 22%                                                                   11%*                                                                    9%*
+  speed                                         1402 to 1593                                                                  1432                                                                   1419 
+  speed towards the ball                          355 to 584                                                                   342*                                                                   399 
+  how unlike the average person                        0.78                                                                   0.99                                                                   1.62 
+  (10.6 minutes)
+
+=== Summary
+all improvements with Nexto 39M rows network alone at temperature 0.5 v the real Nexto   won   9, drew   5, lost 238, goals per game -5.08 (SE 0.18), +0.27 of it within 6 s of a kick-off, unlike people 1.34 v 0.98
+all improvements with Nexto 39M rows network alone at temperature 0.3 v the real Nexto   won   3, drew   6, lost 243, goals per game -5.86 (SE 0.20), -0.14 of it within 6 s of a kick-off, unlike people 1.62 v 0.99
+
+##### Job 2 of 3: remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+The training runs in the other window. The matches start by themselves. Please leave this window open.
+
+=== Matches

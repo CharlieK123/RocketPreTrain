@@ -5,6 +5,9 @@ cars, ball and goals stand to each other. All of that follows from the row, but 
 a network needs a lot of games to learn those. So 135 such numbers are worked out here, with the ball's own physics
 and plain geometry. Rows, labels and prepared shards stay as they are.
 
+Close to the ball a few units decide, and in a row, where places are divided by 5,120, those hardly show. So on request
+(fine) both cars and the ball also bring their places and speeds magnified, another 111 numbers.
+
 None of it says what to do. That is still learned from people only.
 """
 import math
@@ -12,6 +15,8 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from model.light import direction, magnified
 
 FIELD = 4096., 6000., 2044.  # the own car's place in a row is divided by these
 FAR, FAST = 5120., 2300.  # and the other places and speeds by these
@@ -21,6 +26,7 @@ RADIUS = 93.  # of the ball
 GRAVITY = 650.
 BOUNCE = .6  # of its speed that it keeps
 SIZE = 135
+FINE = 51, 30, 30  # what own car, other car and ball bring once more, magnified
 
 
 def heights(z, speed, t):
@@ -122,21 +128,34 @@ def sights(x):
     return torch.cat(ahead + moment, 1)
 
 
+def closer(x):
+    """The 111 numbers of rows [n, 234]: places and speeds of own car with both goals, other car and ball, 4, 16 and 64
+    times as large (with tanh, so far things don't grow), and goals, other car and ball as directions."""
+    own, other, ball = torch.cat([x[:, :9], x[:, 20:26]], 1), x[:, 26:35], x[:, 48:57]
+    return torch.cat([magnified(own), direction(x[:, 20:23]), direction(x[:, 23:26]),
+                      magnified(other), direction(other[:, :3]), magnified(ball), direction(ball[:, :3])], 1)
+
+
 class Sight(nn.Module):
-    """The row and the 135 numbers, each with mean 0 and spread 1 over the training rows [n, 369].
+    """The row and the numbers above, each with mean 0 and spread 1 over the training rows [n, 369], or [n, 480] with fine.
 
     An input that is always 0 in training has no spread, so it must be 0 in play as well.
     """
 
-    def __init__(self):
+    def __init__(self, fine=False):
         super().__init__()
-        self.register_buffer("mu", torch.zeros(234 + SIZE))
-        self.register_buffer("sd", torch.ones(234 + SIZE))
+        self.fine = fine
+        size = 234 + SIZE + fine * sum(FINE)
+        self.register_buffer("mu", torch.zeros(size))
+        self.register_buffer("sd", torch.ones(size))
+
+    def seen(self, rows):
+        return torch.cat([rows, sights(rows), closer(rows)] if self.fine else [rows, sights(rows)], 1)
 
     @torch.no_grad()
     def scale_to(self, rows):
         """Call it once, before training, with some training rows [n, 234]."""
-        x = torch.cat([rows.float(), sights(rows.float())], 1)
+        x = self.seen(rows.float())
         self.mu.copy_(x.mean(0))
         self.sd.copy_(x.std(0).clamp_min(1e-2))
         return self
@@ -144,5 +163,4 @@ class Sight(nn.Module):
     @torch.no_grad()
     def forward(self, rows):
         with torch.autocast(rows.device.type, enabled=False):  # half precision is too coarse for places
-            rows = rows.float()
-            return (torch.cat([rows, sights(rows)], 1) - self.mu) / self.sd
+            return (self.seen(rows.float()) - self.mu) / self.sd

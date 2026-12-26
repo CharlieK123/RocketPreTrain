@@ -8,7 +8,8 @@ small bots, each in at least two trainings:
   flips       those at the ball are also shown at their exact moment, found by playing them again in the simulator (flips.py)
   kick-offs   in place of the replays' own, the run-ups of people that win the ball, driven again in the simulator
               (learned_kick_offs.py)
-  the ball    the network is given where the ball is going, and how the moment looks from the field (model/sight.py)
+  the ball    the network is given where the ball is going, how the moment looks from the field, and what is near it
+              magnified (model/sight.py)
   boost       in training the bot is told which full tank the person picks up within the next 3 seconds. That is only
               known from later rows. So in play a small network draws what a person would now go for, taught by the same
               ten shards (tanks.py)
@@ -99,7 +100,7 @@ def new_network(plays, device):
     torch.manual_seed(67)
     mirror = Mirror(load_action_table(), PAD_XY, device)
     rows = [torch.cat(mirror(b.objects, b.topk_ids, b.soft_target_probs)[0], 1) for b in itertools.islice(plays(0), 100)]
-    return Model(sight=True).to(device).scale_to(torch.cat(rows))
+    return Model(sight=True, fine=True).to(device).scale_to(torch.cat(rows))
 
 
 def foresight(path, batches):

@@ -72,4 +72,5 @@ def network_of(weights):
     if "net.0.weight" in weights:
         return Light(len(weights["net.0.weight"]), len(weights["net.9.weight"]))
     from main import Model
-    return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights)
+    return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
+                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9)

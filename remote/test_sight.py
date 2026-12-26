@@ -11,7 +11,7 @@ from bc_loader import PAD_XY, load_action_table
 from main import Model
 from model.light import network_of
 from model.mirror import Mirror
-from model.sight import FAR, FAST, FIELD, SIZE, roll_on, sights
+from model.sight import FAR, FAST, FIELD, FINE, SIZE, closer, roll_on, sights
 
 SIZES = 26, 22, 9, 7, 170
 
@@ -96,18 +96,43 @@ class Sights(unittest.TestCase):
         torch.testing.assert_close(sights(torch.cat(there, 1)).abs(), sights(x).abs(), atol=2e-3, rtol=0)
 
 
+class Closer(unittest.TestCase):
+    def test_numbers(self):
+        x, _, _ = rows()
+        own, other, ball = closer(x).split(FINE, 1)
+        self.assertTrue(bool(closer(x).isfinite().all()))
+        torch.testing.assert_close(ball[:, :3], torch.tanh(4 * x[:, 48:51]))
+        torch.testing.assert_close(own[:, 30 + 9:30 + 15], torch.tanh(64 * x[:, 20:26]))  # both goals, 64 times
+        near = x.clone()
+        near[:, 48:51] = torch.tensor([100., 20., 0.]) / FAR
+        moved = near.clone()
+        moved[:, 49] += 5 / FAR  # five units to the side are a thousandth in the row
+        self.assertGreater(float((closer(moved) - closer(near)).abs().max(1).values.min()), .05)
+        x[:, 26:48] = 0  # the other car is gone
+        self.assertTrue(bool(closer(x).isfinite().all()))
+
+    def test_mirror(self):
+        x, _, _ = rows()
+        ids, odds = torch.zeros(len(x), 1, dtype=torch.long), torch.ones(len(x), 1)
+        torch.manual_seed(0)
+        there = Mirror(load_action_table(), PAD_XY, torch.device("cpu"))(tuple(x.split(SIZES, 1)), ids, odds)[0]
+        torch.testing.assert_close(closer(torch.cat(there, 1)).abs(), closer(x).abs(), atol=2e-3, rtol=0)
+
+
 class Network(unittest.TestCase):
     def test_learns_and_loads(self):
         x, _, _ = rows()
-        net = Model(sight=True).scale_to(x)
-        seen = net.encoder.sight(x)
-        self.assertLess(float(seen.mean(0).abs().max()), 1e-3)
-        net(*x.split(SIZES, 1)).logsumexp(1).sum().backward()
-        self.assertTrue(all(w.grad is not None for w in net.parameters()))
-        again = network_of(net.state_dict())
-        again.load_state_dict(net.state_dict())
-        with torch.no_grad():
-            torch.testing.assert_close(again(*x[:9].split(SIZES, 1)), net(*x[:9].split(SIZES, 1)))
+        for fine in False, True:
+            net = Model(sight=True, fine=fine).scale_to(x)
+            seen = net.encoder.sight(x)
+            self.assertEqual(seen.shape[1], 234 + SIZE + fine * sum(FINE))
+            self.assertLess(float(seen.mean(0).abs().max()), 1e-3)
+            net(*x.split(SIZES, 1)).logsumexp(1).sum().backward()
+            self.assertTrue(all(w.grad is not None for w in net.parameters()))
+            again = network_of(net.state_dict())
+            again.load_state_dict(net.state_dict())
+            with torch.no_grad():
+                torch.testing.assert_close(again(*x[:9].split(SIZES, 1)), net(*x[:9].split(SIZES, 1)))
 
     def test_older_bots_stay(self):
         self.assertFalse(any("sight" in name for name in Model().state_dict()))

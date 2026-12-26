@@ -9,14 +9,16 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279, sight=False):
-        """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training."""
+    def __init__(self, action_space=279, sight=False, fine=False):
+        """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
+        fine: with sight, also both cars and the ball magnified."""
         super().__init__()
 
         self.encoder = EntityEncoder(
             dim=256,
             hidden_size=256,
-            sight=sight
+            sight=sight,
+            fine=fine
         )
 
         self.transformer = Transformer(

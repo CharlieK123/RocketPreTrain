@@ -1,22 +1,20 @@
 {
-  "id": "023-smooth",
-  "about": "Ten-shard trial: a bot that learns from steadier places of cars and ball (about 40 minutes), then watch it play. Please leave both windows open",
+  "id": "025-real-nexto",
+  "about": "Watch our best bot, and then our Nexto-trained bot, against the real Nexto. The first match starts by itself. Press any key to stop it, then type 2 and Enter for the second. Please leave both windows open",
   "command": [
-    "remote/all_improvements.py",
-    "--fix",
-    "smooth"
+    "remote/real_nexto.py"
   ],
   "repeat": true,
   "beside": {
-    "id": "024-smooth-scores",
-    "about": "Waits for that training, then plays the new bot's matches against the Nexto bot and last night's bot, about 20 minutes. You can watch meanwhile",
+    "id": "026-real-nexto-scores-and-trials",
+    "about": "First 256 scored games of each bot against the real Nexto (about 10 minutes). Then two ten-shard trials with their matches, about 50 minutes each: the magnified view of cars and ball, and a quarter of every batch from Nexto's own play. You can watch meanwhile",
     "command": [
-      "remote/all_improvements.py",
-      "--fix",
-      "smooth",
-      "--scores",
-      "--workers",
-      "6"
+      "remote/in_turn.py",
+      "remote/real_nexto.py --scores --workers 6",
+      "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
+      "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",
+      "remote/all_improvements.py --nexto --before magnified --no-viewer",
+      "remote/all_improvements.py --nexto --before magnified --scores --workers 6"
     ]
   }
 }

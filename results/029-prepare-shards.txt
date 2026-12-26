@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d3f1b89a05d414fcf775b43d40bf6f254d8812d0
-seconds: 1861
+seconds: 2484
 
 
 ##### Job 1 of 4: remote/prepare_shards.py
@@ -72,3 +72,25 @@ They take 28 GB of the disk's 48 free GB. 3 processes, 8 GB of free memory, valu
   shard  72: 1,049,012 of 4,123,498 plays, 83 s | 62 of 99 shards in 30.0 minutes, about 18 left | 32 GB free
   shard  73: 1,029,697 of 4,045,731 plays, 83 s | 63 of 99 shards in 30.3 minutes, about 17 left | 31 GB free
   shard  74: 1,037,003 of 4,075,213 plays, 83 s | 64 of 99 shards in 31.0 minutes, about 17 left | 31 GB free
+  shard  75: 1,059,867 of 4,162,320 plays, 85 s | 65 of 99 shards in 31.4 minutes, about 16 left | 31 GB free
+  shard  76: 1,060,791 of 4,168,485 plays, 86 s | 66 of 99 shards in 31.8 minutes, about 16 left | 31 GB free
+  shard  77: 1,054,444 of 4,142,860 plays, 86 s | 67 of 99 shards in 32.4 minutes, about 15 left | 30 GB free
+  shard  78: 1,074,920 of 4,222,810 plays, 86 s | 68 of 99 shards in 32.9 minutes, about 15 left | 30 GB free
+  shard  79: 1,073,675 of 4,217,952 plays, 85 s | 69 of 99 shards in 33.2 minutes, about 14 left | 30 GB free
+  shard  80: 1,073,979 of 4,219,561 plays, 87 s | 70 of 99 shards in 33.9 minutes, about 14 left | 30 GB free
+  shard  81: 1,057,033 of 4,154,631 plays, 84 s | 71 of 99 shards in 34.3 minutes, about 14 left | 29 GB free
+  shard  82: 1,073,668 of 4,218,767 plays, 85 s | 72 of 99 shards in 34.6 minutes, about 13 left | 29 GB free
+  shard  83: 1,065,971 of 4,188,527 plays, 85 s | 73 of 99 shards in 35.3 minutes, about 13 left | 29 GB free
+  shard  84: 1,048,204 of 4,118,006 plays, 85 s | 74 of 99 shards in 35.7 minutes, about 12 left | 28 GB free
+  shard  85: 1,060,629 of 4,166,987 plays, 85 s | 75 of 99 shards in 36.0 minutes, about 12 left | 28 GB free
+  shard  86: 1,044,205 of 4,103,693 plays, 83 s | 76 of 99 shards in 36.7 minutes, about 11 left | 28 GB free
+  shard  87: 1,050,129 of 4,125,495 plays, 84 s | 77 of 99 shards in 37.1 minutes, about 11 left | 28 GB free
+  shard  88: 1,042,410 of 4,096,217 plays, 83 s | 78 of 99 shards in 37.4 minutes, about 10 left | 27 GB free
+  shard  89: 1,086,621 of 4,269,019 plays, 86 s | 79 of 99 shards in 38.1 minutes, about 10 left | 27 GB free
+  shard  90: 1,058,354 of 4,157,812 plays, 86 s | 80 of 99 shards in 38.5 minutes, about 9 left | 27 GB free
+  shard  91: 1,069,178 of 4,201,163 plays, 87 s | 81 of 99 shards in 38.8 minutes, about 9 left | 27 GB free
+  shard  92: 1,071,384 of 4,208,764 plays, 86 s | 82 of 99 shards in 39.5 minutes, about 8 left | 26 GB free
+  shard  93: 1,053,885 of 4,139,619 plays, 86 s | 83 of 99 shards in 39.9 minutes, about 8 left | 26 GB free
+  shard  94: 1,058,051 of 4,155,878 plays, 86 s | 84 of 99 shards in 40.3 minutes, about 7 left | 26 GB free
+  shard  95: 1,070,957 of 4,208,569 plays, 86 s | 85 of 99 shards in 41.0 minutes, about 7 left | 26 GB free
+  shard  96: 1,061,092 of 4,166,407 plays, 86 s | 86 of 99 shards in 41.4 minutes, about 6 left | 25 GB free

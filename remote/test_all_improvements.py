@@ -223,6 +223,16 @@ def collect_nexto(folder, n):
     return np.concatenate([x[:, 0], x[:, 1]]).astype(np.float32), table[move.T.ravel()]
 
 
+def plain_labels(data):
+    """What plain_nexto.py writes for the rows of collect_nexto. Here 12 moves are always as likely."""
+    for part in data.glob("nexto_exact_*/*/part_*"):
+        to, rows = answers(part), len(np.load(part / "actions.npy"))
+        to.mkdir(parents=True)
+        np.save(to / "moves.npy", np.tile(np.arange(12, dtype=np.uint8), (rows, 1)))
+        np.save(to / "odds.npy", np.full((rows, 12), 1 / 12, np.float16))
+        (to / "complete.json").write_text("{}")
+
+
 class SmallPC:
     """A folder like the PC's: three shards or more, the older bots, and a viewer that writes down what it's sent."""
 
@@ -370,12 +380,7 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn(f"3  {fixed.replace('with Nexto', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
             second.unlink()
 
-            for part in (pc.root / "data").glob("nexto_exact_*/*/part_*"):
-                to, rows = answers(part), len(np.load(part / "actions.npy"))
-                to.mkdir(parents=True)
-                np.save(to / "moves.npy", np.tile(np.arange(12, dtype=np.uint8), (rows, 1)))
-                np.save(to / "odds.npy", np.full((rows, 12), 1 / 12, np.float16))
-                (to / "complete.json").write_text("{}")
+            plain_labels(pc.root / "data")
             self.assertIn("--plain is for --nexto", pc.run("--plain", code=2))
             out = pc.run("--nexto", "--plain", "--no-viewer")  # its labels say that 12 moves are as likely: nobody foresees more
             self.assertGreater(float(re.findall(r"On Nexto's play in matches that it hasn't seen: loss (\d+\.\d+)", out)[-1]), 2.4)
@@ -391,19 +396,20 @@ class TestAllImprovements(unittest.TestCase):
             self.assertEqual(pc.files(), after)
 
     def test_all_shards(self):
-        """A night over every shard but one with Nexto's play in every batch, closed in its second pass. A shard that comes in later
-        doesn't change what it learns from."""
+        """A night over every shard but one with Nexto's play and its plain labels in every batch, closed in its second pass. A shard
+        that comes in later doesn't change what it learns from."""
         import torch
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             pc = SmallPC(tmp, 4)
-            pc.command += ["--all", "--nexto", "--more", "0", "--before", "with-Nexto", "--passes", "2", "--shards", "1", "--fewest", "3"]
+            pc.command += ["--all", "--nexto", "--plain", "--more", "0", "--before", "with-Nexto", "--passes", "2", "--shards", "1", "--fewest", "3"]
             ten = pc.inner / "checkpoint_v4_all-improvements-with-Nexto_1-mean_4.pt"
             collect_nexto(pc.root / "data", 300)
+            plain_labels(pc.root / "data")
             before = pc.files()
             self.assertIn("4 shards are ready. It needs 9 to learn from", pc.run("--fewest", "9", code=1))
 
-            piece = [pc.inner / f"checkpoint_v4_all-improvements-with-Nexto_all-mean_{k}.pt" for k in range(1, 9)]
+            piece = [pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_{k}.pt" for k in range(1, 9)]
             pc.stop_after(piece[4])
             first = torch.load(piece[3], weights_only=True)
             self.assertEqual(first["shards"], [0, 2, 3])
@@ -417,7 +423,8 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn("8 of 8 quarters of a pass", out)
             self.assertRegex(out, r"600 rows of Nexto's own play, 512 in every batch")
             self.assertRegex(out, r"On Nexto's play in matches that it hasn't seen: loss \d\.\d+")
-            self.assertEqual(pc.trained(), ["with-Nexto_1-mean_4.pt", "with-Nexto_all-mean_4.pt", "with-Nexto_all-mean_8.pt"])
+            self.assertIn("New labels for 0 rows of Nexto's own play, 3 of 3 parts are done", out)
+            self.assertEqual(pc.trained(), ["with-Nexto-plain_all-mean_4.pt", "with-Nexto-plain_all-mean_8.pt", "with-Nexto_1-mean_4.pt"])
             last = torch.load(piece[7], weights_only=True)
             self.assertEqual(last["shards"], [0, 2, 3])
             steps = [int(saved["optimizer"]["state"][0]["step"]) for saved in (first, last)]
@@ -425,7 +432,7 @@ class TestAllImprovements(unittest.TestCase):
             scored = scores.communicate(timeout=600)[0]
             print(scored)
             self.assertEqual(scores.returncode, 0)
-            half, new = (f"all improvements with Nexto 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
+            half, new = (f"all improvements with Nexto plain 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
             ten_shards = NEW.replace(" improvements ", " improvements with-Nexto ")
             self.assertEqual(played(scored), [(half + COOL, NEXTO + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS), (new + COOL, ten_shards + COOL)])
             self.assertIn(f"BLUE = {new + COOL}    ORANGE = {NEXTO + COOL}", out)

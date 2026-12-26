@@ -12,7 +12,7 @@ sys.path[:0] = [str(REPO), str(REPO / "remote")]
 
 import compare_bots  # noqa: E402
 import nexto_bc  # noqa: E402
-from clean_shards import COOL, REAL  # noqa: E402
+from clean_shards import COLDER, COOL, REAL  # noqa: E402
 from real_nexto import BEST, RealNexto  # noqa: E402
 from test_all_improvements import NEXTO, SmallPC, played  # noqa: E402
 
@@ -93,7 +93,7 @@ class TestRealNexto(unittest.TestCase):
         best.write_bytes(next(pc.inner.glob("checkpoint_v4_no-spin-on-time_*_4.pt")).read_bytes())
         package.rename(pc.root / "nexto")
         before, pairs = pc.files(), [(f"{BEST} 39M rows{COOL}", REAL), (NEXTO + COOL, REAL)]
-        self.assertEqual(played(pc.run("--scores")), pairs)
+        self.assertEqual(played(pc.run("--scores")), [(ours.replace(COOL, how), REAL) for ours, _ in pairs for how in (COOL, COLDER)])
         after = pc.files()
         self.assertEqual({k: after[k] for k in before}, before)
         self.assertNotIn("=== Matches", pc.run("--scores"))
@@ -109,7 +109,7 @@ class TestRealNexto(unittest.TestCase):
         for end in "", "-practised-1_1", "-judged-2_1":  # a third round isn't finished
             best.with_name(f"{best.stem.replace('smooth', 'with-Nexto')}{end}.pt").write_bytes(best.read_bytes())
         out = pc.run("--scores", "--fix", "with-Nexto")
-        self.assertEqual(played(out), [(f"{name}{more}{COOL}", REAL) for more in ("", " practised", " practised 2 times, judged")])
+        self.assertEqual(played(out), [(f"{name}{more}{how}", REAL) for more in ("", " practised", " practised 2 times, judged") for how in (COOL, COLDER)])
         self.assertNotIn("=== Matches", pc.run("--scores"))
 
 

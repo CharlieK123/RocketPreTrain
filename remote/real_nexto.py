@@ -6,7 +6,9 @@
 
 It is the Nexto whose matches the Nexto bot learned from, out of the same folder. It sees the match in its own way, has its
 own 90 moves and always plays the one that it finds best. When it made the training data it drew them, close to that
-(beta 0.95). Our bots play by their network alone. Both sides decide 15 times a second, and their moves count at once.
+(beta 0.95). Our bots play by their network alone, in the viewer at temperature 0.5, in the scored games also at 0.3: in the
+lab small bots with Nexto's rows lost to it by 0.9 goals less that way. Both sides decide 15 times a second, and their moves
+count at once.
 """
 import argparse
 import os
@@ -78,7 +80,7 @@ def main():
     else:
         ours |= {after: file for judges in (False, True) for _, file, after in after_rounds(path, name, judges) if file.exists()}
     files |= {**ours, C.REAL: same_nexto(Path("data") / COLLECTED[0])}
-    pairs = [(C.REAL, bot + C.COOL) for bot in ours]
+    pairs = [(C.REAL, bot + how) for bot in ours for how in ((C.COOL, C.COLDER) if args.scores else (C.COOL,))]
     book = C.Book(home / "real_nexto-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
     if args.scores:
         lines = [match["line"] for match in book.play(pairs, args.games)]

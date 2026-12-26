@@ -134,9 +134,25 @@ class TestCleanShards(unittest.TestCase):
         m = Match()
         m.new_game()
         with mock.patch.dict(C._bots, {"copy": Habit([1, 0, 0, 0, 0, 1, 0, 0])}):
-            for how, jumps in (C.COOL, True), (C.SHARP, False):
+            for how, jumps in (C.COOL, True), (C.COLDER, True), (C.SHARP, False):
                 self.assertEqual((C.player("copy" + how, {}, "cpu", 0).act(m.observation())[:, 5] > .5).all(), jumps)
         m.close()
+
+    def test_temperature(self):
+        """Of two moves with odds of 2 to 1 the likelier comes in 4 of 5 draws at temperature 0.5 and in 10 of 11 at 0.3."""
+        import torch
+        from clean_shards import COLDER, COOL, picking
+
+        class Unsure(Habit):
+            def model(self, own, *_):
+                odds = torch.full((len(own), len(self.table)), 1e-9)
+                odds[:, 0], odds[:, 1] = 2, 1
+                return odds.log()
+
+        bot = Unsure([1, 0, 0, 0, 0, 0, 0, 0])
+        for how, share in (COOL, 4 / 5), (COLDER, 2 ** (10 / 3) / (1 + 2 ** (10 / 3))):
+            moves = picking(bot, how, 0, False).act(np.zeros((20000, 234), np.float32))
+            self.assertAlmostEqual((moves == bot.table[0]).all(1).mean(), share, delta=.01)
 
     def test_flicks(self):
         """A jump with 4% odds on every decision only comes if the odds add up while the ball lies on the car. A flip follows."""

@@ -54,7 +54,9 @@ FLICKS = " lively with flicks and recorded kick-offs"  # lively, and while the b
 COOL = " network alone at temperature 0.5"  # draws each move from its odds squared, and no rule of ours changes them. Without any such word it draws from the odds as they are
 EARLY = " early jumps"  # calm. Other copies of people that pick in one of these ways don't jump on their way to a kick-off ball
 REAL = "the real Nexto"  # not one of our networks but Nexto itself (real_nexto.py)
-WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, EARLY
+COLDER = " network alone at temperature 0.3"  # the same, closer to always playing its likeliest move
+WAYS = CALM, SHARP, STEADY, KICKS, SOFTER, LIVELY, FLICKS, COOL, COLDER, EARLY
+ALONE = {SHARP: 2, COOL: 2, COLDER: 1 / .3}  # the power of the odds from which the network alone draws
 POWER = {STEADY: 2, KICKS: 2, SOFTER: 1.4, LIVELY: 2, FLICKS: 2}
 PART = 32  # games of a match that one process plays
 MATCHES = (("today's V4", "today's V4 calm"),
@@ -471,8 +473,8 @@ def picking(bot, how, seed, wait, drive=True):
             if wait:  # before the softmax: a bot that is quite sure of a jump would have no odds left for anything else
                 logits = logits.masked_fill(torch.from_numpy(np.outer(running_up(obs), self.not_yet)).to(logits.device), -torch.inf)
             odds = logits.softmax(-1).cpu().numpy()
-            if how in (SHARP, COOL):
-                return bot.table[(2 * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
+            if how in ALONE:
+                return bot.table[(ALONE[how] * np.log(odds + 1e-12) + self.rng.gumbel(size=odds.shape)).argmax(1)]
             own = odds if how in (LIVELY, FLICKS) else None
             carry = carrying(obs) if how == FLICKS else None
             if how in POWER:
@@ -495,7 +497,7 @@ def player(name, files, device, seed, drive=True):
     bot = name.removesuffix(how)
     if bot not in _bots:
         _bots[bot] = open_bot(bot, files[bot.removesuffix(LAST)], device)
-    wait = how not in (EARLY, COOL) and not bot.startswith("Nexto bot")
+    wait = how not in (EARLY, COOL, COLDER) and not bot.startswith("Nexto bot")
     return picking(_bots[bot], how, seed, wait, drive) if how else _bots[bot]
 
 

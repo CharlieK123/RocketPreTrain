@@ -79,9 +79,9 @@ def find_files(home):
 
 def fairness(names):
     """In plain words, whether both sides pick their moves by the same rules."""
-    from clean_shards import COOL, FLICKS, KICKS, STEADY, plain
+    from clean_shards import COLDER, COOL, FLICKS, KICKS, STEADY, plain
     words = {FLICKS: "our rules (recorded kick-offs and the flick rule)", KICKS: "recorded kick-offs and the steady rule",
-             STEADY: "the steady rule only", COOL: "the network alone, no rules of ours", "": "the network alone, no rules of ours"}
+             STEADY: "the steady rule only", COOL: "the network alone, no rules of ours", COLDER: "the network alone, no rules of ours, with less luck in its moves", "": "the network alone, no rules of ours"}
     blue, orange = (words.get(how, how.strip()) for how in (name.removeprefix(plain(name)) for name in names))
     return f"FAIR MATCH. Both sides: {blue}." if blue == orange else f"NOT A FAIR MATCH. Blue: {blue}. Orange: {orange}."
 

@@ -25,7 +25,7 @@ one, and plays no match twice. Nothing is downloaded. Of its own checkpoints it 
 
 With --all it learns from every shard that is here but one, PASSES times over their best plays, in the same way. That
 takes a night. It leaves a checkpoint every quarter of a pass and keeps those after each pass, and the second window
-plays each of them against the best ten-shard bot and the Nexto bot. So the night shows whether the bot still gets better.
+plays each of them against the best ten-shard bot. So the night shows whether the bot still gets better.
 In matches it's called the big run bot, and the ten-shard bot the current best.
 
 With --nexto a quarter of every batch are rows of Nexto's own play, those that the Nexto bot learned from (nexto_bc.py) and
@@ -384,7 +384,7 @@ def main():
             new = title(path, BIG if args.all else name)
             files[new] = path
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
-            matches = [*bouts(new), (before + C.COOL, new + C.BOTH)] if path == paths[-1] else bouts(new)[:2]
+            matches = [*bouts(new), (before + C.COOL, new + C.BOTH)] if path == paths[-1] else bouts(new)[:1]  # a match beside it halves the speed of the training
             results += [r["line"] for r in book.play(matches, args.games)]
             print("\n" + "\n".join(results), flush=True)
         C.stage("Summary")

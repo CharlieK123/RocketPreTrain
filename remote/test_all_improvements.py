@@ -456,8 +456,7 @@ class TestAllImprovements(unittest.TestCase):
             self.assertEqual(scores.returncode, 0)
             half, new = (f"big run bot 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
             best = NEW.replace("all improvements", "current best")
-            self.assertEqual(played(scored), [(half + COOL, best + COOL), (half + COOL, NEXTO + COOL),
-                                              (new + COOL, best + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS), (new + BOTH, best + COOL)])
+            self.assertEqual(played(scored), [(half + COOL, best + COOL), (new + COOL, best + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS), (new + BOTH, best + COOL)])
             self.assertIn(f"BLUE = {new + COOL}    ORANGE = {best + COOL}", out)
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)

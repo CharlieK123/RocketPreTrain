@@ -51,7 +51,7 @@ Legacy `view_expert_rollout.py` plays IDM labels in RocketSim and RLViser; inspe
 Charlie double-clicks `run_claude.bat`. It fetches the newest `remote/runner.py` and `remote/job.json` from the queue branch, runs the job and pushes its output to `results/` on the branch `claude/pc-results`, at the latest every 10 minutes. `"beside"` in the job file opens a second window with a job of its own, for example matches while the viewer is open. A job must be able to go on after a stop, because the next double-click starts it again. Queue only what Charlie has said yes to.
 
 - `remote/all_improvements.py`: prepares the ten shards, trains the bot with all improvements on 39M rows, opens the viewer. Beside it `--scores --workers 6` waits for the training and plays the matches.
-- `remote/all_improvements.py --all`: the same recipe on every shard that is there but number 10, six passes, about 8 hours and 31 GB. Beside it `--all --scores --workers 6` plays each pass's bot. Not queued yet.
+- `remote/all_improvements.py --all`: the same recipe on every shard that is there but number 10, five passes, about 8 hours and 31 GB, with `--nexto --plain` as the big run. Beside it the same with `--scores --workers 4` plays each pass's bot against the bot of `--before`, which halves the training's speed for about 20 minutes a match.
 
 ### Data/cloud auth and Git
 - B2 credentials via env vars or interactive prompts; see DATASET. Never store in repository or print values, no credentials in handover. Use least-privilege key (read-only for training, write-limited prefixes only if exporting). Rotate key if leaked.

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d3f1b89a05d414fcf775b43d40bf6f254d8812d0
-seconds: 2484
+seconds: 3106
 
 
 ##### Job 1 of 4: remote/prepare_shards.py
@@ -94,3 +94,22 @@ They take 28 GB of the disk's 48 free GB. 3 processes, 8 GB of free memory, valu
   shard  94: 1,058,051 of 4,155,878 plays, 86 s | 84 of 99 shards in 40.3 minutes, about 7 left | 26 GB free
   shard  95: 1,070,957 of 4,208,569 plays, 86 s | 85 of 99 shards in 41.0 minutes, about 7 left | 26 GB free
   shard  96: 1,061,092 of 4,166,407 plays, 86 s | 86 of 99 shards in 41.4 minutes, about 6 left | 25 GB free
+  shard  97: 1,057,816 of 4,156,415 plays, 86 s | 87 of 99 shards in 41.7 minutes, about 6 left | 25 GB free
+  shard  98: 1,087,152 of 4,270,472 plays, 86 s | 88 of 99 shards in 42.4 minutes, about 5 left | 25 GB free
+  shard  99: 1,065,672 of 4,185,423 plays, 87 s | 89 of 99 shards in 42.8 minutes, about 5 left | 24 GB free
+  shard 100: 1,044,871 of 4,104,432 plays, 86 s | 90 of 99 shards in 43.1 minutes, about 4 left | 24 GB free
+  shard 101: 1,045,368 of 4,106,611 plays, 84 s | 91 of 99 shards in 43.8 minutes, about 4 left | 24 GB free
+  shard 102: 1,049,352 of 4,121,462 plays, 84 s | 92 of 99 shards in 44.2 minutes, about 3 left | 24 GB free
+  shard 103: 1,058,595 of 4,159,883 plays, 84 s | 93 of 99 shards in 44.5 minutes, about 3 left | 23 GB free
+  shard 104: 1,059,649 of 4,160,060 plays, 86 s | 94 of 99 shards in 45.2 minutes, about 2 left | 23 GB free
+  shard 105: 1,054,617 of 4,145,096 plays, 85 s | 95 of 99 shards in 45.6 minutes, about 2 left | 23 GB free
+  shard 106: 1,073,953 of 4,219,837 plays, 86 s | 96 of 99 shards in 46.0 minutes, about 1 left | 23 GB free
+  shard 107: 1,067,623 of 4,196,516 plays, 83 s | 97 of 99 shards in 46.6 minutes, about 1 left | 22 GB free
+  shard 108: 1,041,761 of 4,091,934 plays, 81 s | 98 of 99 shards in 47.0 minutes, about 0 left | 22 GB free
+  shard 109: 1,051,727 of 4,131,999 plays, 78 s | 99 of 99 shards in 47.3 minutes, about 0 left | 22 GB free
+
+110 shards are ready: 115.0 million best plays in data/processed/best-quarter-v2-smooth/gc.
+
+##### Job 2 of 4: remote/rlgym_check.py
+checkpoint_v4_all-improvements-with-Nexto_10-mean_4.pt, rocketsim 2.2.1, rlgym-api 2.0.0, rlgym-rocket-league 2.0.1
+  rows                         18,000

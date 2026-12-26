@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3e57af94720b061dc2cc7342f293abea137fd567
-seconds: 1349
+seconds: 2026
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -169,3 +169,11 @@ BF16: True | Compiled: False | Muon
 Epoch 1 | Step 1,000 | Loss: 4.0789 | Acc: 20.79% | 19,907 samples/s
 Epoch 1 | Step 2,000 | Loss: 3.6970 | Acc: 23.59% | 19,981 samples/s
 Epoch 1 | Step 3,000 | Loss: 3.5372 | Acc: 25.06% | 19,952 samples/s
+Epoch 1 | Step 4,000 | Loss: 3.4440 | Acc: 26.05% | 19,921 samples/s
+Epoch 1 | Step 5,000 | Loss: 3.3812 | Acc: 26.80% | 20,171 samples/s
+Epoch 1 | Step 6,000 | Loss: 3.3379 | Acc: 27.33% | 20,918 samples/s
+Epoch 1 | Step 7,000 | Loss: 3.3056 | Acc: 27.74% | 21,464 samples/s
+Epoch 1 | Step 8,000 | Loss: 3.2809 | Acc: 28.05% | 21,968 samples/s
+Epoch 1 | Step 9,000 | Loss: 3.2621 | Acc: 28.29% | 22,329 samples/s
+Epoch 1 | Step 10,000 | Loss: 3.2467 | Acc: 28.50% | 22,630 samples/s
+Epoch 1 | Step 11,000 | Loss: 3.2338 | Acc: 28.67% | 22,887 samples/s

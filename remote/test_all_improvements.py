@@ -2,6 +2,7 @@
 import contextlib
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from plain_nexto import answers
 from test_clean_shards import make_late, make_pc
 from test_retrain import REPO, drive, hashes, write_shard
 from test_watch import FAKE
@@ -82,6 +84,7 @@ class TestLessons(unittest.TestCase):
         import all_improvements as A
         from bc_loader import load_action_table
         from every_play import KEPT, _signature
+        from more_shards import nexto_parts
 
         n, table = 5000, load_action_table()
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
@@ -97,8 +100,28 @@ class TestLessons(unittest.TestCase):
             plays = A.Lessons([folder], "cpu", 4000, nexto=A.NEXTO)
             first, again, other = ([b for b in plays(*k)] for k in ((0,), (0,), (0, .25)))
             unseen = sum(len(b.top1) for b in A.NextoPlay("validation", plays, 100)(0))
+            with self.assertRaisesRegex(SystemExit, "the new labels of .* are missing. plain_nexto.py makes them"):
+                A.Lessons([folder], "cpu", 4000, nexto=A.NEXTO, plain=True)
+            likely = {}
+            for part, number in [*nexto_parts("train"), *nexto_parts("validation")]:  # a move by its place among the inputs, so that no row gets another one's
+                x, to = np.load(part / "obs.npy"), answers(part)
+                moves = (np.abs(x[:, :1]) * 1000 + np.arange(12)).astype(int) % 90
+                odds = np.repeat(np.linspace(.2, .01, 12)[None], len(x), 0).astype(np.float16)
+                likely[part] = {tuple(row[[0, 1, 2, 48]]): number[m] for row, m in zip(x, moves)}
+                to.mkdir(parents=True)
+                np.save(to / "moves.npy", moves.astype(np.uint8))
+                np.save(to / "odds.npy", odds)
+                (to / "complete.json").write_text("{}")
+            plain = [*A.Lessons([folder], "cpu", 4000, nexto=A.NEXTO, plain=True)(0)]
         self.assertEqual((plays.nexto.rows, unseen), (3000, 300))
         people = A.BATCH - A.NEXTO
+        likely = {k: v for part in likely.values() for k, v in part.items()}
+        for batch in plain:
+            rows, hit = np_cat(batch.objects)[-A.NEXTO:].numpy().astype(np.float16), np_cat(batch.objects)[-A.NEXTO:, A.HIT] > .5
+            for row, m, odds, top in zip(rows[hit], batch.topk_ids[-A.NEXTO:][hit], batch.topk_probs[-A.NEXTO:][hit], batch.top1[-A.NEXTO:][hit]):
+                np.testing.assert_array_equal(m, likely[tuple(row[[0, 1, 2, 48]])])
+                self.assertEqual(top, m[0])
+                np.testing.assert_allclose(odds, np.linspace(.2, .01, 12), atol=1e-3)
         self.assertEqual([len(b.top1) - A.NEXTO for b in first], [people, people, people, n - 3 * people])
         for others, same in (again, True), (other, False):
             hits = [np_cat(a.objects)[-A.NEXTO:, A.HIT] > .5 for a in first]  # the kick-offs are drawn anew each time
@@ -346,7 +369,19 @@ class TestAllImprovements(unittest.TestCase):
             out = pc.run("--fix", "flicks", "--before", "with Nexto")  # the next one can meet the bot of the change before it
             self.assertIn(f"3  {fixed.replace('with Nexto', 'flicks') + COOL} (blue) vs {fixed + COOL} (orange)\n", out)
             second.unlink()
-            after = files
+
+            for part in (pc.root / "data").glob("nexto_exact_*/*/part_*"):
+                to, rows = answers(part), len(np.load(part / "actions.npy"))
+                to.mkdir(parents=True)
+                np.save(to / "moves.npy", np.tile(np.arange(12, dtype=np.uint8), (rows, 1)))
+                np.save(to / "odds.npy", np.full((rows, 12), 1 / 12, np.float16))
+                (to / "complete.json").write_text("{}")
+            self.assertIn("--plain is for --nexto", pc.run("--plain", code=2))
+            out = pc.run("--nexto", "--plain", "--no-viewer")  # its labels say that 12 moves are as likely: nobody foresees more
+            self.assertGreater(float(re.findall(r"On Nexto's play in matches that it hasn't seen: loss (\d+\.\d+)", out)[-1]), 2.4)
+            self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto-plain_2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
+            after = pc.files()
+            self.assertEqual({k: after[k] for k in files}, files)
 
             check = subprocess.run([sys.executable, str(REPO / "remote/first_touch.py"), "--device", "cpu", "--shards", "2"], cwd=pc.root, env=pc.env,
                                    text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)

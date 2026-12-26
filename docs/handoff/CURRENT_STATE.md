@@ -18,7 +18,7 @@ Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `c
 | exact Nexto BC, 15M rows | the real Nexto | 0-0-256 | -7.82 (0.18) |
 
 - **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The whole gap comes from open play.
-- **Next on the PC** (job 027): the check that the trained bot sees and does the same in RLGym (RLGYM.md), the bot with Nexto's rows against the real Nexto at temperature 0.5 and 0.3, then its judged practice.
+- **Next on the PC** (job 028): the check that the trained bot sees and does the same in RLGym (RLGYM.md), the bot with Nexto's rows against the real Nexto at temperature 0.5 and 0.3. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
 - The run on all shards waits for Charlie's go.
 
 ## Earlier result: steadier places of cars and ball (26 Dec 2026)

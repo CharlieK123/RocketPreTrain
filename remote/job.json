@@ -8,18 +8,14 @@
   ],
   "repeat": true,
   "beside": {
-    "id": "028-rlgym-check-and-real-nexto",
-    "about": "First a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes). Then matches against the real Nexto, 256 games each: the bot with Nexto's rows with the usual luck in its moves and with less, then the bot that learned from people only, then our two older bots. About 5 to 10 minutes each. No practice. You can watch meanwhile",
+    "id": "029-prepare-shards",
+    "about": "Prepares the 99 new shards for the big run (1 to 1.5 hours, nothing is deleted). Then a check that the newest bot sees and does exactly the same in an RLGym environment (about 5 minutes), more matches of Nexto against itself for the big run to learn from (about 35 minutes), and the newest bot against the real Nexto (about 10 to 20 minutes). It can be stopped at any time: the next double-click goes on where it was",
     "command": [
       "remote/in_turn.py",
+      "remote/prepare_shards.py",
       "remote/rlgym_check.py",
-      "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
-      "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",
-      "remote/all_improvements.py --nexto --before magnified --no-viewer",
-      "remote/all_improvements.py --nexto --before magnified --scores --workers 6",
-      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto",
-      "remote/real_nexto.py --scores --workers 6 --fix magnified",
-      "remote/real_nexto.py --scores --workers 6"
+      "remote/more_nexto.py",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto"
     ]
   }
 }

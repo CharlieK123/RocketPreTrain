@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -77,6 +78,26 @@ class TestLessons(unittest.TestCase):
         self.assertLess(len(set(np.concatenate([part for q in range(4) for part in alone(q)]))), .8 * parts)
         # An epoch that is longer than a pass goes on with the next one.
         self.assertEqual(len(list(A.lessons(Pass(), 9 * size)(0))), 9 * size)
+
+    def test_fetch(self):
+        """The furthest checkpoint in the Downloads folder is taken, unless this PC is as far."""
+        import all_improvements as A
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", lambda: Path(tmp)):
+            here, there = Path(tmp) / "bots", Path(tmp) / "Downloads"
+            here.mkdir()
+            there.mkdir()
+            paths = [here / f"bot_{n}.pt" for n in range(1, 9)]
+            for n in 1, 3:
+                paths[n].write_text(f"here {n}")
+            for n in 2, 3:
+                (there / paths[n].name).write_text(f"there {n}")
+            A.fetch(paths)
+            self.assertEqual(sorted(p.read_text() for p in here.iterdir()), ["here 1", "here 3"])
+            for n in 5, 6:
+                (there / paths[n].name).write_text(f"there {n}")
+            A.fetch(paths)
+            self.assertEqual(sorted(p.read_text() for p in here.iterdir()), ["here 1", "here 3", "there 6"])
 
     def test_nexto(self):
         """A quarter of every batch is Nexto's play: what it saw, the same move by its number in our table, and learned kick-offs too."""

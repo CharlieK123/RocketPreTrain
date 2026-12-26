@@ -2,6 +2,7 @@
 import contextlib
 import copy
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -13,8 +14,11 @@ from unittest import mock
 
 import numpy as np
 
+import nexto_bc
 import practice as P
+from clean_shards import REAL
 from test_all_improvements import COOL, NEW, NEXTO, SmallPC, played
+from test_real_nexto import stand_in
 from test_reenact import shard
 from test_retrain import REPO
 from test_shooting import recorded
@@ -23,6 +27,43 @@ from calm import HEIGHT, UP
 from nexto_bc import Match
 
 TABLE = load_action_table()
+# Nexto's files, with a network of its shape that has learned nothing.
+FILES = {"agent.py": """
+from nexto_batch import Network
+from rlgym.rocket_league.action_parsers import LookupTableAction
+
+class Actor(Network):
+    def forward(self, seen):
+        return super().forward(*seen[:2])[:, None], None
+
+class Agent:
+    make_lookup_table = staticmethod(LookupTableAction.make_lookup_table)
+    actor = Actor(LookupTableAction.make_lookup_table())
+""", "nexto_obs.py": """
+import numpy as np
+from rlgym.rocket_league.common_values import BOOST_LOCATIONS
+
+class NextoObsBuilder:
+    _boost_locations = np.array(BOOST_LOCATIONS)
+
+    def __init__(self, tick_skip):
+        pass
+
+    def batched_build_obs(self, states):
+        return [(np.pad(states[:, None] / 1000, ((0, 0), (0, 0), (k, 23 - k))), np.zeros((len(states), 37, 24)), np.zeros((len(states), 37))) for k in range(2)]
+
+    def add_actions(self, seen, moves):
+        for (q, _, _), move in zip(seen, moves):
+            q[:, 0, 24:] = move
+"""}
+
+
+def add_nexto(root):
+    package, first = stand_in(root / "nexto"), root / "data/nexto_exact_v3"
+    for name, text in FILES.items():
+        (package / name).write_text(text)
+    first.mkdir(parents=True)
+    (first / "manifest.json").write_text(json.dumps({"teacher": {name: nexto_bc.digest(package / name) for name in nexto_bc.REQUIRED}}))
 
 
 def shoot(match, speed):
@@ -320,9 +361,11 @@ class TestPractice(unittest.TestCase):
             self.assertNotIn("Round", pc.run().split("=== The viewer")[0])  # finished: only the viewer opens
             self.assertEqual(pc.files(), after)
 
+            add_nexto(pc.root)
             out = pc.run("--judged", "--duels", "16", "--steps", "300")
             self.assertNotIn("Round 1", out)  # with the judge it goes on from the same first round
             self.assertRegex(out, r"the judge has learned from [\d,]+ rows")
+            self.assertIn(f"practice against {REAL}, from goals", out)
             self.assertRegex(out, r"Practice rows in a batch: \d+ of [\d,]+ \(matches\),( \d+ of [\d,]+ \(judged\),)? \d+ of 32,060 \(flicks\)")  # these small bots hardly ever score, so there may be nothing to practise
             self.assertIn("=== Round 3", out)
             self.assertIn(f"BLUE = {new}, judged{COOL}    ORANGE = {NEXTO + COOL}", out)
@@ -331,6 +374,8 @@ class TestPractice(unittest.TestCase):
             judged = [torch.load(pc.inner / f"checkpoint_v4_all-improvements_2-mean_4-judged-{n}_1.pt", weights_only=True)["average"][name] for n in (2, 3)]
             self.assertTrue(all(torch.isfinite(v).all() for v in judged))
             self.assertTrue(0 < float((judged[0] - later[0]["average"][name]).norm()) < 2 * float((judged[1] - later[0]["average"][name]).norm()))
+            steps = [f"{one}{COOL}" for one in (NEW, f"{NEW} practised", f"{NEW} practised 2 times, judged", f"{new}, judged")]
+            self.assertEqual(played(pc.run("--judged", "--scores")), [(steps[-1], NEXTO + COOL), (steps[-1], NEW + COOL), *((one, REAL) for one in steps)])
 
 
 if __name__ == "__main__":

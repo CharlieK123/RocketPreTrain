@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3e57af94720b061dc2cc7342f293abea137fd567
-seconds: 12384
+seconds: 13039
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -322,3 +322,11 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-
 BF16: True | Compiled: False | Muon
 Epoch 8 | Step 1,000 | Loss: 2.8484 | Acc: 35.72% | 24,864 samples/s
 Epoch 8 | Step 2,000 | Loss: 2.8472 | Acc: 35.73% | 24,822 samples/s
+Epoch 8 | Step 3,000 | Loss: 2.8488 | Acc: 35.67% | 24,815 samples/s
+Epoch 8 | Step 4,000 | Loss: 2.8495 | Acc: 35.67% | 24,848 samples/s
+Epoch 8 | Step 5,000 | Loss: 2.8489 | Acc: 35.67% | 24,947 samples/s
+Epoch 8 | Step 6,000 | Loss: 2.8481 | Acc: 35.68% | 24,944 samples/s
+Epoch 8 | Step 7,000 | Loss: 2.8471 | Acc: 35.69% | 24,933 samples/s
+Epoch 8 | Step 8,000 | Loss: 2.8465 | Acc: 35.73% | 24,937 samples/s
+Epoch 8 | Step 9,000 | Loss: 2.8462 | Acc: 35.73% | 24,981 samples/s
+Epoch 8 | Step 10,000 | Loss: 2.8454 | Acc: 35.74% | 24,980 samples/s

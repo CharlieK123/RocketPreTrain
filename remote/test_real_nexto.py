@@ -87,7 +87,7 @@ class TestRealNexto(unittest.TestCase):
         first.mkdir(parents=True)
         package = stand_in(pc.root / "somewhere/else/nexto")
         (first / "manifest.json").write_text(json.dumps({"teacher": {name: nexto_bc.digest(package / name) for name in nexto_bc.REQUIRED}}))
-        self.assertIn("the best shard bot is missing", pc.run("--scores", code=1))
+        self.assertIn("the shard bot is missing", pc.run("--scores", code=1))
 
         best = pc.inner / f"checkpoint_v4_{BEST.replace(' ', '-')}_10-mean_4.pt"
         best.write_bytes(next(pc.inner.glob("checkpoint_v4_no-spin-on-time_*_4.pt")).read_bytes())
@@ -103,6 +103,14 @@ class TestRealNexto(unittest.TestCase):
         for n, (ours, _) in enumerate(pairs, 1):
             self.assertIn(f"{n}  {ours} (blue) vs {REAL} (orange). In 256 games blue won", out)
         self.assertEqual(pc.files(), after)
+
+        name = f"{BEST.replace('smooth', 'with Nexto')} 39M rows"
+        self.assertIn("the shard bot is missing", pc.run("--scores", "--fix", "with Nexto", code=1))
+        for end in "", "-practised-1_1", "-judged-2_1":  # a third round isn't finished
+            best.with_name(f"{best.stem.replace('smooth', 'with-Nexto')}{end}.pt").write_bytes(best.read_bytes())
+        out = pc.run("--scores", "--fix", "with-Nexto")
+        self.assertEqual(played(out), [(f"{name}{more}{COOL}", REAL) for more in ("", " practised", " practised 2 times, judged")])
+        self.assertNotIn("=== Matches", pc.run("--scores"))
 
 
 if __name__ == "__main__":

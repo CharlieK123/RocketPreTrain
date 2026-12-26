@@ -2,6 +2,7 @@
 
     python remote/real_nexto.py             # watch them
     python remote/real_nexto.py --scores    # 256 games of each, without the viewer
+    python remote/real_nexto.py --scores --fix magnified    # another bot of all_improvements.py instead, and what each round of practice.py has made of it
 
 It is the Nexto whose matches the Nexto bot learned from, out of the same folder. It sees the match in its own way, has its
 own 90 moves and always plays the one that it finds best. When it made the training data it drew them, close to that
@@ -15,7 +16,9 @@ from pathlib import Path
 
 import numpy as np
 
+import all_improvements as A
 import clean_shards as C
+from practice import after_rounds, trained
 
 BEST = "all improvements smooth"
 
@@ -44,6 +47,10 @@ class RealNexto:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--scores", action="store_true", help="Play the scored games instead of opening the viewer")
+    p.add_argument("--fix", help="Instead of the two: the bot with this change of all_improvements.py, and the same bot after each round that practice.py has finished")
+    p.add_argument("--all", action="store_true", help="With --fix: the bot that learned from all shards")
+    p.add_argument("--passes", type=int, default=A.PASSES)
+    p.add_argument("--shards", type=int, default=A.SHARDS)
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
@@ -51,7 +58,6 @@ def main():
     args = p.parse_args()
 
     import compare_bots
-    from all_improvements import title
     from equal_training import V4, line_up
     from more_nexto import same_nexto
     from more_shards import COLLECTED
@@ -60,12 +66,19 @@ def main():
     files, _ = line_up()
     home = files[V4].parent
     taught = [name for name in files if name.startswith("Nexto bot")][-1]
-    path = home / f"checkpoint_v4_{BEST.replace(' ', '-')}_{C.SHARDS}-mean_{C.PASSES}.pt"
+    path, name = home / f"checkpoint_v4_{BEST.replace(' ', '-')}_{C.SHARDS}-mean_{C.PASSES}.pt", BEST
+    if args.fix is not None:
+        path, name = trained(home, args)
     if not path.exists():
-        C.stop(f"the best shard bot is missing ({path.name}, job 023).")
-    best = title(path, BEST)
-    files |= {best: path, C.REAL: same_nexto(Path("data") / COLLECTED[0])}
-    pairs = [(C.REAL, bot + C.COOL) for bot in (best, taught)]
+        C.stop(f"the shard bot is missing ({path.name}).")
+    name = A.title(path, name)
+    ours = {name: path}
+    if args.fix is None:
+        ours[taught] = files[taught]
+    else:
+        ours |= {after: file for judges in (False, True) for _, file, after in after_rounds(path, name, judges) if file.exists()}
+    files |= {**ours, C.REAL: same_nexto(Path("data") / COLLECTED[0])}
+    pairs = [(C.REAL, bot + C.COOL) for bot in ours]
     book = C.Book(home / "real_nexto-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
     if args.scores:
         lines = [match["line"] for match in book.play(pairs, args.games)]

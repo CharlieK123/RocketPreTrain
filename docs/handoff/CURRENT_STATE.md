@@ -5,7 +5,20 @@
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: a copy of people beats the Nexto bot by its network alone (25 Dec 2026)
+## Latest result: steadier places of cars and ball (26 Dec 2026)
+Jobs `023-smooth` and `024-smooth-scores` (code `ffa0c09`, `remote/all_improvements.py --fix smooth`, the second with `--scores --workers 6`), logs in `results/` on `claude/pc-results`. The recipe, ten shards, 39M rows and 18,948 steps of the section below. New: `remote/smooth_rows.py` takes the shaking out of the replays' places, and the four quarters of a pass share one order (the ten-shard run is one pass a quarter, so that part only matters for `--all`). Checkpoint `checkpoint_v4_all-improvements-smooth_10-mean_4.pt`. 256 games a match, both sides picking the same way:
+
+| Smooth bot (39M rows) against | Picking on both sides | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off | The bot of the section below |
+|---|---|---|---|---|---|
+| exact Nexto BC, 15M rows | network alone, temperature 0.5 | 165-35-56 | **+1.60 (0.19)** | +0.70 | +0.79 (0.20) |
+| exact Nexto BC, 15M rows | our rules: lively with flicks, recorded kick-offs | 117-33-106 | +0.40 (0.18) | +0.01 | +0.11 (0.19) |
+| all improvements, 39M rows | network alone, temperature 0.5 | 143-29-84 | +0.87 (0.21) | +0.02 | |
+
+- **Open play got better this time**, +0.90 of the +1.60 come later than 6 s after a kick-off, before it was +0.22.
+- **The dribbling is as it was**: within 250 units of the ball 18% of the time (8 of 10 people 6 to 12%), a touch speeds the ball towards the goal by 290 (Nexto bot 670), touches off the ground 33% (49 to 71%), flips 8.1 a minute (10 to 15), boost used 313 (433 to 567), clean landings 76.9% (Nexto bot 91.0%).
+- Limits: one training of each bot. In the lab the same change won +0.27 (0.11) over six trainings, and two trainings of one recipe can differ by some tenths, so part of the gain may be luck. The SE covers the games, not the training. The steadier places read five rows after the moment, see DATASET for the check that they tell the bot nothing of the future.
+
+## Earlier result: a copy of people beats the Nexto bot by its network alone (25 Dec 2026)
 Jobs `020-all-improvements` and `021-all-improvements-scores` (code `f069c76`, `remote/all_improvements.py`), logs in `results/` on `claude/pc-results`. The same ten shards and the same 39M rows as "no spin on time" after four passes, only the recipe is new (EXPERIMENTS, "All improvements in one bot"). Checkpoint `checkpoint_v4_all-improvements_10-mean_4.pt`. 256 games a match, both sides picking the same way:
 
 | New bot (39M rows) against | Picking on both sides | Won-drawn-lost | Goals per game (SE) | of it within 6 s of a kick-off |

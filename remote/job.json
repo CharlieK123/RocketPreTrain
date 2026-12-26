@@ -6,15 +6,17 @@
   ],
   "repeat": true,
   "beside": {
-    "id": "026-real-nexto-scores-and-trials",
-    "about": "First 256 scored games of each bot against the real Nexto (about 10 minutes). Then two ten-shard trials with their matches, about 50 minutes each: the magnified view of cars and ball, and a quarter of every batch from Nexto's own play. You can watch meanwhile",
+    "id": "027-real-nexto-scores-and-trials",
+    "about": "First 256 scored games of each bot against the real Nexto (about 10 minutes). Then three ten-shard trials with their matches, about 50 minutes each: the magnified view of cars and ball, a quarter of every batch from Nexto's own play, and on top of that bot the practice for dribbles, flicks, defending and shots. You can watch meanwhile",
     "command": [
       "remote/in_turn.py",
       "remote/real_nexto.py --scores --workers 6",
       "remote/all_improvements.py --fix magnified --before smooth --no-viewer",
       "remote/all_improvements.py --fix magnified --before smooth --scores --workers 6",
       "remote/all_improvements.py --nexto --before magnified --no-viewer",
-      "remote/all_improvements.py --nexto --before magnified --scores --workers 6"
+      "remote/all_improvements.py --nexto --before magnified --scores --workers 6",
+      "remote/practice.py --fix with-Nexto --judged --no-viewer",
+      "remote/practice.py --fix with-Nexto --judged --scores --workers 6"
     ]
   }
 }

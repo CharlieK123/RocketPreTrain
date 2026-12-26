@@ -11,7 +11,6 @@
     "about": "Matches while the big run bot learns: after each of its five passes it plays the current best, the bot of the ten shards, and then the Nexto bot. The first of them come after about two hours of training. Please leave this window open",
     "command": [
       "remote/in_turn.py",
-      "remote/real_nexto.py --scores --workers 3 --fix with-Nexto",
       "remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4",
       "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain --all"
     ]

@@ -21,6 +21,7 @@ from test_watch import FAKE
 
 NEW, NEXTO, BEFORE = "all improvements 0M rows", "Nexto bot 15M rows", "no spin on time 39M rows"
 COOL, FLICKS = " network alone at temperature 0.5", " lively with flicks and recorded kick-offs"
+BOTH = " network alone with both views at temperature 0.5"
 
 
 class TestLessons(unittest.TestCase):
@@ -364,7 +365,7 @@ class TestAllImprovements(unittest.TestCase):
             print(scored)
             self.assertEqual(scores.returncode, 0)
             self.assertIn("The training runs in the other window", scored)
-            self.assertEqual(played(scored), [(NEW + COOL, BEFORE + COOL), (NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS)])
+            self.assertEqual(played(scored), [(NEW + COOL, BEFORE + COOL), (NEW + COOL, NEXTO + COOL), (NEW + FLICKS, NEXTO + FLICKS), (NEW + BOTH, BEFORE + COOL)])
             self.assertIn(f"BLUE = {NEW + COOL}    ORANGE = {BEFORE + COOL}", out)
             self.assertIn(f"2  {NEW + COOL} (blue) vs {NEXTO + COOL} (orange)\n", out)
             self.assertEqual(pc.trained(), ["2-mean_4.pt"])
@@ -456,7 +457,7 @@ class TestAllImprovements(unittest.TestCase):
             half, new = (f"big run bot 3 shards {step * 2048 / 1e6:.0f}M rows" for step in steps)
             best = NEW.replace("all improvements", "current best")
             self.assertEqual(played(scored), [(half + COOL, best + COOL), (half + COOL, NEXTO + COOL),
-                                              (new + COOL, best + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS)])
+                                              (new + COOL, best + COOL), (new + COOL, NEXTO + COOL), (new + FLICKS, NEXTO + FLICKS), (new + BOTH, best + COOL)])
             self.assertIn(f"BLUE = {new + COOL}    ORANGE = {best + COOL}", out)
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)

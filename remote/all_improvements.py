@@ -17,8 +17,8 @@ small bots, each in at least two trainings:
 
 None of it is a rule for what to do in a match. The viewer opens as soon as the bot is trained. With --scores, for a
 second window, this waits for the training and then plays the matches: against its predecessor and the Nexto bot by the
-network alone, one draw from its odds 15 times a second, which is the score that counts, and once with our kick-off
-recordings and flick rule on both sides.
+network alone, one draw from its odds 15 times a second, which is the score that counts, once with our kick-off
+recordings and flick rule on both sides, and once more against its predecessor asked about the field's mirror image too.
 
 Every quarter of the training leaves a checkpoint. It can be stopped at any time: run again, it goes on after the last
 one, and plays no match twice. Nothing is downloaded. Of its own checkpoints it deletes those in the middle.
@@ -384,7 +384,8 @@ def main():
             new = title(path, BIG if args.all else name)
             files[new] = path
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
-            results += [r["line"] for r in book.play(bouts(new)[:None if path == paths[-1] else 2], args.games)]
+            matches = [*bouts(new), (before + C.COOL, new + C.BOTH)] if path == paths[-1] else bouts(new)[:2]
+            results += [r["line"] for r in book.play(matches, args.games)]
             print("\n" + "\n".join(results), flush=True)
         C.stage("Summary")
         print("\n".join(results), flush=True)

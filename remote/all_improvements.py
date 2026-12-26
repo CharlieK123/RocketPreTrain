@@ -33,6 +33,9 @@ quarter fewer rows of people. With --all it still sees all their best plays PASS
 The bot has a name of its own, " with Nexto". A bot that sees the same rows more than about 12 times learns them by heart.
 So a night begins with more_nexto.py (--more 0 leaves that out), and after every quarter of the training this also prints
 the loss on Nexto's play in matches that it hasn't seen. It must not climb. --nexto 205 takes a tenth of every batch instead.
+
+With --plain too, the labels of those rows are what Nexto does when it sees only what our bot sees, its 12 likeliest moves
+with their odds. plain_nexto.py makes them first. The bot's name ends on " with Nexto plain".
 """
 import argparse
 import itertools
@@ -53,6 +56,7 @@ import learned_kick_offs
 import more_nexto
 from equal_training import BATCH, line_up, rows_seen
 from every_play import KEPT, PART, TOP, Plays, unfold
+from plain_nexto import answers
 from prepare_shards import FOLDER, free_memory
 from tanks import HIT
 
@@ -70,9 +74,9 @@ HERE = Path(__file__).resolve().parent
 class Lessons(Plays):
     """The shards' best plays as the bot sees them: told of full tanks, its own turning, the clock and the score hidden. Where a
     replay's cars are still on their way to a kick-off ball, about 8% of the rows, it sees the learned kick-offs instead.
-    nexto: so many rows of every batch are Nexto's own play instead."""
+    nexto: so many rows of every batch are Nexto's own play instead. plain: with the labels of plain_nexto.py."""
 
-    def __init__(self, folders, device, rows=KICK_OFFS, nexto=0):
+    def __init__(self, folders, device, rows=KICK_OFFS, nexto=0, plain=False):
         super().__init__(folders, best=True, plans=(True, False), air=False, device=device, size=BATCH - nexto)
         driven = learned_kick_offs.rows(rows)
         n = len(driven["move"])
@@ -80,7 +84,7 @@ class Lessons(Plays):
         self.driven = [driven["inputs"][:, KEPT].astype(np.float16), (sure * driven["move"][:, None]).astype(np.int16), sure.astype(np.float16),
                        np.full(n, -1, np.int8), np.full(n, -1), np.full(n, .75, np.float16)]
         self.rng = np.random.default_rng(67)
-        self.nexto = NextoPlay("train", self, nexto) if nexto else None
+        self.nexto = NextoPlay("train", self, nexto, plain) if nexto else None
 
     def __call__(self, epoch, begin=0):
         import torch
@@ -110,14 +114,17 @@ class Lessons(Plays):
 
 class NextoPlay(Plays):
     """Batches of Nexto's own play as nexto_bc.py collected it, seen in the same way as people's. Nobody knows which full tank it
-    was going for, so it is told none. lessons: gives the learned kick-offs."""
+    was going for, so it is told none. lessons: gives the learned kick-offs. plain: the label isn't the move that it played,
+    but the odds of all that it might play if it saw only what our bot sees."""
 
-    def __init__(self, split, lessons, size):
+    def __init__(self, split, lessons, size, plain=False):
         super().__init__([], plans=False, air=False, device=lessons.device, size=size)
         from more_shards import nexto_parts
 
-        self.lessons, self.number = lessons, dict(nexto_parts(split))
+        self.lessons, self.number, self.plain = lessons, dict(nexto_parts(split)), plain
         for part in self.number:
+            if plain and not (answers(part) / "complete.json").is_file():
+                C.stop(f"the new labels of {part} are missing. plain_nexto.py makes them.")
             rows = len(np.load(part / "actions.npy", mmap_mode="r"))
             self.parts += [(part, a) for a in range(0, rows, PART)]
             self.rows += rows
@@ -127,13 +134,18 @@ class NextoPlay(Plays):
     def read(self, part, a):
         import torch
 
-        x = np.load(part / "obs.npy", mmap_mode="r")[a:a + PART]
-        inputs, move = x[:, KEPT], self.number[part][np.load(part / "actions.npy", mmap_mode="r")[a:a + PART]]
+        def rows(path):
+            return np.array(np.load(path, mmap_mode="r")[a:a + PART])
+
+        x = rows(part / "obs.npy")
+        inputs, n = x[:, KEPT], len(x)
         if not a and np.abs(unfold(torch.from_numpy(inputs[:1000].astype(np.float32))).numpy() - x[:1000]).max() > .02:
             raise ValueError(f"the rows of {part} don't have the inputs that a shard's have")
-        n = len(move)
-        sure = np.repeat(np.eye(1, TOP), n, 0)  # one move that has all the odds
-        return self.lessons.kick_offs([inputs, np.repeat(move[:, None], TOP, 1).astype(np.int16), sure.astype(np.float16), np.full(n, -1, np.int8), np.full(n, -1),
+        if self.plain:
+            moves, odds = (rows(answers(part) / f"{name}.npy") for name in ("moves", "odds"))
+        else:
+            moves, odds = np.repeat(rows(part / "actions.npy")[:, None], TOP, 1), np.repeat(np.eye(1, TOP), n, 0)  # one move that has all the odds
+        return self.lessons.kick_offs([inputs, self.number[part][moves].astype(np.int16), odds.astype(np.float16), np.full(n, -1, np.int8), np.full(n, -1),
                                        np.full(n, .75, np.float16)])
 
 
@@ -229,10 +241,10 @@ def train(args, data, prefix, paths, prepared=False, compile_model=False, second
     folders, new_games = [data / FOLDER / f"shard_{i:05d}" for i in shards], [data / FOLDER / f"shard_{args.shards:05d}"]
     steps = args.lessons or (args.passes * Plays(folders, best=True).rows // (BATCH - args.nexto) if args.all else STEPS)
     C.stage("Kick-offs: the run-ups that win the ball drive against each other in the simulator")
-    plays = Lessons(folders, args.device, min(MORE_KICK_OFFS if args.all else KICK_OFFS, steps * BATCH), args.nexto)
+    plays = Lessons(folders, args.device, min(MORE_KICK_OFFS if args.all else KICK_OFFS, steps * BATCH), args.nexto, args.plain)
     print(f"{plays.rows:,} best plays from {len(folders)} shards.", flush=True)
     if args.nexto:
-        unseen = NextoPlay("validation", plays, BATCH)
+        unseen = NextoPlay("validation", plays, BATCH, args.plain)
         print(f"{plays.nexto.rows:,} rows of Nexto's own play, {args.nexto} in every batch of {BATCH:,}. It sees each about {steps * args.nexto / plays.nexto.rows:.1f} times.", flush=True)
     if last:
         tanks, muon = last["tanks"], "matrices" in last["optimizer"]["param_groups"][0]
@@ -314,6 +326,7 @@ def main():
     p.add_argument("--before", default="", help="The fix of the ten-shard bot that it is compared with. Without it: the one that had none")
     p.add_argument("--nexto", type=int, nargs="?", const=NEXTO, default=0, metavar="ROWS", help=f"So many rows of every batch come from Nexto's own play, {NEXTO} without a number")
     p.add_argument("--more", type=int, default=more_nexto.ROWS, metavar="ROWS", help="With --all and --nexto: so many more rows of Nexto's play are made first, once")
+    p.add_argument("--plain", action="store_true", help="With --nexto: the labels are what Nexto does when it sees only what our bot sees (plain_nexto.py)")
     p.add_argument("--passes", type=int, default=PASSES, help="With --all: how many times it sees the best plays")
     p.add_argument("--fewest", type=int, default=FEWEST, help="With --all: how many shards it needs")
     p.add_argument("--shards", type=int, default=SHARDS, help="It learns from the shards before this one, or with --all from all others. This one checks it")
@@ -323,6 +336,8 @@ def main():
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
+    if args.plain and not args.nexto:
+        p.error("--plain is for --nexto")
 
     from retrain_v4 import find_data
 
@@ -338,7 +353,7 @@ def main():
     def checkpoints(name, what, count):
         return [home / f"checkpoint_v4_{name.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
 
-    name = " ".join(word for word in (NAME, args.fix, "with Nexto" * bool(args.nexto), str(args.nexto) if args.nexto not in (0, NEXTO) else "") if word)
+    name = " ".join(word for word in (NAME, args.fix, "with Nexto" * bool(args.nexto), "plain" * args.plain, str(args.nexto) if args.nexto not in (0, NEXTO) else "") if word)
     paths = checkpoints(name, "all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
     older = f"{NAME} {args.before}".strip()
     ten = checkpoints(older, args.shards, PIECES)[-1]
@@ -368,6 +383,8 @@ def main():
     if not paths[-1].exists():
         if args.all and args.nexto and args.more:
             subprocess.run([sys.executable, str(HERE / "more_nexto.py"), "--rows", str(args.more)], check=True)
+        if args.plain:
+            subprocess.run([sys.executable, str(HERE / "plain_nexto.py")], check=True)
         train(args, data, str(paths[-1]).removesuffix(f"_{len(paths)}.pt"), paths)
     if args.no_viewer:
         return

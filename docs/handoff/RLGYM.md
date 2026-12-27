@@ -46,4 +46,14 @@ So this cost comes from learning on replays, is part of every score so far, and 
 
 Physics against 130 public 1v1 games (medians, in brackets the same test on simulated games recorded like replays): ball after 2 s of flight 1.3 units off (0), its speed after a touch on the ground 7 to 9 off a change of 640 to 790 (6 to 7), in the air 9 to 15 (2 to 25), a car after 1 s of recorded controls 17.5 units off 1,400 (8 to 9).
 
+## In the real game
+
+Charlie played the big run bot (`checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt`) 1v1 in Rocket League itself over RLBot v5 on 27 Dec 2026 (`results/032-play-big-run.txt` on `claude/pc-results`, commit `fed0af7`, code `e48a5c9`, `remote/rocket_league.py`). The bot won 12-3 in 5 minutes. One match, one opponent.
+
+- It chose 5,102 moves, 99.8% of them 8 ticks after the last one (longest 9).
+- The car's own moves driven again in RocketSim: 8 ticks later the car was within 0.03 units of the simulator's place half of the time on the floor (95% within 1.76, 1,621 moves) and within 0.04 in the air (95% within 2.04, 330 moves). RocketSim compared with itself in the same way gives 0.00 to 0.58 and 0.9 to 4.8, so no difference was found beyond the check's own error. Left out are moves with a jump, flip or handbrake, and those near the ball or the other car.
+- A delay of 0 ticks fitted best (0 to 3 were tried), though a move took the PC 11.0 ms and a tick lasts 8.3. That can be right if the game is drawn about 60 times a second, as it then does two ticks at once and waits 16.7 ms, but this wasn't measured. The estimate finds delays of 0, 1, 2 and 3 ticks that were put into simulated games. Later matches print how often the game shows something new and how well each delay from 0 to 6 ticks fits.
+
+So nothing here asks for a delay or other physics in PPO's simulator. Jumps, flips and touches in the real game haven't been compared.
+
 Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, PPO itself.

@@ -222,7 +222,7 @@ class Driver:
     def __init__(self, player, field, me):
         self.player, self.eyes, self.me = player, Eyes(field), me
         self.decided, self.controls = None, np.zeros(8, np.float32)
-        self.drives, self.gaps, self.thought = [], [], []  # for the report after the match
+        self.drives, self.gaps, self.thought, self.looks = [], [], [], []  # for the report after the match
         self.scores, self.over = None, False
 
     def __call__(self, packet):
@@ -242,6 +242,7 @@ class Driver:
             self.decided = None
             return np.zeros(8, np.float32)
         frame = info.frame_num
+        self.looks.append(time.perf_counter())
         if self.decided is None or frame - self.decided >= TICKS:
             start = time.perf_counter()
             state = self.eyes.state(packet)
@@ -256,15 +257,15 @@ class Driver:
 
 
 def simulated(drives, late):
-    """Units between where the car really was after each move and where the simulator puts it, on the floor and in the air.
-    late: ticks for which the car still does the move before."""
+    """For each move: was the car on the floor, does the move differ clearly from the one before, and the units between where the car
+    really was after it and where the simulator puts it. late: ticks for which the car still does the move before."""
     import RocketSim as rs
     from rlgym.rocket_league.sim import RocketSimEngine
 
     RocketSimEngine()  # it loads the arena's walls
     arena = rs.Arena(rs.GameMode.SOCCAR)
     sim = arena.add_car(0, rs.CarConfig(rs.CarConfig.OCTANE))
-    off = {True: [], False: []}
+    steps = []
     for (_, _, _, _, last), (frame, car, other, ball, move), (then, after, _, _, _) in zip(drives, drives[1:], drives[2:]):
         here = car.physics.position
         alone = min(np.linalg.norm(here - other), np.linalg.norm(here - ball)) > 700
@@ -289,8 +290,8 @@ def simulated(drives, late):
             sim.set_controls(u)
             if ticks:
                 arena.step(ticks)
-        off[car.on_ground].append(np.linalg.norm(sim.get_state().pos.as_numpy() - after.physics.position))
-    return [np.array(off[ground]) for ground in (True, False)]
+        steps.append((car.on_ground, np.abs(move - last).max() > .5, np.linalg.norm(sim.get_state().pos.as_numpy() - after.physics.position)))
+    return np.array(steps, float).reshape(-1, 3)
 
 
 def report(driver):
@@ -300,13 +301,23 @@ def report(driver):
     gaps, thought = np.array(driver.gaps), 1000 * np.array(driver.thought)
     print(f"\nThe bot chose {len(thought):,} moves, {np.mean(gaps == TICKS):.1%} of them {TICKS} ticks after the last one (longest {gaps.max()}). "
           f"Each took it {np.median(thought):.1f} ms, the slowest 1% over {np.percentile(thought, 99):.1f} ms (a tick lasts 8.3).")
-    # The delay changes where the car is by little, so all moves count together.
-    tries = [simulated(driver.drives, late) for late in range(4)]
-    late = int(np.argmin([np.concatenate(t).mean() for t in tries])) if len(np.concatenate(tries[0])) else 0
-    for where, off in zip(("on the floor", "in the air"), tries[late]):
-        if len(off):
-            print(f"Its car {where}, a move later, against the simulator: half of the time within {np.median(off):.2f} units, 95% within {np.percentile(off, 95):.2f} ({len(off):,} moves).")
-    print(f"Its moves reach the car {late} ticks late.", flush=True)
+    waits = np.diff(driver.looks)
+    waits = waits[waits < .1]  # without goals and replays
+    print(f"The game showed something new {np.sum(waits > .003) / waits.sum():.0f} times a second (it counts 120 ticks).")
+    tries = np.stack([simulated(driver.drives, late) for late in range(7)])
+    floor, new = tries[0, :, 0] > 0, tries[0, :, 1] > 0
+    if new.sum() < 30:
+        return
+    # A move like the one before doesn't show when it came. Touches and landings, which the simulator can't know of, count for 5 units.
+    off = np.minimum(tries[:, new, 2], 5)
+    late, second = np.argsort(off.mean(1))[:2].tolist()
+    worse = off[second] - off[late]
+    for where, rows in ("on the floor", floor), ("in the air", ~floor):
+        if rows.any():
+            d = tries[late, rows, 2]
+            print(f"Its car {where}, a move later, against the simulator: half of the time within {np.median(d):.2f} units, 95% within {np.percentile(d, 95):.2f} ({len(d):,} moves).")
+    print(f"Its moves reach the car {late} tick{'s' * (late != 1)} late. Judged by {new.sum():,} moves that differ clearly from the one before: with a delay of 0 to 6 ticks the simulator is off by "
+          + ", ".join(f"{m:.3f}" for m in off.mean(1)) + f". A delay of {second} fits worse by {worse.mean():.3f} (standard error {worse.std() / len(worse) ** .5:.3f}).", flush=True)
 
 
 def play(player, port, each_second=lambda: None):

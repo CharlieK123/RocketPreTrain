@@ -13,7 +13,8 @@ class Model(nn.Module):
         """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
         fine: with sight, also both cars and the ball magnified.
         width: numbers per token. A head of attention always has 64 of them, so a wider network has more heads.
-        ffn: whether the entities share their feed-forward networks (ffn_of in model/modules.py)."""
+        ffn: whether the entities share their feed-forward networks (ffn_of in model/modules.py). first3: both cars and the ball
+        have one together in the first 3 blocks, and each its own in the others."""
         super().__init__()
 
         self.encoder = EntityEncoder(

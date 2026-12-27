@@ -77,5 +77,7 @@ def network_of(weights):
     from main import Model
     marks = {"split": "fwd.shared.fc1", "bodies_first": "first.0", "bodies": "fwd.common_up", "own": "fwd.up.0", "corrected": "fwd.up.0.0"}
     ffn = next((kind for kind, name in marks.items() if f"transformer.blocks.0.{name}.weight" in weights), "shared")
+    if ffn == "own" and (first := sum(name.endswith("fwd.up.0.weight") for name in weights) - sum(name.endswith("fwd.up.4.weight") for name in weights)):
+        ffn = f"first{first}"
     return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
                  fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]), ffn=ffn)

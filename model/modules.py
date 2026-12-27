@@ -23,9 +23,10 @@ class EntityFFN(nn.Module):
 
     common: so many of the hidden units belong to both cars and the ball together, which obey the same physics. It's the
     same as a small shared network next to their own ones, and the number of sums per row stays that of one network for all.
+    whose: the number of the network that each entity passes, if some have one together.
     """
 
-    def __init__(self, dim, hidden, common=0, entities=5, bodies=3):
+    def __init__(self, dim, hidden, common=0, entities=5, bodies=3, whose=()):
         super().__init__()
 
         def layers():
@@ -38,7 +39,8 @@ class EntityFFN(nn.Module):
             return up, down
 
         self.bodies = bodies if common else 0
-        own = [cut(*layers(), slice(common if i < self.bodies else 0, None)) for i in range(entities)]
+        self.whose = whose or range(entities)
+        own = [cut(*layers(), slice(common if i < self.bodies else 0, None)) for i in range(max(self.whose) + 1)]
         self.up, self.down = (nn.ModuleList(some) for some in zip(*own))
         if common:
             self.common_up, self.common_down = cut(*layers(), slice(common))
@@ -46,12 +48,12 @@ class EntityFFN(nn.Module):
 
     def forward(self, x):
         """x [rows, entities, dim]. All entities go through together, as one batch of matrices."""
-        up, bias, down = ([getattr(layer, name) for layer in some] for some, name in ((self.up, "weight"), (self.up, "bias"), (self.down, "weight")))
+        up, bias, down = ([getattr(some[i], name) for i in self.whose] for some, name in ((self.up, "weight"), (self.up, "bias"), (self.down, "weight")))
         for i in range(self.bodies):
             up[i], bias[i] = torch.cat((self.common_up.weight, up[i])), torch.cat((self.common_up.bias, bias[i]))
             down[i] = torch.cat((self.common_down.weight, down[i]), 1)
         x = torch.baddbmm(torch.stack(bias)[:, None], x.transpose(0, 1), torch.stack(up).mT)
-        x = torch.baddbmm(torch.stack([layer.bias for layer in self.down])[:, None], F.gelu(x), torch.stack(down).mT)
+        x = torch.baddbmm(torch.stack([self.down[i].bias for i in self.whose])[:, None], F.gelu(x), torch.stack(down).mT)
         return x.transpose(0, 1)
 
 
@@ -114,11 +116,14 @@ def ffn_of(kind, dim, hidden, drop=0.0):
     """shared: one network for all entities. own: one for each. bodies: the same, but cars and ball share a quarter of theirs.
     corrected: one for all, and for each entity a correction with an eighth of the full rank.
     bodies_first: one for each, and Block has one more in front of them.
+    together: one for both cars and the ball, one for game, one for pads.
     split: one for each, those of cars and ball as a part that they share plus a smaller one of their own (SplitFFN)."""
     if kind == "shared":
         return MLP(dim, hidden, dim, drop=drop)
     if kind == "corrected":
         return CorrectedFFN(dim, hidden, dim // 8)
+    if kind == "together":
+        return EntityFFN(dim, hidden, whose=(0, 0, 0, 1, 2))
     if kind == "split":
         return SplitFFN(dim, hidden)
     return EntityFFN(dim, hidden, {"own": 0, "bodies_first": 0, "bodies": hidden // 4}[kind])

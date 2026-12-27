@@ -52,7 +52,8 @@ the weights won 0.9 goals a game after five passes. It takes longer, remote/spee
 With --ffn own each entity has feed-forward networks of its own (ffn_of in model/modules.py), so 3.4 times the weights for
 about the same sums per move. With --ffn bodies_first both cars and the ball pass a small shared one before their own. With
 --ffn split they get the sum of a full shared one and a smaller one of their own, which only learns what the shared one can't,
-because its size costs something in training. All go together with --width.
+because its size costs something in training. With --ffn first3 they have one together in the first 3 of the 8 blocks, and each
+its own in the others. All go together with --width.
 
 With --all, --scores plays a network of another size or kind after each pass against the big run bot after the same pass,
 and at the end against the current best too. So if it isn't ahead after the second pass, the rest can be left out.
@@ -90,7 +91,8 @@ NEXTO = 512  # rows of every batch with --nexto, if it isn't told another number
 RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
 WIDTH = 256  # numbers per token of main.Model
 FFNS = {"shared": "", "own": "own FFNs", "bodies": "own and common FFNs", "corrected": "low rank FFNs",
-        "bodies_first": "shared MLP then own FFNs", "split": "shared plus own FFNs"}  # what main.Model is told, and the name for it
+        "bodies_first": "shared MLP then own FFNs", "split": "shared plus own FFNs",
+        **{f"first{n}": f"{n} shared blocks then own FFNs" for n in range(1, 8)}}  # what main.Model is told, and the name for it
 QUICK, QUICK_RATE = 512, 5e-3  # width of the quick network, and Muon's rate for it
 PATIENCE = 180  # seconds without a sign of life of the training after which the second window gives up
 HERE = Path(__file__).resolve().parent

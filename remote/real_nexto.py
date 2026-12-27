@@ -74,7 +74,7 @@ def main():
         path, name = trained(home, args)
     if not path.exists():
         C.stop(f"the shard bot is missing ({path.name}).")
-    name = A.title(path, A.BIG if args.all else name)
+    name = A.title(path, A.BIG + name.partition("plain")[2] if args.all else name)  # behind "plain" stands the kind of network
     ours = {name: path}
     if args.fix is None:
         ours[taught] = files[taught]

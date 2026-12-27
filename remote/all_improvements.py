@@ -52,8 +52,8 @@ the weights won 0.9 goals a game after five passes. It takes longer, remote/spee
 With --ffn own each entity has feed-forward networks of its own (ffn_of in model/modules.py), so 3.4 times the weights for
 about the same sums per move. It goes together with --width.
 
-With --all, --scores plays a network of another size or kind after each pass against the big run bot after the same pass.
-So if it isn't ahead after the second, the rest can be left out.
+With --all, --scores plays a network of another size or kind after each pass against the big run bot after the same pass,
+and at the end against the current best too. So if it isn't ahead after the second pass, the rest can be left out.
 """
 import argparse
 import itertools
@@ -438,7 +438,7 @@ def main():
                 matches = [(title(finished, called) + C.COOL, new + C.COOL), *(matches if last else [])]
             if args.all and args.size and (same := big[n - 1]).exists():  # the big run bot after the same pass
                 files[title(same, BIG)] = same
-                matches = [(title(same, BIG) + C.COOL, new + C.COOL), *(matches if last else [])]
+                matches = [(title(same, BIG) + C.COOL, new + C.COOL), *(bouts(new)[:1] if last else [])]
             book = C.Book(home / "all_improvements-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
             results += [r["line"] for r in book.play(matches, args.games)]
             print("\n" + "\n".join(results), flush=True)

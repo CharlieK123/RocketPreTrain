@@ -1,18 +1,10 @@
 {
-  "id": "030-big-run",
-  "about": "The big run: one bot learns from 109 shards, with Nexto's own play in a quarter of every batch. About 8 hours of training, in as many sittings as you like. It goes on after the last quarter of a pass that it saved. Close both windows whenever you want: the next double-click goes on, at most half an hour further back. At the very end the viewer opens",
+  "id": "031-watch-big-run",
+  "about": "Watch the big run bot against the real Nexto. Press a key in this window to stop a match, then type a number for another one. With q and Enter it goes on to the big run bot against the current best, after each of its passes. This one runs on every double-click",
+  "repeat": true,
   "command": [
     "remote/in_turn.py",
-    "remote/plain_nexto.py",
-    "remote/all_improvements.py --all --nexto --plain --before with-Nexto"
-  ],
-  "beside": {
-    "id": "030-big-run-scores",
-    "about": "Matches while the big run bot learns: after each of its five passes it plays the current best, the bot of the ten shards, and after the last one also the Nexto bot and the real Nexto. Please leave this window open",
-    "command": [
-      "remote/in_turn.py",
-      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4",
-      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain --all"
-    ]
-  }
+    "remote/real_nexto.py --fix with-Nexto-plain --all",
+    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --watch"
+  ]
 }

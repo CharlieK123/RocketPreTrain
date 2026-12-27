@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 571ec724f0be45deb0add810aff9cb2819da9092
-seconds: 16929
+seconds: 29773
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -337,3 +337,59 @@ Epoch 20 | Step 14,000 | Loss: 2.6328 | Acc: 40.45% | 26,021 samples/s
 Epoch 20 | Step 15,000 | Loss: 2.6328 | Acc: 40.45% | 26,013 samples/s
 Epoch 20 | Step 16,000 | Loss: 2.6327 | Acc: 40.45% | 26,009 samples/s
 Epoch 20 | Step 17,000 | Loss: 2.6323 | Acc: 40.45% | 26,029 samples/s
+Epoch 20 | Step 18,000 | Loss: 2.6322 | Acc: 40.46% | 26,023 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt
+20 of 20 quarters of a pass, 24.4 minutes for this one. In games it hasn't seen: loss 3.0993, its likeliest move is the person's 30.2% of the time. On the way to a kick-off ball the loss is 13.81. That one may rise, because it learns other kick-offs than these.
+  On Nexto's play in matches that it hasn't seen: loss 2.2356, its likeliest move is Nexto's 50.4% of the time.
+
+=== The viewer
+The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and
+presses a button only once it is sure. No such word: it draws every move by chance.
+Loading...
+
+BLUE = big run bot 109 shards 760M rows network alone at temperature 0.5    ORANGE = current best 39M rows network alone at temperature 0.5
+FAIR MATCH. Both sides: the network alone, no rules of ours.
+Press any key in THIS window to stop the match.
+FLICK by orange   Blue 0 - 0 Orange  (4:50 left)
+FLICK by orange   Blue 0 - 0 Orange  (4:40 left)
+FLICK by blue   Blue 0 - 0 Orange  (4:37 left)
+GOAL   Blue 1 - 0 Orange  (4:33 left)
+GOAL   Blue 2 - 0 Orange  (4:23 left)
+GOAL   Blue 2 - 1 Orange  (4:17 left)
+GOAL   Blue 3 - 1 Orange  (4:03 left)
+FLICK by orange   Blue 3 - 1 Orange  (3:52 left)
+FLICK by orange   Blue 3 - 1 Orange  (3:35 left)
+GOAL   Blue 3 - 2 Orange  (3:29 left)
+FLICK by orange   Blue 3 - 2 Orange  (3:21 left)
+FLICK by orange   Blue 3 - 2 Orange  (2:56 left)
+GOAL   Blue 4 - 2 Orange  (2:40 left)
+GOAL   Blue 5 - 2 Orange  (2:35 left)
+GOAL   Blue 6 - 2 Orange  (2:09 left)
+FLICK by orange   Blue 6 - 2 Orange  (1:58 left)
+FLICK by blue   Blue 6 - 2 Orange  (1:54 left)
+FLICK by orange   Blue 6 - 2 Orange  (1:38 left)
+FLICK by blue   Blue 6 - 2 Orange  (1:30 left)
+GOAL   Blue 7 - 2 Orange  (1:28 left)
+GOAL   Blue 7 - 3 Orange  (1:08 left)
+FLICK by orange   Blue 7 - 3 Orange  (0:43 left)
+FLICK by orange   Blue 7 - 3 Orange  (0:38 left)
+GOAL   Blue 8 - 3 Orange  (0:21 left)
+FLICK by orange   Blue 8 - 3 Orange  (0:16 left)
+FINAL  Blue 8 - 3 Orange  (0:00 left)
+
+=== Watch another match
+   1  big run bot 109 shards 760M rows network alone at temperature 0.5 (blue) vs current best 39M rows network alone at temperature 0.5 (orange)
+   2  big run bot 109 shards 760M rows network alone at temperature 0.5 (blue) vs Nexto bot 15M rows network alone at temperature 0.5 (orange)
+   3  big run bot 109 shards 760M rows lively with flicks and recorded kick-offs (blue) vs Nexto bot 15M rows lively with flicks and recorded kick-offs (orange)
+   4  big run bot 109 shards 760M rows steady (blue) vs Nexto bot 15M rows steady (orange)
+   5  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   6  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   7  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   8  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   9  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+  10  today's V4 (blue) vs today's V4 (orange)
+  11  today's V4 (blue) vs old V4 (orange)
+  12  today's V4 (blue) vs Nexto bot (orange)
+  13  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 13g, to make bots without such a word always play their most likely move.
+Press Enter for match 2, or type another number and press Enter, or q to finish: 

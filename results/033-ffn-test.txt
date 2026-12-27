@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 876352b96ac03567e05fe58b95581c5b419a7058
-seconds: 3303
+seconds: 4201
 
 
 ##### Job 1 of 2: remote/speed.py --device cuda
@@ -119,3 +119,13 @@ Epoch 6 | Step 2,000 | Loss: 2.8606 | Acc: 35.53% | 21,144 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-FFNs_1-mean_6.pt
 BF16: True | Compiled: False | Muon
 Epoch 7 | Step 1,000 | Loss: 2.8376 | Acc: 36.08% | 21,056 samples/s
+Epoch 7 | Step 2,000 | Loss: 2.8298 | Acc: 36.29% | 21,107 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-FFNs_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8150 | Acc: 36.48% | 21,130 samples/s
+Epoch 8 | Step 2,000 | Loss: 2.8077 | Acc: 36.63% | 21,114 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-FFNs_1-mean_8.pt
+
+=== Matches
+
+own FFNs 1 network alone at temperature 0.5 vs shared FFN 1 network alone at temperature 0.5: 256 games, won 117, drew 38, lost 101

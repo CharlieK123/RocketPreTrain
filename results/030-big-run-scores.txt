@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 571ec724f0be45deb0add810aff9cb2819da9092
-seconds: 5335
+seconds: 10798
 
 
 ##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4
@@ -36,3 +36,48 @@ The training runs in the other window. The matches start by themselves. Please l
 === Matches
 
 big run bot 109 shards 456M rows network alone at temperature 0.5 vs current best 39M rows network alone at temperature 0.5: 256 games, won 181, drew 30, lost 45
+Goal difference per game: +2.19 (95% interval +1.81 to +2.56)
+                                                 current best 39M rows network alone at temperature 0.5  big run bot 109 shards 456M rows network alone at temperature 0.5
+  goals per game                                                                                   3.72                                                               5.91
+    within 6 s of a kick-off                                                                       0.06                                                               0.06
+  ball touches per minute                                                                          39.0                                                               44.3
+  flips per minute                                                                                 12.1                                                               12.9
+  full boost tanks per minute                                                                       3.2                                                                3.3
+  clean landings                                                                                  77.4%                                                              78.7%
+  time with wheels down                                                                           67.3%                                                              64.7%
+  time driving on walls                                                                            4.5%                                                               4.4%
+  time stuck on roof or side                                                                       1.0%                                                               1.0%
+  average speed (uu/s)                                                                             1385                                                               1369
+  average speed towards ball                                                                        503                                                                523
+  average boost                                                                                      40                                                                 42
+
+                                              8 of 10 people             current best 39M rows network alone at temperature 0.5  big run bot 109 shards 456M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                              20.4                                                               22.4 
+    with the other car close by                   4.7 to 9.0                                                               9.5*                                                              10.5*
+  shots on goal per minute                      1.89 to 4.30                                                              2.14                                                               2.88 
+  touches with wheels off the ground              49% to 71%                                                               45%*                                                               49%*
+  speed when touching the ball                  1352 to 1601                                                              1324*                                                              1306*
+  speed the ball gains towards the goal           289 to 672                                                               421                                                                434 
+  flips per minute                              10.1 to 15.1                                                               9.5*                                                              10.5 
+  full boost tanks per minute                     3.2 to 5.3                                                               3.4                                                                3.6 
+  small boost pads per minute                    8.8 to 14.0                                                               6.5*                                                               6.7*
+  boost used per minute                           433 to 567                                                               314*                                                               321*
+  boost in the tank                                 36 to 49                                                                42                                                                 45 
+  time behind the ball                            69% to 81%                                                               71%                                                                72% 
+  time nearer to the ball than the other          41% to 58%                                                               48%                                                                52% 
+  time within 250 units of the ball                6% to 12%                                                               14%*                                                               15%*
+  distance to the ball                          1133 to 1556                                                              1138                                                               1128*
+  time with wheels down                           49% to 64%                                                               70%*                                                               67%*
+  time driving on walls                             4% to 9%                                                                5%                                                                 5% 
+  time at top speed                               12% to 22%                                                                9%*                                                                9%*
+  speed                                         1402 to 1593                                                              1364*                                                              1346*
+  speed towards the ball                          355 to 584                                                               408                                                                430 
+  how unlike the average person                        0.78                                                               1.35                                                               1.32 
+  (13.2 minutes)
+
+big run bot 109 shards 152M rows network alone at temperature 0.5 v current best 39M rows network alone at temperature 0.5 won 141, drew  28, lost  87, goals per game +0.85 (SE 0.19), -0.09 of it within 6 s of a kick-off, unlike people 1.43 v 1.37
+big run bot 109 shards 304M rows network alone at temperature 0.5 v current best 39M rows network alone at temperature 0.5 won 160, drew  33, lost  63, goals per game +1.45 (SE 0.20), -0.04 of it within 6 s of a kick-off, unlike people 1.41 v 1.33
+big run bot 109 shards 456M rows network alone at temperature 0.5 v current best 39M rows network alone at temperature 0.5 won 181, drew  30, lost  45, goals per game +2.19 (SE 0.19), -0.00 of it within 6 s of a kick-off, unlike people 1.32 v 1.35
+The training runs in the other window. The matches start by themselves. Please leave this window open.
+
+=== Matches

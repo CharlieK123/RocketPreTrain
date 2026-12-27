@@ -2,7 +2,7 @@
 
 main.Model's transformer looks at five entities: own car, other car, ball, game and pads. Attention lets them look at
 each other, then one feed-forward network (FFN) works on each of them, the same weights for all five. Here five networks
-learn the same rows in the same order with the same recipe, that of the big run (all_improvements.py):
+learn the same plays in the same order with the same recipe, that of the big run (all_improvements.py):
 
   shared FFN              as it is now, 7.1M weights
   own FFNs                five of them, 23.9M weights. Each entity still passes only one, so a move costs as many sums as now

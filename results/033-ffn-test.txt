@@ -1,0 +1,69 @@
+status: running
+exit code: 
+code: 876352b96ac03567e05fe58b95581c5b419a7058
+seconds: 629
+
+
+##### Job 1 of 2: remote/speed.py --device cuda
+
+Rows a second on the graphics card, NVIDIA GeForce RTX 3060
+              weights      plays 64   plays 1,024   plays 2,048   learns 2,048   memory
+main.Model       7.1M         6,440        52,945        84,349         26,372   1.2 GB
+own FFNs        23.9M         6,259        61,209        80,401         22,145   1.5 GB
+384 wide        15.8M         6,504        46,374        56,759         15,811   1.7 GB
+448 wide        21.4M         6,555        39,897        46,324         12,732   2.0 GB
+512 wide        27.9M         6,478        34,567        39,895         10,856   2.3 GB
+768 wide        62.2M         5,893        21,009        22,568          5,566   3.9 GB
+1024 wide      110.2M         4,809        13,945        14,780          3,366   5.3 GB
+its small        1.1M         8,041       118,216       185,471         73,500   0.5 GB
+Quick(1024)      2.9M        12,288       164,800       312,861        133,775   0.2 GB
+Quick(512)       0.9M        12,190       174,164       336,677        209,498   0.1 GB
+Quick(256)       0.3M        12,254       180,618       349,578        207,860   0.1 GB
+
+##### Job 2 of 2: remote/ffn_test.py
+
+=== Checks before anything is written
+54 GB of the disk are free. This needs about 2.5.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. Each bot learns from 39M rows, a quarter of them Nexto's.
+
+=== Short training test: shared FFN
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpq3ry5tnl\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6003 | Acc: 2.03% | 26,439 samples/s
+Epoch 1 | Step 40 | Loss: 5.5169 | Acc: 7.84% | 26,485 samples/s
+Epoch 1 | Step 60 | Loss: 5.3971 | Acc: 10.32% | 26,454 samples/s
+Saved ~\AppData\Local\Temp\tmpq3ry5tnl\try_1.pt
+
+=== Short training test: own FFNs
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpt2uk4p_1\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.5751 | Acc: 6.46% | 21,583 samples/s
+Epoch 1 | Step 40 | Loss: 5.4794 | Acc: 9.83% | 21,736 samples/s
+Epoch 1 | Step 60 | Loss: 5.3462 | Acc: 11.35% | 21,791 samples/s
+Saved ~\AppData\Local\Temp\tmpt2uk4p_1\try_1.pt
+
+=== Short training test: own and common
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmp6tb5tut6\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6048 | Acc: 1.94% | 21,602 samples/s
+Epoch 1 | Step 40 | Loss: 5.5237 | Acc: 7.41% | 21,642 samples/s
+Epoch 1 | Step 60 | Loss: 5.4034 | Acc: 9.84% | 21,661 samples/s
+Saved ~\AppData\Local\Temp\tmp6tb5tut6\try_1.pt
+  round 1, shared FFN, own FFNs, and their matches: done after about 1.2 hours
+  round 1, own and common, and their matches: done after about 2.0 hours
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Training: shared FFN, round 1, about 29 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6653 | Acc: 22.78% | 24,829 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5129 | Acc: 24.13% | 24,757 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2381 | Acc: 27.57% | 24,397 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.2072 | Acc: 28.21% | 24,566 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_2.pt

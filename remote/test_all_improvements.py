@@ -466,13 +466,16 @@ class TestAllImprovements(unittest.TestCase):
             self.assertIn(f"1  {new + COOL} (blue) vs {best + COOL} (orange). In 256 games blue won ", out)
             self.assertEqual(pc.files(), after)
 
-            # networks of another size learn the same, and play the big run bot too
-            for size, file, called, layer in ("--quick", "quick-64", "quick bot 64", "net.0.weight"), ("--width", "64-wide", "big run bot 64 wide", "encoder.ball_encoder.fc2.weight"):
-                self.assertIn("4 of 4 quarters of a pass", pc.run(size, "64", "--passes", "1", "--no-viewer"))
+            # networks of another size or kind learn the same, and play the big run bot after the same pass
+            wide = "encoder.ball_encoder.fc2.weight"
+            for size, file, called, layer in ((["--quick", "64"], "quick-64", "quick bot 64", "net.0.weight"), (["--width", "64"], "64-wide", "big run bot 64 wide", wide),
+                                              (["--width", "64", "--ffn", "own"], "64-wide-own-FFNs", "big run bot 64 wide own FFNs", wide)):
+                self.assertIn("4 of 4 quarters of a pass", pc.run(*size, "--passes", "1", "--no-viewer"))
                 net = torch.load(pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain-{file}_all-mean_4.pt", weights_only=True)
                 self.assertEqual(len(net["average"][layer]), 64)
+                self.assertEqual("transformer.blocks.0.fwd.up.0.weight" in net["average"], "--ffn" in size)
                 bot = f"{called} 4 shards {int(net['optimizer']['state'][0]['step']) * 2048 / 1e6:.0f}M rows"
-                self.assertEqual(played(pc.run(size, "64", "--passes", "1", "--scores"))[:2], [(bot + COOL, new + COOL), (bot + COOL, best + COOL)])
+                self.assertEqual(played(pc.run(*size, "--passes", "1", "--scores"))[:2], [(bot + COOL, half + COOL), (bot + COOL, best + COOL)])
 
             # A second night: the big run has done its five passes, a sixth goes on from there and plays the bot after five.
             five, six = (pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_{n}.pt" for n in (20, 24))

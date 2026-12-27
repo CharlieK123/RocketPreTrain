@@ -1,0 +1,43 @@
+status: running
+exit code: 
+code: e48a5c9f1be30b3f4db197f514186cf4bcb0c793
+seconds: 644
+
+
+=== Getting ready
+checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt is loaded. A move takes it 8.2 ms, a tick of the game lasts 8.3.
+
+Please open Rocket League without Easy Anti-Cheat:
+  1. Close Rocket League if it's open, and any message from Easy Anti-Cheat.
+  2. In the Epic launcher, open your Library and click the three dots next to Rocket League.
+  3. Choose "Launch without EAC".
+This then goes on by itself: RLBot closes the game and opens it again for the match. (Any key in THIS window: go on anyway.)
+Rocket League is open.
+
+=== You (blue) against the big run bot (orange)
+RLBot opens Rocket League now, which can take 2 minutes, and then the match begins. It's 5 minutes long.
+Press any key in THIS window to end it early.
+GOAL  You 0 - 1 Bot
+GOAL  You 0 - 2 Bot
+GOAL  You 0 - 3 Bot
+GOAL  You 0 - 4 Bot
+GOAL  You 1 - 4 Bot
+GOAL  You 1 - 5 Bot
+GOAL  You 1 - 6 Bot
+GOAL  You 1 - 7 Bot
+GOAL  You 2 - 7 Bot
+GOAL  You 2 - 8 Bot
+GOAL  You 2 - 9 Bot
+GOAL  You 2 - 10 Bot
+GOAL  You 3 - 10 Bot
+GOAL  You 3 - 11 Bot
+GOAL  You 3 - 12 Bot
+FINAL  You 3 - 12 Bot
+
+The bot chose 5,102 moves, 99.8% of them 8 ticks after the last one (longest 9). Each took it 11.0 ms, the slowest 1% over 14.7 ms (a tick lasts 8.3).
+Its car on the floor, a move later, against the simulator: half of the time within 0.03 units, 95% within 1.76 (1,621 moves).
+Its car in the air, a move later, against the simulator: half of the time within 0.04 units, 95% within 2.04 (330 moves).
+Its moves reach the car 0 ticks late.
+
+Press Enter to play again, or type q and press Enter to finish: 
+=== You (blue) against the big run bot (orange)

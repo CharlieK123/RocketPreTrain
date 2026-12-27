@@ -1,8 +1,9 @@
 {
-  "id": "032-play-big-run",
-  "about": "Play against the big run bot yourself, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
-  "repeat": true,
+  "id": "033-ffn-test",
+  "about": "Does each entity need a feed-forward network of its own? Five networks learn the same 39M rows each and play each other. The first three have their answer after about 2 hours, all five after about 4, and a second round takes as long again. The window prints its own forecast. Close it whenever you like, a double-click goes on from there. No download, about 2.5 GB",
   "command": [
-    "remote/rocket_league.py"
+    "remote/in_turn.py",
+    "remote/speed.py --device cuda",
+    "remote/ffn_test.py"
   ]
 }

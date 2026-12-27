@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 876352b96ac03567e05fe58b95581c5b419a7058
-seconds: 629
+seconds: 1304
 
 
 ##### Job 1 of 2: remote/speed.py --device cuda
@@ -67,3 +67,17 @@ BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.2381 | Acc: 27.57% | 24,397 samples/s
 Epoch 2 | Step 2,000 | Loss: 3.2072 | Acc: 28.21% | 24,566 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1035 | Acc: 30.52% | 24,492 samples/s
+Epoch 3 | Step 2,000 | Loss: 3.0830 | Acc: 30.95% | 24,615 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0155 | Acc: 32.34% | 24,479 samples/s
+Epoch 4 | Step 2,000 | Loss: 3.0060 | Acc: 32.54% | 24,627 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9579 | Acc: 33.46% | 24,731 samples/s
+Epoch 5 | Step 2,000 | Loss: 2.9444 | Acc: 33.74% | 24,672 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-FFN_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9035 | Acc: 34.64% | 24,561 samples/s

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 876352b96ac03567e05fe58b95581c5b419a7058
-seconds: 5505
+seconds: 6118
 
 
 ##### Job 1 of 2: remote/speed.py --device cuda
@@ -199,3 +199,15 @@ Epoch 5 | Step 2,000 | Loss: 2.9186 | Acc: 34.25% | 20,363 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-and-common_1-mean_5.pt
 BF16: True | Compiled: False | Muon
 Epoch 6 | Step 1,000 | Loss: 2.8772 | Acc: 35.19% | 20,294 samples/s
+Epoch 6 | Step 2,000 | Loss: 2.8665 | Acc: 35.39% | 20,511 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-and-common_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8417 | Acc: 35.96% | 20,938 samples/s
+Epoch 7 | Step 2,000 | Loss: 2.8336 | Acc: 36.20% | 20,989 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-and-common_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8176 | Acc: 36.43% | 21,022 samples/s
+Epoch 8 | Step 2,000 | Loss: 2.8103 | Acc: 36.58% | 21,000 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-and-common_1-mean_8.pt
+
+=== Matches

@@ -1,10 +1,8 @@
 {
-  "id": "031-watch-big-run",
-  "about": "Watch the big run bot against the real Nexto. Press a key in this window to stop a match, then type a number for another one. With q and Enter it goes on to the big run bot against the current best, after each of its passes. This one runs on every double-click",
+  "id": "032-play-big-run",
+  "about": "Play against the big run bot yourself, in Rocket League, you in blue. Before the first time: install RLBot v5 from rlbot.org and open it once. Close Rocket League, then double-click. This one runs on every double-click",
   "repeat": true,
   "command": [
-    "remote/in_turn.py",
-    "remote/real_nexto.py --fix with-Nexto-plain --all",
-    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --watch"
+    "remote/rocket_league.py"
   ]
 }

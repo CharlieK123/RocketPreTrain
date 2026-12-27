@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 571ec724f0be45deb0add810aff9cb2819da9092
-seconds: 7743
+seconds: 8424
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -205,3 +205,15 @@ Epoch 14 | Step 14,000 | Loss: 2.7308 | Acc: 38.15% | 25,988 samples/s
 Epoch 14 | Step 15,000 | Loss: 2.7305 | Acc: 38.15% | 25,983 samples/s
 Epoch 14 | Step 16,000 | Loss: 2.7302 | Acc: 38.16% | 25,979 samples/s
 Epoch 14 | Step 17,000 | Loss: 2.7300 | Acc: 38.16% | 26,001 samples/s
+Epoch 14 | Step 18,000 | Loss: 2.7299 | Acc: 38.17% | 25,996 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_14.pt
+14 of 20 quarters of a pass, 24.4 minutes for this one. In games it hasn't seen: loss 3.1411, its likeliest move is the person's 29.5% of the time. On the way to a kick-off ball the loss is 10.62. That one may rise, because it learns other kick-offs than these.
+  On Nexto's play in matches that it hasn't seen: loss 2.2904, its likeliest move is Nexto's 48.4% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 15 | Step 1,000 | Loss: 2.7185 | Acc: 38.41% | 25,712 samples/s
+Epoch 15 | Step 2,000 | Loss: 2.7175 | Acc: 38.44% | 25,813 samples/s
+Epoch 15 | Step 3,000 | Loss: 2.7156 | Acc: 38.48% | 25,865 samples/s
+Epoch 15 | Step 4,000 | Loss: 2.7148 | Acc: 38.52% | 25,986 samples/s
+Epoch 15 | Step 5,000 | Loss: 2.7151 | Acc: 38.50% | 25,982 samples/s
+Epoch 15 | Step 6,000 | Loss: 2.7147 | Acc: 38.50% | 25,982 samples/s
+Epoch 15 | Step 7,000 | Loss: 2.7138 | Acc: 38.51% | 25,978 samples/s

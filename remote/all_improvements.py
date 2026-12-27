@@ -175,18 +175,24 @@ def lessons(plays, steps, pieces=1):
     return batches
 
 
-def new_network(plays, device, quick=0, width=WIDTH):
-    """The network before its training. It has seen 200,000 rows to know what is usual."""
+def some_rows(plays, device):
+    """200,000 rows as the network sees them in training, a random half in the mirror, to know what is usual."""
     import torch
     from bc_loader import PAD_XY, load_action_table
-    from main import Model
     from model.mirror import Mirror
-    from model.quick import Quick
 
     torch.manual_seed(67)
     mirror = Mirror(load_action_table(), PAD_XY, device)
-    rows = [torch.cat(mirror(b.objects, b.topk_ids, b.soft_target_probs)[0], 1) for b in itertools.islice(plays(0), 100)]
-    return (Quick(quick) if quick else Model(sight=True, fine=True, width=width)).to(device).scale_to(torch.cat(rows))
+    return torch.cat([torch.cat(mirror(b.objects, b.topk_ids, b.soft_target_probs)[0], 1) for b in itertools.islice(plays(0), 100)])
+
+
+def new_network(plays, device, quick=0, width=WIDTH):
+    """The network before its training."""
+    from main import Model
+    from model.quick import Quick
+
+    rows = some_rows(plays, device)
+    return (Quick(quick) if quick else Model(sight=True, fine=True, width=width)).to(device).scale_to(rows)
 
 
 def foresight(path, batches):

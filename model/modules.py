@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from model.sight import FINE, SIZE, Sight
 
@@ -17,15 +18,91 @@ class MLP(nn.Module):
         return self.drop(self.fc2(self.drop(self.act1(self.fc1(x)))))
 
 
+class EntityFFN(nn.Module):
+    """A feed-forward network of its own for each of the five entities: own car, other car, ball, game and pads.
+
+    common: so many of the hidden units belong to both cars and the ball together, which obey the same physics. It's the
+    same as a small shared network next to their own ones, and the number of sums per row stays that of one network for all.
+    """
+
+    def __init__(self, dim, hidden, common=0, entities=5, bodies=3):
+        super().__init__()
+
+        def layers():
+            return nn.Linear(dim, hidden), nn.Linear(hidden, dim)
+
+        def cut(up, down, units):
+            """Only these hidden units of two layers that were drawn for all of them, so every weight starts as large as in an MLP."""
+            up.weight, up.bias, down.weight = (nn.Parameter(w.detach()[units].clone()) for w in (up.weight, up.bias, down.weight.mT))
+            down.weight = nn.Parameter(down.weight.detach().mT.contiguous())
+            return up, down
+
+        self.bodies = bodies if common else 0
+        own = [cut(*layers(), slice(common if i < self.bodies else 0, None)) for i in range(entities)]
+        self.up, self.down = (nn.ModuleList(some) for some in zip(*own))
+        if common:
+            self.common_up, self.common_down = cut(*layers(), slice(common))
+            self.common_down.bias = None
+
+    def forward(self, x):
+        """x [rows, entities, dim]. All entities go through together, as one batch of matrices."""
+        up, bias, down = ([getattr(layer, name) for layer in some] for some, name in ((self.up, "weight"), (self.up, "bias"), (self.down, "weight")))
+        for i in range(self.bodies):
+            up[i], bias[i] = torch.cat((self.common_up.weight, up[i])), torch.cat((self.common_up.bias, bias[i]))
+            down[i] = torch.cat((self.common_down.weight, down[i]), 1)
+        x = torch.baddbmm(torch.stack(bias)[:, None], x.transpose(0, 1), torch.stack(up).mT)
+        x = torch.baddbmm(torch.stack([layer.bias for layer in self.down])[:, None], F.gelu(x), torch.stack(down).mT)
+        return x.transpose(0, 1)
+
+
+class CorrectedFFN(MLP):
+    """One feed-forward network for all five entities, and for each of them a correction of its own to both weight matrices.
+
+    A correction has a low rank, so it's a small change with few weights. It starts at nothing, so all start as an MLP.
+    """
+
+    def __init__(self, dim, hidden, rank, entities=5):
+        super().__init__(dim, hidden, dim)
+
+        def corrections(width_in, width_out):
+            into, out = (nn.ModuleList(nn.Linear(*size, bias=False) for _ in range(entities)) for size in ((width_in, rank), (rank, width_out)))
+            for layer in out:
+                nn.init.zeros_(layer.weight)
+            return nn.ModuleList((into, out))
+
+        self.up, self.down = corrections(dim, hidden), corrections(hidden, dim)
+
+    @staticmethod
+    def correction(layers, x):
+        x = x.transpose(0, 1)
+        for some in layers:
+            x = torch.bmm(x, torch.stack([layer.weight for layer in some]).mT)
+        return x.transpose(0, 1)
+
+    def forward(self, x):
+        x = self.act1(self.fc1(x) + self.correction(self.up, x))
+        return self.fc2(x) + self.correction(self.down, x)
+
+
+def ffn_of(kind, dim, hidden, drop=0.0):
+    """shared: one network for all entities. own: one for each. bodies: the same, but cars and ball share a quarter of theirs.
+    corrected: one for all, and for each entity a correction with an eighth of the full rank."""
+    if kind == "shared":
+        return MLP(dim, hidden, dim, drop=drop)
+    if kind == "corrected":
+        return CorrectedFFN(dim, hidden, dim // 8)
+    return EntityFFN(dim, hidden, {"own": 0, "bodies": hidden // 4}[kind])
+
+
 class Block(nn.Module):
-    def __init__(self, dim, att_heads, ffn_hidden, drop=0.0):
+    def __init__(self, dim, att_heads, ffn_hidden, drop=0.0, ffn="shared"):
         super().__init__()
 
         self.norm1 = nn.LayerNorm(dim, eps=1e-6)
         self.att = nn.MultiheadAttention(dim, att_heads, dropout=drop, batch_first=True, bias=True)
 
         self.norm2 = nn.LayerNorm(dim, eps=1e-6)
-        self.fwd = MLP(dim, ffn_hidden, dim, drop=drop)
+        self.fwd = ffn_of(ffn, dim, ffn_hidden, drop)
 
     def forward(self, x):
         z = self.norm1(x)

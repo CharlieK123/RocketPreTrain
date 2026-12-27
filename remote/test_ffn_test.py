@@ -1,0 +1,150 @@
+"""python test_ffn_test.py: the networks with an FFN for each entity, and ffn_test.py on a small copy of the PC."""
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import torch
+import torch.nn as nn
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent)]
+from main import Model
+from model.light import network_of
+from model.modules import MLP, CorrectedFFN, EntityFFN
+from model.muon import Muon
+from test_all_improvements import SmallPC, collect_nexto, plain_labels
+from test_clean_shards import make_late
+from test_retrain import REPO, drive, write_shard
+from test_sight import SIZES, rows
+
+
+class Networks(unittest.TestCase):
+    def test_own(self):
+        """Each entity passes a network of its own, and nobody else's."""
+        torch.manual_seed(0)
+        net, x = EntityFFN(16, 64), torch.randn(7, 5, 16)
+        alone = []
+        for i in range(5):
+            one = MLP(16, 64, 16)
+            one.fc1, one.fc2 = net.up[i], net.down[i]
+            alone.append(one(x[:, i]))
+        torch.testing.assert_close(net(x), torch.stack(alone, 1))
+        net(x)[:, 3].sum().backward()
+        self.assertEqual([bool(layer.weight.grad.any()) for layer in net.up], [False, False, False, True, False])
+
+    def test_common(self):
+        """A quarter of the hidden units of both cars and the ball are the same small network next to their own ones."""
+        torch.manual_seed(0)
+        net, x = EntityFFN(16, 64, common=16), torch.randn(7, 5, 16)
+        self.assertEqual([len(layer.weight) for layer in net.up], [48, 48, 48, 64, 64])
+        gelu, out = nn.GELU(), []
+        for i in range(5):
+            y = net.down[i](gelu(net.up[i](x[:, i])))
+            out.append(y + net.common_down(gelu(net.common_up(x[:, i]))) if i < 3 else y)
+        torch.testing.assert_close(net(x), torch.stack(out, 1))
+        for i in range(5):
+            net.zero_grad(set_to_none=False)
+            net(x)[:, i].sum().backward()
+            self.assertEqual(net.common_up.weight.grad is not None and bool(net.common_up.weight.grad.any()), i < 3)
+
+    def test_corrected(self):
+        """It starts as the shared network. Then it's an MLP for each entity whose matrices differ from the shared ones by a low rank."""
+        torch.manual_seed(0)
+        net, x = CorrectedFFN(16, 64, 4), torch.randn(7, 5, 16)
+        torch.testing.assert_close(net(x), MLP.forward(net, x))
+        for layer in [*net.up[1], *net.down[1]]:
+            nn.init.normal_(layer.weight)
+        alone = []
+        for i in range(5):
+            one = MLP(16, 64, 16)
+            one.load_state_dict({name: w for name, w in net.state_dict().items() if name.startswith("fc")})
+            for layer, (into, out) in (one.fc1, net.up), (one.fc2, net.down):
+                layer.weight.data += out[i].weight @ into[i].weight
+            alone.append(one(x[:, i]))
+        torch.testing.assert_close(net(x), torch.stack(alone, 1))
+
+    def test_start(self):
+        """Every weight starts as large as in the shared network, however the hidden units are divided."""
+        torch.manual_seed(0)
+        shared, common = MLP(128, 512, 128), EntityFFN(128, 512, common=128)
+        for name, theirs in ("fc1", [*common.up, common.common_up]), ("fc2", [*common.down, common.common_down]):
+            for layer in theirs:
+                self.assertAlmostEqual(float(layer.weight.std() / getattr(shared, name).weight.std()), 1, delta=.03)
+
+    def test_whole(self):
+        """Saved weights say which network they belong to, Muon turns all of their matrices, and the usual network is as before."""
+        x = rows(64)[0]
+        size = {}
+        for ffn in "shared", "own", "bodies", "corrected":
+            torch.manual_seed(1)
+            net = Model(sight=True, fine=True, ffn=ffn).scale_to(x).eval()
+            again = network_of(net.state_dict())
+            again.load_state_dict(net.state_dict())
+            torch.testing.assert_close(again.eval()(*x.split(SIZES, 1)), net(*x.split(SIZES, 1)))
+            size[ffn] = sum(w.numel() for w in net.parameters())
+            self.assertEqual({w.ndim for w in Muon(net.parameters()).param_groups[0]["params"]}, {2})
+            before = [w.detach().clone() for w in net.parameters()]
+            learner = Muon(net.parameters(), lr=1e-3)
+            net(*x.split(SIZES, 1)).logsumexp(1).mean().backward()
+            learner.step()
+            self.assertTrue(all(w.grad is not None and not torch.equal(w, old) for w, old in zip(net.parameters(), before) if w.ndim == 2))
+        self.assertEqual({name: round(n / 1e6, 1) for name, n in size.items()}, {"shared": 7.1, "own": 23.9, "bodies": 21.8, "corrected": 10.4})
+        self.assertEqual(sum(w.numel() for w in Model().parameters()), 7049755)
+
+
+class Job(unittest.TestCase):
+    def test_whole_job(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            pc = SmallPC(tmp, 4)
+            collect_nexto(pc.root / "data", 300)
+            plain_labels(pc.root / "data")
+            subprocess.run([sys.executable, str(REPO / "remote/prepare_shards.py"), "--device", "cpu"], cwd=pc.root, env=pc.env, check=True)
+            ten = pc.inner / "data/processed"
+            pc.command = [sys.executable, str(REPO / "remote/ffn_test.py"), "--device", "cpu", "--workers", "2", "--games", "4", "--match-steps", "40", "--steps", "8"]
+            self.assertIn("the big run bot is missing", pc.run(code=1))
+
+            from errand import ErrandNet
+            big = pc.inner / "checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt"
+            torch.save({"tanks": ErrandNet().state_dict(), "shards": [0, 1, 2]}, big)
+            for i in range(4, 11):  # the shard that checks the bots is number 10
+                if i == 10:
+                    write_shard(pc.inner / "data", make_late(drive(i)), i)
+            subprocess.run([sys.executable, str(REPO / "remote/prepare_shards.py"), "--device", "cpu"], cwd=pc.root, env=pc.env, check=True)
+            self.assertTrue(any(ten.rglob("shard_00010")))
+            before = pc.files()
+
+            def bot(kind, turn, piece=8):
+                return pc.inner / f"checkpoint_ffn-test_{kind}_{turn}-mean_{piece}.pt"
+
+            pc.stop_after(bot("own-FFNs", 1, 3), "--rounds", "1")
+            out = pc.run("--rounds", "1")
+            self.assertNotIn("Training: shared FFN, round 1", out)
+            self.assertIn("Training: own FFNs, round 1", out)
+            self.assertIn("Training: shared FFN 448 wide, round 1", out)
+            kinds = "shared-FFN", "own-FFNs", "own-and-common", "shared-FFN-and-low-rank", "shared-FFN-448-wide"
+            self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_ffn*")), sorted(bot(kind, 1).name for kind in kinds))
+            saved = [torch.load(bot(kind, 1), weights_only=True) for kind in kinds]
+            self.assertEqual({int(s["optimizer"]["state"][0]["step"]) for s in saved}, {8})
+            self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved], [256, 256, 256, 256, 448])
+            won = re.findall(r"(\S.*?) 1 network alone at temperature 0.5 v (\S.*?) 1 network alone at temperature 0.5 +won", out.split("=== Results so far")[-1])
+            self.assertEqual(won, [("own FFNs", "shared FFN"), ("own and common", "shared FFN"), ("own and common", "own FFNs"),
+                                   *((kind, usual) for kind in ("shared FFN and low rank", "shared FFN 448 wide") for usual in ("shared FFN", "own FFNs"))])
+            self.assertEqual(len(re.findall(r"^\S.* 1 +\d+\.\dM +[\d,]+   loss \d+\.\d+, agreed", out.split("=== Results so far")[-1], re.M)), 5)
+
+            after = pc.files()
+            self.assertEqual({k: after[k] for k in before}, before)
+            out = pc.run("--rounds", "1")  # nothing is left to do
+            self.assertNotIn("=== Training", out)
+            self.assertNotIn("=== Matches", out)
+            self.assertEqual(pc.files(), after)
+
+            pc.stop_after(bot("shared-FFN", 2))  # another round starts from other weights
+            first, second = (torch.load(bot("shared-FFN", turn), weights_only=True)["model"]["transformer.policy.fc2.weight"] for turn in (1, 2))
+            self.assertFalse(torch.allclose(first, second, atol=.02))
+
+
+if __name__ == "__main__":
+    unittest.main()

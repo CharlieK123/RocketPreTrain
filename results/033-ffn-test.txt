@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 876352b96ac03567e05fe58b95581c5b419a7058
-seconds: 6118
+seconds: 6667
 
 
 ##### Job 1 of 2: remote/speed.py --device cuda
@@ -211,3 +211,55 @@ Epoch 8 | Step 2,000 | Loss: 2.8103 | Acc: 36.58% | 21,000 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_own-and-common_1-mean_8.pt
 
 === Matches
+
+own and common 1 network alone at temperature 0.5 vs shared FFN 1 network alone at temperature 0.5: 256 games, won 121, drew 34, lost 101
+Goal difference per game: +0.19 (95% interval -0.18 to +0.56)
+                                          shared FFN 1 network alone at temperature 0.5  own and common 1 network alone at temperature 0.5
+  goals per game                                                                   4.64                                               4.84
+    within 6 s of a kick-off                                                       0.01                                               0.04
+  ball touches per minute                                                          42.3                                               42.2
+  flips per minute                                                                 12.0                                               12.0
+  full boost tanks per minute                                                       3.1                                                3.1
+  clean landings                                                                  78.3%                                              77.8%
+  time with wheels down                                                           67.5%                                              66.8%
+  time driving on walls                                                            4.5%                                               4.3%
+  time stuck on roof or side                                                       1.0%                                               1.0%
+  average speed (uu/s)                                                             1342                                               1337
+  average speed towards ball                                                        504                                                504
+  average boost                                                                      42                                                 42
+
+                                              8 of 10 people      shared FFN 1 network alone at temperature 0.5  own and common 1 network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                              21.3                                               21.5 
+    with the other car close by                   4.7 to 9.0                                              10.4*                                              10.6*
+  shots on goal per minute                      1.89 to 4.30                                              2.46                                               2.48 
+  touches with wheels off the ground              49% to 71%                                               45%*                                               46%*
+  speed when touching the ball                  1352 to 1601                                              1271*                                              1270*
+  speed the ball gains towards the goal           289 to 672                                               404                                                417 
+  flips per minute                              10.1 to 15.1                                               9.3*                                               9.5*
+  full boost tanks per minute                     3.2 to 5.3                                               3.3                                                3.4 
+  small boost pads per minute                    8.8 to 14.0                                               6.2*                                               6.1*
+  boost used per minute                           433 to 567                                               293*                                               298*
+  boost in the tank                                 36 to 49                                                44                                                 45 
+  time behind the ball                            69% to 81%                                               71%                                                72% 
+  time nearer to the ball than the other          41% to 58%                                               49%                                                50% 
+  time within 250 units of the ball                6% to 12%                                               15%*                                               15%*
+  distance to the ball                          1133 to 1556                                              1117*                                              1113*
+  time with wheels down                           49% to 64%                                               70%*                                               70%*
+  time driving on walls                             4% to 9%                                                5%                                                 5% 
+  time at top speed                               12% to 22%                                                8%*                                                8%*
+  speed                                         1402 to 1593                                              1318*                                              1312*
+  speed towards the ball                          355 to 584                                               411                                                411 
+  how unlike the average person                        0.78                                               1.50                                               1.49 
+  (9.1 minutes)
+
+=== Results so far, 39M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+shared FFN 1                   7.1M         24,680   loss 3.2615, agreed 27.5%   loss 2.5276, agreed 42.1%
+own FFNs 1                    23.9M         21,064   loss 3.2406, agreed 27.8%   loss 2.4756, agreed 43.4%
+own and common 1              21.8M         20,940   loss 3.2420, agreed 27.8%   loss 2.4818, agreed 43.3%
+A lower loss is better.
+
+own FFNs 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 117, drew  38, lost 101, goals per game +0.32 (SE 0.20), +0.03 of it within 6 s of a kick-off, unlike people 1.44 v 1.45
+own and common 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 121, drew  34, lost 101, goals per game +0.19 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.49 v 1.50
+
+##### All jobs are done.

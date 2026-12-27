@@ -3,6 +3,8 @@
 ## Backblaze B2 inventory
 Bucket `BC-data-rl`, user-owned. Historical estimate 1.5M 1v1 replay games (~300GB raw original dataset discussed earlier; 10Hz older corpus vs current 15Hz export should not be conflated). No current bucket listing was performed for this handover: verify full counts/sizes and rank availability before estimating transfer or compute. Current BC uses 15Hz GC subset, first ten shards.
 
+**What is known of the size (27 Dec 2026).** Job 013 listed the folder `gc`: 1,083 shards with V2 labels, 439 GB together with their raw states. Shard 0's JSON names 500 replays (2,631,096 rows, 5.8 minutes a game, all Grand Champion to SSL), so `gc` holds about 541,500 games if the other shards are as full. Their sizes say so: 100 shards are 39.6 GB, and each of the 109 of the big run gave about 1.05M best plays. The big run therefore learned from about 54,500 games, a tenth of `gc`. All of `gc` would be about 1.13 billion best plays and 290 GB once prepared. Whether the rest of the 1.5M games is in the bucket, at other ranks or without labels, isn't known: no other folder has been listed. Don't count games by rows per weight, as "4,800 games are 90 shards" in earlier notes did: 90 shards are 45,000 games.
+
 | Object prefix / example | Meaning |
 |---|---|
 | `v2-15hz/gc/shard_00000.zst` | Raw states |

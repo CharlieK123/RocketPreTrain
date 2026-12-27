@@ -119,29 +119,40 @@ class Job(unittest.TestCase):
             def bot(kind, turn, piece=8):
                 return pc.inner / f"checkpoint_ffn-test_{kind}_{turn}-mean_{piece}.pt"
 
-            pc.stop_after(bot("own-FFNs", 1, 3), "--rounds", "1")
-            out = pc.run("--rounds", "1")
+            pc.stop_after(bot("own-FFNs", 1, 3))
+            out = pc.run()
             self.assertNotIn("Training: shared FFN, round 1", out)
             self.assertIn("Training: own FFNs, round 1", out)
-            self.assertIn("Training: shared FFN 448 wide, round 1", out)
-            kinds = "shared-FFN", "own-FFNs", "own-and-common", "shared-FFN-and-low-rank", "shared-FFN-448-wide"
-            self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_ffn*")), sorted(bot(kind, 1).name for kind in kinds))
+            self.assertNotIn("Short training test", out)
+            shared, own, common, low, wide = "shared FFN", "own FFNs", "own and common", "shared FFN and low rank", "shared FFN 448 wide"
+
+            def trained():
+                return sorted(p.name for p in pc.inner.glob("checkpoint_ffn*"))
+
+            def end(out):
+                """The matches and the lines on the losses under the last headline."""
+                end = out.split("=== Results so far")[-1]
+                return (re.findall(r"(\S.*?) 1 network alone at temperature 0.5 v (\S.*?) 1 network alone at temperature 0.5 +won", end),
+                        re.findall(r"^(\S.*) 1 +\d+\.\dM +[\d,]+   loss \d+\.\d+, agreed", end, re.M))
+
+            self.assertEqual(trained(), sorted(bot(kind.replace(" ", "-"), 1).name for kind in (shared, own, common)))
+            self.assertEqual(end(out), ([(own, shared), (common, shared)], [shared, own, common]))
+            out = pc.run("--more")
+            kinds = [kind.replace(" ", "-") for kind in (shared, own, common, low, wide)]
+            self.assertEqual(trained(), sorted(bot(kind, 1).name for kind in kinds))
             saved = [torch.load(bot(kind, 1), weights_only=True) for kind in kinds]
             self.assertEqual({int(s["optimizer"]["state"][0]["step"]) for s in saved}, {8})
             self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved], [256, 256, 256, 256, 448])
-            won = re.findall(r"(\S.*?) 1 network alone at temperature 0.5 v (\S.*?) 1 network alone at temperature 0.5 +won", out.split("=== Results so far")[-1])
-            self.assertEqual(won, [("own FFNs", "shared FFN"), ("own and common", "shared FFN"), ("own and common", "own FFNs"),
-                                   *((kind, usual) for kind in ("shared FFN and low rank", "shared FFN 448 wide") for usual in ("shared FFN", "own FFNs"))])
-            self.assertEqual(len(re.findall(r"^\S.* 1 +\d+\.\dM +[\d,]+   loss \d+\.\d+, agreed", out.split("=== Results so far")[-1], re.M)), 5)
+            self.assertEqual(end(out), ([(own, shared), (common, shared), (common, own), (low, shared), (low, own), (wide, shared), (wide, own)], [shared, own, common, low, wide]))
 
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
-            out = pc.run("--rounds", "1")  # nothing is left to do
+            out = pc.run("--more")  # nothing is left to do
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)
             self.assertEqual(pc.files(), after)
 
-            pc.stop_after(bot("shared-FFN", 2))  # another round starts from other weights
+            pc.stop_after(bot("shared-FFN", 2), "--rounds", "2")  # another round starts from other weights
             first, second = (torch.load(bot("shared-FFN", turn), weights_only=True)["model"]["transformer.policy.fc2.weight"] for turn in (1, 2))
             self.assertFalse(torch.allclose(first, second, atol=.02))
 

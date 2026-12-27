@@ -14,8 +14,9 @@ learn the same plays in the same order with the same recipe, that of the big run
 
 Each learns from STEPS batches, as many as the ten-shard bot "current best" had, but from all shards of the big run, so
 no play comes twice. After each round every bot foresees the same unseen games, which tells small differences apart, and
-plays others by the network alone, which is what counts. The first three come first, the last two after them. Then all of
-it again from other random weights and with other plays, because one training can be off by some tenths of a goal.
+plays the shared one by the network alone, which is what counts. It ends after the first three, about two hours. --more goes
+on with the last two, and --rounds 2 does all of it again from other random weights and with other plays, because one
+training can be off by some tenths of a goal.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
@@ -34,10 +35,9 @@ from prepare_shards import FOLDER
 
 SHARED, OWN, COMMON, LOW, WIDE = "shared FFN", "own FFNs", "own and common", "shared FFN and low rank", "shared FFN 448 wide"
 KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448}}  # what main.Model is told
-TURNS = (([SHARED, OWN, COMMON], [(SHARED, OWN), (SHARED, COMMON), (OWN, COMMON)]),
-         ([LOW, WIDE], [(SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]))
+TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
+MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot. It leaves a checkpoint after each piece
-ROUNDS = 2
 UNSEEN = 256  # batches of rows from games that no bot learns from
 ROOM = 5e9  # bytes of the disk that have to be free. All it writes takes about 2.5
 MATCH = 10  # minutes, about
@@ -45,7 +45,8 @@ MATCH = 10  # minutes, about
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--rounds", type=int, default=ROUNDS)
+    p.add_argument("--more", action="store_true", help="Also the one with a low rank for each entity and the wide one")
+    p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--steps", type=int, default=STEPS, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--match-steps", type=int, default=0, help="Shorter games, for testing only")
@@ -100,7 +101,8 @@ def main():
     notes = home / "ffn_test-notes.json"
     known = json.loads(notes.read_text()) if notes.exists() else {"rows a second": {}, "losses": {}}
     speed, losses = known["rows a second"], known["losses"]
-    for kind in [kind for kind in KINDS if kind not in speed]:
+    turns = TURNS + MORE * args.more
+    for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
         C.stage(f"Short training test: {kind}")
         speed[kind] = A.BATCH / A.try_out(lambda epochs, batches, to, muon, **more: train(kind, 1, epochs, batches, to, **more), plays, True, min(60, args.steps))
         notes.write_text(json.dumps(known, indent=1))
@@ -109,7 +111,7 @@ def main():
 
     hours, plan = 0, []
     for turn in range(1, args.rounds + 1):
-        for kinds, pairs in TURNS:
+        for kinds, pairs in turns:
             left = sum((PIECES - finished(kind, turn)) * size * A.BATCH / speed[kind] for kind in kinds)
             pairs = [tuple(f"{kind} {turn}{C.COOL}" for kind in pair) for pair in pairs]
             hours += left / 3600 + sum(book.key(pair, args.games) not in book.played for pair in pairs) * MATCH / 60

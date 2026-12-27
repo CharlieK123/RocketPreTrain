@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 571ec724f0be45deb0add810aff9cb2819da9092
-seconds: 19083
+seconds: 19882
 
 
 ##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --scores --workers 4
@@ -313,3 +313,65 @@ big run bot 109 shards 760M rows network alone with both views at temperature 0.
 
 === Rows the older bots learned from, repeats included
   no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Matches
+
+big run bot 109 shards 760M rows network alone at temperature 0.5 vs the real Nexto: 256 games, won 63, drew 26, lost 167
+Goal difference per game: -1.83 (95% interval -2.23 to -1.43)
+                                                                                         the real Nexto  big run bot 109 shards 760M rows network alone at temperature 0.5
+  goals per game                                                                                   5.97                                                               4.14
+    within 6 s of a kick-off                                                                       0.42                                                               0.70
+  ball touches per minute                                                                          41.9                                                               65.3
+  flips per minute                                                                                 10.2                                                               12.3
+  full boost tanks per minute                                                                       3.7                                                                3.5
+  clean landings                                                                                  92.6%                                                              79.4%
+  time with wheels down                                                                           69.7%                                                              65.3%
+  time driving on walls                                                                            3.0%                                                               3.5%
+  time stuck on roof or side                                                                       0.4%                                                               0.9%
+  average speed (uu/s)                                                                             1397                                                               1423
+  average speed towards ball                                                                        369                                                                452
+  average boost                                                                                      48                                                                 45
+
+                                              8 of 10 people                                                     the real Nexto  big run bot 109 shards 760M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                              20.5                                                               20.6 
+    with the other car close by                   4.7 to 9.0                                                               8.9                                                                7.3 
+  shots on goal per minute                      1.89 to 4.30                                                              3.49                                                               3.21 
+  touches with wheels off the ground              49% to 71%                                                               59%                                                                47%*
+  speed when touching the ball                  1352 to 1601                                                              1397                                                               1330*
+  speed the ball gains towards the goal           289 to 672                                                               651                                                                245*
+  flips per minute                              10.1 to 15.1                                                              10.8                                                                9.4*
+  full boost tanks per minute                     3.2 to 5.3                                                               4.1                                                                3.8 
+  small boost pads per minute                    8.8 to 14.0                                                               9.1                                                                7.5*
+  boost used per minute                           433 to 567                                                               403*                                                               345*
+  boost in the tank                                 36 to 49                                                                50*                                                                48 
+  time behind the ball                            69% to 81%                                                               75%                                                                68%*
+  time nearer to the ball than the other          41% to 58%                                                               47%                                                                52% 
+  time within 250 units of the ball                6% to 12%                                                               13%*                                                               18%*
+  distance to the ball                          1133 to 1556                                                              1555                                                               1329 
+  time with wheels down                           49% to 64%                                                               68%*                                                               68%*
+  time driving on walls                             4% to 9%                                                                3%*                                                                4%*
+  time at top speed                               12% to 22%                                                               10%*                                                               10%*
+  speed                                         1402 to 1593                                                              1403                                                               1402*
+  speed towards the ball                          355 to 584                                                               281*                                                               345*
+  how unlike the average person                        0.78                                                               1.07                                                               1.33 
+  (8.8 minutes)
+
+big run bot 109 shards 760M rows network alone at temperature 0.3 vs the real Nexto: 256 games, won 49, drew 33, lost 174

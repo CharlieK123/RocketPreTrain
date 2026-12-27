@@ -112,17 +112,16 @@ class Backblaze:
             self.account, self.calls, self.files, self.token = answer["accountId"], about["apiUrl"], about["downloadUrl"], answer["authorizationToken"]
             self.bucket = {b["name"]: b["id"] for b in about["allowed"].get("buckets") or []}.get(BUCKET)  # for a key of one bucket
 
-    def list(self, folder):
-        """{name: (size, SHA-1 or None)} of the files right in this folder of the bucket."""
+    def list(self, folder=None):
+        """{name: (size, SHA-1 or None)} of the files right in this folder of the bucket, or of all files in it."""
         if self.bucket is None:
             found = self.ask(self.calls, "b2_list_buckets", self.token, accountId=self.account, bucketName=BUCKET)["buckets"]
             if not found:
                 raise Refused(f"These keys cannot see the bucket {BUCKET}")
             self.bucket = found[0]["bucketId"]
-        out, start = {}, ""
+        out, start, where = {}, "", {"prefix": ""} if folder is None else {"prefix": folder + "/", "delimiter": "/"}
         while True:
-            answer = self.ask(self.calls, "b2_list_file_names", self.token, bucketId=self.bucket, prefix=folder + "/",
-                              delimiter="/", maxFileCount=10000, startFileName=start)
+            answer = self.ask(self.calls, "b2_list_file_names", self.token, bucketId=self.bucket, maxFileCount=10000, startFileName=start, **where)
             for file in answer["files"]:
                 if file["action"] == "upload":
                     sha1 = str(file.get("contentSha1") or "none")

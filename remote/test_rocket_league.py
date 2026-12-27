@@ -329,7 +329,8 @@ class TestRocketLeague(unittest.TestCase):
             self.assertTrue(list((root / ".claude-runner").glob("rlbot-*/rlbot/interface.py")))
 
     def test_where_the_game_is(self):
-        """Steam's and Epic's own lists of games, with a library on another disk. An open game without RLBot has to be closed first.
+        """Steam's and Epic's own lists of games, with a library on another disk. An open game without RLBot has to be closed first,
+        and Epic's has to be opened without Easy Anti-Cheat.
         And what RLBot says about starting it is shown without the player's account."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
@@ -361,10 +362,18 @@ class TestRocketLeague(unittest.TestCase):
             return mock.Mock(info={"name": name}, cmdline=mock.Mock(return_value=line))
         hidden = process("RocketLeague.exe")
         hidden.cmdline.side_effect = psutil.AccessDenied
-        lists = [[process("steam.exe"), hidden], [process("RocketLeague.exe", "RocketLeague.exe")], [process("RocketLeague.exe", "RocketLeague.exe", "-rlbot")], None]
-        with mock.patch("psutil.process_iter", side_effect=lists) as looked, mock.patch("time.sleep"):
-            R.wait_until_closed()
-        self.assertEqual(looked.call_count, 3)
+        guarded, plain, ours, server = process("RocketLeague_EAC.exe", "RocketLeague_EAC.exe"), process("RocketLeague.exe", "RocketLeague.exe"), \
+            process("RocketLeague.exe", "RocketLeague.exe", "-rlbot"), process("RLBotServer.exe")
+        for store, *seen in (("Steam", [hidden], [plain], []), ("Steam", []), ("Steam", [ours]), ("Epic", [ours]), ("Epic", [plain]),
+                             ("Epic", [], [guarded], [hidden, guarded], [], [plain]), ("Epic", [guarded], [hidden])):
+            server.kill.reset_mock()
+            # RLBot's own program is looked for after the first look at the game, unless RLBot runs it already.
+            looks = [seen[0], *([[server]] if ours not in seen[0] else []), *seen[1:]]
+            with self.subTest(store=store, seen=len(seen)), mock.patch("psutil.process_iter", side_effect=[[process("steam.exe"), *look] for look in looks]) as looked, \
+                    mock.patch("time.sleep"):
+                R.make_way(store)
+                self.assertEqual(looked.call_count, len(looks))
+                self.assertEqual(server.kill.called, ours not in seen[0])
 
 
 if __name__ == "__main__":

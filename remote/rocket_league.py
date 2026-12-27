@@ -101,27 +101,52 @@ def choose_store():
     return {"s": "Steam", "e": "Epic"}[choice]
 
 
-def wait_until_closed():
-    """RLBot can only join a game that it has started itself."""
+def make_way(store):
+    """RLBot starts the game itself, so it has to be closed. Epic's is different: RLBot needs an open one to read the login from its
+    log, closes that and starts its own. If none is open it opens one with Easy Anti-Cheat, which refuses on PCs that have a driver
+    it doesn't trust, and RLBot then waits forever. So the player opens Epic's, without Easy Anti-Cheat."""
     import psutil
 
-    def in_the_way():
-        for p in psutil.process_iter(["name"]):
-            if (p.info["name"] or "").lower().startswith("rocketleague"):
-                try:
-                    if "rlbot" not in " ".join(p.cmdline()).lower():
-                        return True
-                except psutil.AccessDenied:  # Easy Anti-Cheat hides it
-                    return True
-                except psutil.NoSuchProcess:
-                    pass
-        return False
+    def running(name):
+        return [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower().startswith(name)]
 
-    if in_the_way():
+    def game():
+        found = "closed"
+        for p in running("rocketleague"):
+            try:
+                if "rlbot" in " ".join(p.cmdline()).lower():
+                    return "RLBot's"
+            except psutil.AccessDenied:  # Easy Anti-Cheat can hide it
+                pass
+            except psutil.NoSuchProcess:
+                continue
+            if "_eac" in p.info["name"].lower():
+                found = "guarded"  # by Easy Anti-Cheat, or this is only its message
+            elif found == "closed":
+                found = "open"
+        return found
+
+    now, fine = game(), ("RLBot's", "open" if store == "Epic" else "closed")
+    if now != "RLBot's":
+        for p in running("rlbotserver"):  # an earlier try's, which may still be waiting for the game
+            with contextlib.suppress(psutil.Error):
+                p.kill()
+    if now in fine:
+        return
+    if store == "Epic":
+        print("\nPlease open Rocket League without Easy Anti-Cheat:\n"
+              "  1. Close Rocket League if it's open, and any message from Easy Anti-Cheat.\n"
+              "  2. In the Epic launcher, open your Library and click the three dots next to Rocket League.\n"
+              "  3. Choose \"Launch without EAC\".\n"
+              "This then goes on by itself: RLBot closes the game and opens it again for the match. (Any key in THIS window: go on anyway.)", flush=True)
+    else:
         print("Rocket League is already open, but without RLBot. Please close it, then this goes on by itself. (Any key in THIS window: go on anyway.)", flush=True)
-        key_pressed()
-        while in_the_way() and not key_pressed():
-            time.sleep(1)
+    key_pressed()
+    while (now := game()) not in fine and not key_pressed():
+        time.sleep(1)
+    if now == "open":
+        print("Rocket League is open.", flush=True)
+        time.sleep(5)  # the log of the time before is gone by then
 
 
 class Eyes:
@@ -392,7 +417,7 @@ def main():
     server = args.server or find_server()
     store = args.store or choose_store()
     if store != "NoLaunch":
-        wait_until_closed()
+        make_way(store)
 
     from rlbot.managers import MatchManager
 
@@ -407,7 +432,7 @@ def main():
         try:
             while True:
                 C.stage("You (blue) against the big run bot (orange)")
-                print(f"Rocket League opens by itself, which can take 2 minutes, and then the match begins. It's {args.minutes} minutes long.\n"
+                print(f"RLBot opens Rocket League now, which can take 2 minutes, and then the match begins. It's {args.minutes} minutes long.\n"
                       "Press any key in THIS window to end it early.", flush=True)
                 key_pressed()  # forget keys typed until now
                 start, state = time.monotonic(), {"stopped": False, "late": False}

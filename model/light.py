@@ -75,5 +75,7 @@ def network_of(weights):
         width, size = weights["net.0.weight"].shape
         return (Quick if size == Quick.SIZE else Light)(width, len(weights["net.9.weight"]))
     from main import Model
+    fwd = "transformer.blocks.0.fwd."
+    ffn = next((kind for kind, name in {"bodies": "common_up", "own": "up.0", "corrected": "up.0.0"}.items() if f"{fwd}{name}.weight" in weights), "shared")
     return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
-                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]))
+                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]), ffn=ffn)

@@ -35,7 +35,7 @@ def main():
     small = Model(sight=True, fine=True)
     small.encoder, small.transformer = EntityEncoder(128, 128, sight=True, fine=True), Transformer(128, 4, 4, 512, 4, 256, 279)
     networks = {"main.Model": Model(sight=True, fine=True), "own FFNs": Model(sight=True, fine=True, ffn="own"),
-                "MLP first": Model(sight=True, fine=True, ffn="bodies_first"),
+                "MLP first": Model(sight=True, fine=True, ffn="bodies_first"), "split FFNs": Model(sight=True, fine=True, ffn="split"),
                 **{f"{width} wide": Model(sight=True, fine=True, width=width) for width in WIDE},
                 "its small": small, **{f"Quick({width})": Quick(width) for width in (1024, 512, 256)}}
     torch.set_num_threads(1)

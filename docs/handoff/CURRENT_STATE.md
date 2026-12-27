@@ -1,11 +1,34 @@
-# Current state — 2026-12-26
+# Current state — 2026-12-27
 
 **Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
 
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Latest result: people's rows with some of Nexto's play, and the real Nexto (26 Dec 2026)
+## Latest result: the big run, 109 shards (27 Dec 2026)
+Jobs `030-big-run` (code `3e57af9`, from quarter 10 on `571ec72`) and `030-big-run-scores`, logs in `results/` on `claude/pc-results`. `remote/all_improvements.py --all --nexto --plain --before with-Nexto`: 113,933,005 best plays of 109 shards (all but number 10), five passes, 370,875 steps of 2,048 rows, 512 of them from Nexto's own play (15M rows, each seen about 12.7 times, labels of `remote/plain_nexto.py`). 760M rows in 8.8 hours of training, in two sittings. Bot "big run bot", `checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt`, those of the other passes are `_4`, `_8`, `_12` and `_16`. One training. 256 games a match, network alone at temperature 0.5. "Current best" is the ten-shard bot with Nexto's rows of the section below (39M rows).
+
+| Big run bot | Against | Won-drawn-lost | Goals per game (SE) |
+|---|---|---|---|
+| after pass 1 (152M rows) | current best | 141-28-87 | +0.85 (0.19) |
+| after pass 2 (304M) | current best | 160-33-63 | +1.45 (0.20) |
+| after pass 3 (456M) | current best | 181-30-45 | +2.19 (0.19) |
+| after pass 4 (608M) | current best | 179-29-48 | +2.23 (0.18) |
+| finished (760M) | current best | 196-21-39 | **+2.50 (0.19)** |
+| finished, both views (`BothViews`) | current best | 198-21-37 | +2.71 (0.20) |
+| after pass 1 | exact Nexto BC, 15M rows | 217-17-22 | +3.60 (0.18) |
+| finished | exact Nexto BC, 15M rows | 242-3-11 | **+5.88 (0.20)** |
+| finished, our picking rules on both sides | exact Nexto BC, 15M rows | 243-8-5 | +5.20 (0.17) |
+
+- **It is the best bot now**, and this match is what counts (Charlie, 26 Dec, who expects a win over the real Nexto only from PPO).
+- **It learned nothing by heart.** Loss on people's games that it hasn't seen fell after every quarter, from 3.337 to 3.102 after the 19th, its likeliest move is the person's in 30.1% of the rows instead of 26.5%. On Nexto's unseen play 2.653 to 2.239. The last two passes, with a falling rate, won only 0.3 goals (standard error 0.27), though that loss still fell. Whether the games or the longer training did it wasn't tested apart.
+- **No play rule helps it any more:** with our rules on both sides it wins by 5.20 against the Nexto bot, without them by 5.88.
+- **Kick-offs:** 0.69 goals a game better than the Nexto bot within 6 s, but 0.14 worse than the current best (0.06 against 0.20), which it beats by 2.64 in the rest of the game.
+- **Style** against the current best (people's middle 80% in brackets): shots 2.95 a minute (1.89 to 4.30), the current best 2.16. Touches off the ground 50% (49 to 71), 45%. Boost used 348 a minute (433 to 567), 302. Small pads 7.4 a minute (8.8 to 14.0), 6.3. Near the ball 15% of the time (6 to 12), 14%. At top speed 9% (12 to 22), 8%. How unlike the average person: 1.19, the current best 1.37, people among themselves 0.78.
+- **Both views** win 0.2 goals more against the same opponent, well within chance (0.27).
+- A match beside the training halves its speed for 20 minutes, so between passes only the current best was played.
+
+## Earlier result: people's rows with some of Nexto's play, and the real Nexto (26 Dec 2026)
 Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `claude/pc-results`. 256 games a match, network alone at temperature 0.5, one training of each bot. All bots learned from the same ten shards in 18,948 steps, the one with Nexto's rows took 512 of the 2,048 rows of every batch from Nexto's own play (5M rows, each seen 1.9 times).
 
 | Bot | Against | Won-drawn-lost | Goals per game (SE) |
@@ -20,7 +43,6 @@ Job `026-real-nexto-scores-and-trials` (code `f32478a`), log in `results/` on `c
 
 - **The real Nexto is the yardstick now**, always playing its best move, in RocketSim. Our bots hold up against it at kick-offs (0.91 goals a game within 6 s, Nexto 0.47). The bot with Nexto's rows scores 2.75 and concedes 7.83 a game (people only 3.09 and 10.09). At temperature 0.3 it got 3-6-243 of 252, -5.86 (0.20), so the calmer draw that helped in the lab does harm here, if anything. The whole gap comes from open play.
 - **Job 029** (code `d3f1b89`, 26 Dec): `remote/prepare_shards.py` made the rows of the 99 new shards in 47 minutes, none failed. 110 shards hold 115.0 million best plays. `remote/rlgym_check.py` with the bot that has Nexto's rows, on the PC: 18,000 of 18,000 rows and 18,000 of 18,000 moves the same to the last bit, in 2 games with 17 goals, 3,028 rows of overtime and 90 with a demolished car (RLGYM.md).
-- **The big run is training on the PC** since 26 Dec, 08:00 UTC (jobs `030-big-run`, code `3e57af9`, and `030-big-run-scores`, code `a2134fc`): `remote/all_improvements.py --all --nexto --plain --before with-Nexto`, ROADMAP.md. 113.9M best plays of 109 shards, 370,875 steps. Against the current best, 256 games, network alone at temperature 0.5: after the first of five passes (152M rows) 141-28-87, +0.85 (0.19), after the second (304M) 160-33-63. After the first pass 217-17-22 against the 15M Nexto bot, +3.60 (0.18). Closed for the night at 12:40 UTC with 9 of 20 quarters done. Loss on people's games that it hasn't seen after each quarter 3.337, 3.273, 3.255, 3.245, 3.236, 3.224, 3.215, 3.204, 3.193, on Nexto's unseen play from 2.653 to 2.393 after the eighth. Its main score is the match against the current best, the ten-shard bot with Nexto's rows (Charlie, 26 Dec, who expects a win over the real Nexto only from PPO). After every pass the "big run bot" plays it. The Nexto bot and the real Nexto come after the last one, because a match beside the training halves its speed. The practice (`remote/practice.py`) is off the queue, Charlie doesn't want it (26 Dec).
 
 ## Earlier result: steadier places of cars and ball (26 Dec 2026)
 Jobs `023-smooth` and `024-smooth-scores` (code `ffa0c09`, `remote/all_improvements.py --fix smooth`, the second with `--scores --workers 6`), logs in `results/` on `claude/pc-results`. The recipe, ten shards, 39M rows and 18,948 steps of the section below. New: `remote/smooth_rows.py` takes the shaking out of the replays' places, and the four quarters of a pass share one order (the ten-shard run is one pass a quarter, so that part only matters for `--all`). Checkpoint `checkpoint_v4_all-improvements-smooth_10-mean_4.pt`. 256 games a match, both sides picking the same way:

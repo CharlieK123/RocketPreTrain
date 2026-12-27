@@ -329,7 +329,8 @@ class TestRocketLeague(unittest.TestCase):
             self.assertTrue(list((root / ".claude-runner").glob("rlbot-*/rlbot/interface.py")))
 
     def test_where_the_game_is(self):
-        """Steam's and Epic's own lists of games, with a library on another disk. An open game without RLBot has to be closed first."""
+        """Steam's and Epic's own lists of games, with a library on another disk. An open game without RLBot has to be closed first.
+        And what RLBot says about starting it is shown without the player's account."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             registry = mock.MagicMock()
@@ -349,6 +350,10 @@ class TestRocketLeague(unittest.TestCase):
                 self.assertEqual(R.stores(), ["Steam", "Epic"])
                 registry.OpenKey.side_effect = OSError
                 self.assertEqual(R.choose_store(), "Epic")
+
+        log = ("Starting\n-epicusername=Some One -EpicPortal\nargs: \"-AUTH_PASSWORD=0123abcd\"\nsteam 76561198000000000 and epic 0123456789abcdef0123456789ABCDEF\n"
+               "Could not find Epic Games")
+        self.assertEqual(R.public(log), ["Starting", "steam [id] and epic [id]", "Could not find Epic Games"])
 
         import psutil
 

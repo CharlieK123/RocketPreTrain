@@ -325,6 +325,13 @@ def play(player, port, each_second=lambda: None):
         relay.socket.close()
 
 
+def public(log):
+    """The lines of RLBot's log that anyone may read, as this window's text ends up on GitHub. RLBot starts Epic's version with the
+    player's name and a code that signs in to the account."""
+    lines = [line for line in log.splitlines() if not re.search(r"-\w+=|auth|token|password|user_?(id|name)", line, re.I)]
+    return [re.sub(r"\b([0-9a-f]{32}|\d{15,})\b", "[id]", line, flags=re.I) for line in lines]
+
+
 def match(store, minutes=5):
     from rlbot import flat
 
@@ -393,7 +400,7 @@ def main():
     with tempfile.TemporaryFile() as log:
         def last_lines():
             log.seek(0)
-            print("What RLBot said last:\n" + "\n".join(log.read().decode("utf-8", "replace").splitlines()[-30:]), flush=True)
+            print("What RLBot said last:\n" + "\n".join(public(log.read().decode("utf-8", "replace"))[-30:]), flush=True)
 
         with output_to(log):  # RLBot and the game would otherwise keep this window's output open
             manager.ensure_server_started()

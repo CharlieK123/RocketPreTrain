@@ -5,7 +5,10 @@ import torch
 import torch.nn.functional as F
 
 from loader import _publish, build_obs_loader
+from model.modules import SplitFFN
 from model.muon import Muon
+
+PULL = .01  # what a SplitFFN pays for an own part as large as the shared one, next to the loss of about 3
 
 
 def Optimise(
@@ -94,6 +97,7 @@ def Optimise(
         from model.mirror import Mirror
         in_mirror = Mirror(load_action_table(), PAD_XY, device)
 
+    split = [part for part in model.modules() if isinstance(part, SplitFFN)]
     weights = list(model.parameters())
     mean, updates, rows = [w.detach().clone() for w in weights] if average else [], 0, 0
 
@@ -163,7 +167,7 @@ def Optimise(
             loss = losses.mean()
 
             # Backpropagation
-            loss.backward()
+            (loss + PULL * sum(part.size.sum() for part in split)).backward()
 
             torch.nn.utils.clip_grad_norm_(
                 model.parameters(),

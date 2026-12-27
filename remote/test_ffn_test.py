@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
 from main import Model
 from model.light import network_of
-from model.modules import MLP, Block, CorrectedFFN, EntityFFN
+from model.modules import MLP, Block, CorrectedFFN, EntityFFN, SplitFFN
 from model.muon import Muon
 from test_all_improvements import SmallPC, collect_nexto, plain_labels
 from test_clean_shards import make_late
@@ -91,11 +91,30 @@ class Networks(unittest.TestCase):
             out.append(y + own[1](nn.functional.gelu(own[0](block.norm2(y)))))
         torch.testing.assert_close(block(x), torch.stack(out, 1))
 
+    def test_split(self):
+        """Both cars and the ball get the shared network plus an own one, which starts at nothing. Its size costs only its own weights something."""
+        torch.manual_seed(0)
+        net, x = SplitFFN(16, 64), torch.randn(7, 5, 16)
+        torch.testing.assert_close(net(x)[:, :3], net.shared(x[:, :3]))
+        self.assertEqual(net.size.tolist(), [0, 0, 0])
+        for layer in net.own.down:
+            nn.init.normal_(layer.weight)
+        out, gelu = net(x), nn.GELU()
+        for i in range(5):
+            one, j = (net.own, i) if i < 3 else (net.others, i - 3)
+            self.assertEqual(one.up[j].weight.shape, (32 if i < 3 else 64, 16))
+            own = one.down[j](gelu(one.up[j](x[:, i])))
+            torch.testing.assert_close(out[:, i], own + net.shared(x[:, i]) if i < 3 else own)
+            if i < 3:
+                torch.testing.assert_close(net.size[i], own.square().mean() / net.shared(x[:, i]).square().mean())
+        net.size.sum().backward()
+        self.assertEqual({name.split(".")[0] for name, w in net.named_parameters() if w.grad is not None}, {"own"})
+
     def test_whole(self):
         """Saved weights say which network they belong to, Muon turns all of their matrices, and the usual network is as before."""
         x = rows(64)[0]
         size = {}
-        for ffn in "shared", "own", "bodies", "corrected", "bodies_first":
+        for ffn in "shared", "own", "bodies", "corrected", "bodies_first", "split":
             torch.manual_seed(1)
             net = Model(sight=True, fine=True, ffn=ffn).scale_to(x).eval()
             again = network_of(net.state_dict())
@@ -108,7 +127,7 @@ class Networks(unittest.TestCase):
             net(*x.split(SIZES, 1)).logsumexp(1).mean().backward()
             learner.step()
             self.assertTrue(all(w.grad is not None and not torch.equal(w, old) for w, old in zip(net.parameters(), before) if w.ndim == 2))
-        self.assertEqual({name: round(n / 1e6, 1) for name, n in size.items()}, {"shared": 7.1, "own": 23.9, "bodies": 21.8, "corrected": 10.4, "bodies_first": 25.0})
+        self.assertEqual({name: round(n / 1e6, 1) for name, n in size.items()}, {"shared": 7.1, "own": 23.9, "bodies": 21.8, "corrected": 10.4, "bodies_first": 25.0, "split": 21.8})
         self.assertEqual(sum(w.numel() for w in Model().parameters()), 7049755)
 
 
@@ -154,17 +173,19 @@ class Job(unittest.TestCase):
 
             self.assertEqual(trained(), sorted(bot(kind.replace(" ", "-"), 1).name for kind in (shared, own, common)))
             self.assertEqual(end(out), ([(own, shared), (common, shared)], [shared, own, common]))
-            out = pc.run("--more")
-            kinds = [kind.replace(" ", "-") for kind in (shared, own, common, low, wide)]
+            out = pc.run("--more", "--trial", "split")
+            split = "shared plus own FFNs"
+            kinds = [kind.replace(" ", "-") for kind in (shared, own, common, low, wide, split)]
             self.assertEqual(trained(), sorted(bot(kind, 1).name for kind in kinds))
             saved = [torch.load(bot(kind, 1), weights_only=True) for kind in kinds]
             self.assertEqual({int(s["optimizer"]["state"][0]["step"]) for s in saved}, {8})
-            self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved], [256, 256, 256, 256, 448])
-            self.assertEqual(end(out), ([(own, shared), (common, shared), (common, own), (low, shared), (low, own), (wide, shared), (wide, own)], [shared, own, common, low, wide]))
+            self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved], [256, 256, 256, 256, 448, 256])
+            self.assertEqual(end(out), ([(own, shared), (common, shared), (common, own), (low, shared), (low, own), (wide, shared), (wide, own), (split, own)], [shared, own, common, low, wide, split]))
+            self.assertRegex(out, rf"{re.escape(split)} 1: The own part next to the shared one: own car \d+%, other car \d+%, ball \d+%, from \d+% to \d+% in the blocks")
 
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
-            out = pc.run("--more")  # nothing is left to do
+            out = pc.run("--more", "--trial", "split")  # nothing is left to do
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)
             self.assertEqual(pc.files(), after)

@@ -84,14 +84,43 @@ class CorrectedFFN(MLP):
         return self.fc2(x) + self.correction(self.down, x)
 
 
+class SplitFFN(nn.Module):
+    """Both cars and the ball get the sum of two networks: a full one that all three share, for the physics that they have in
+    common, and one of their own, half as wide, for what is different about them. Game and pads have a full one each.
+
+    Nothing about that sum says what belongs where. So the own ones start at nothing, and in training their size costs
+    something (PULL): whatever helps all three is cheaper in the shared one. size: for each of the three the mean square of what
+    its own one adds, as a share of that of the shared one.
+    """
+
+    def __init__(self, dim, hidden, bodies=3, others=2):
+        super().__init__()
+        self.shared = MLP(dim, hidden, dim)
+        self.own = EntityFFN(dim, hidden // 2, entities=bodies)
+        self.others = EntityFFN(dim, hidden, entities=others)
+        for layer in self.own.down:
+            nn.init.zeros_(layer.weight)
+            nn.init.zeros_(layer.bias)
+
+    def forward(self, x):
+        bodies, others = x.split([len(self.own.up), len(self.others.up)], 1)
+        shared, own = self.shared(bodies), self.own(bodies)
+        if self.training:
+            self.size = own.float().square().mean((0, 2)) / shared.detach().float().square().mean((0, 2))
+        return torch.cat((shared + own, self.others(others)), 1)
+
+
 def ffn_of(kind, dim, hidden, drop=0.0):
     """shared: one network for all entities. own: one for each. bodies: the same, but cars and ball share a quarter of theirs.
     corrected: one for all, and for each entity a correction with an eighth of the full rank.
-    bodies_first: one for each, and Block has one more in front of them."""
+    bodies_first: one for each, and Block has one more in front of them.
+    split: one for each, those of cars and ball as a part that they share plus a smaller one of their own (SplitFFN)."""
     if kind == "shared":
         return MLP(dim, hidden, dim, drop=drop)
     if kind == "corrected":
         return CorrectedFFN(dim, hidden, dim // 8)
+    if kind == "split":
+        return SplitFFN(dim, hidden)
     return EntityFFN(dim, hidden, {"own": 0, "bodies_first": 0, "bodies": hidden // 4}[kind])
 
 

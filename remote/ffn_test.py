@@ -16,7 +16,8 @@ Each learns from STEPS batches, as many as the ten-shard bot "current best" had,
 no play comes twice. After each round every bot foresees the same unseen games, which tells small differences apart, and
 plays the shared one by the network alone, which is what counts. It ends after the first three, about two hours. --more goes
 on with the last two, and --rounds 2 does all of it again from other random weights and with other plays, because one
-training can be off by some tenths of a goal.
+training can be off by some tenths of a goal. --trial takes one more kind, in which cars and ball share something in another
+way, and lets it play own FFNs.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
@@ -34,7 +35,8 @@ from every_play import Plays
 from prepare_shards import FOLDER
 
 SHARED, OWN, COMMON, LOW, WIDE = "shared FFN", "own FFNs", "own and common", "shared FFN and low rank", "shared FFN 448 wide"
-KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448}}  # what main.Model is told
+KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448},
+         **{A.FFNS[kind]: {"ffn": kind} for kind in ("split", "bodies_first")}}  # what main.Model is told
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot. It leaves a checkpoint after each piece
@@ -46,6 +48,7 @@ MATCH = 10  # minutes, about
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--more", action="store_true", help="Also the one with a low rank for each entity and the wide one")
+    p.add_argument("--trial", choices=("split", "bodies_first"), help="Also this one (ffn_of in model/modules.py), against own FFNs")
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--steps", type=int, default=STEPS, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
@@ -101,7 +104,7 @@ def main():
     notes = home / "ffn_test-notes.json"
     known = json.loads(notes.read_text()) if notes.exists() else {"rows a second": {}, "losses": {}}
     speed, losses = known["rows a second"], known["losses"]
-    turns = TURNS + MORE * args.more
+    turns = TURNS + MORE * args.more + (([A.FFNS[args.trial]], [(OWN, A.FFNS[args.trial])]),) * bool(args.trial)
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
         C.stage(f"Short training test: {kind}")
         speed[kind] = A.BATCH / A.try_out(lambda epochs, batches, to, muon, **more: train(kind, 1, epochs, batches, to, **more), plays, True, min(60, args.steps))
@@ -137,6 +140,8 @@ def main():
                 losses[name] = [A.foresight(path(kind, turn), itertools.islice(rows(0), many))[1][:2]  # after the first touch
                                 for rows, many in ((check, UNSEEN), (unseen, UNSEEN // 4))]
                 notes.write_text(json.dumps(known, indent=1))
+            if KINDS[kind].get("ffn") == "split":
+                results.append(f"{kind} {turn}: {A.own_parts(path(kind, turn), itertools.islice(check(0), 8))}")
         results += [match["line"] for match in book.play(pairs, args.games)]
         C.stage(f"Results so far, {seen / 1e6:.0f}M rows of training each")
         print(f"{'':26}{'weights':>9}{'rows a second':>15}   people's unseen games       Nexto's unseen games")

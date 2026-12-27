@@ -469,11 +469,13 @@ class TestAllImprovements(unittest.TestCase):
             # networks of another size or kind learn the same, and play the big run bot after the same pass
             wide = "encoder.ball_encoder.fc2.weight"
             for size, file, called, layer in ((["--quick", "64"], "quick-64", "quick bot 64", "net.0.weight"), (["--width", "64"], "64-wide", "big run bot 64 wide", wide),
-                                              (["--width", "64", "--ffn", "bodies_first"], "64-wide-shared-MLP-then-own-FFNs", "big run bot 64 wide shared MLP then own FFNs", wide)):
-                self.assertIn("4 of 4 quarters of a pass", pc.run(*size, "--passes", "1", "--no-viewer"))
+                                              (["--width", "64", "--ffn", "split"], "64-wide-shared-plus-own-FFNs", "big run bot 64 wide shared plus own FFNs", wide)):
+                out = pc.run(*size, "--passes", "1", "--no-viewer")
+                self.assertIn("4 of 4 quarters of a pass", out)
+                self.assertEqual("The own part next to the shared one: own car" in out, "--ffn" in size)
                 net = torch.load(pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain-{file}_all-mean_4.pt", weights_only=True)
                 self.assertEqual(len(net["average"][layer]), 64)
-                self.assertEqual("transformer.blocks.0.first.0.weight" in net["average"], "--ffn" in size)
+                self.assertEqual("transformer.blocks.0.fwd.shared.fc1.weight" in net["average"], "--ffn" in size)
                 bot = f"{called} 4 shards {int(net['optimizer']['state'][0]['step']) * 2048 / 1e6:.0f}M rows"
                 self.assertEqual(played(pc.run(*size, "--passes", "1", "--scores"))[:2], [(bot + COOL, half + COOL), (bot + COOL, best + COOL)])
 

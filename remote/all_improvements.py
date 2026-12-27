@@ -50,8 +50,9 @@ With --width 512 the network has 512 numbers per token instead of 256, so four t
 the weights won 0.9 goals a game after five passes. It takes longer, remote/speed.py measures how much.
 
 With --ffn own each entity has feed-forward networks of its own (ffn_of in model/modules.py), so 3.4 times the weights for
-about the same sums per move. With --ffn bodies_first both cars and the ball pass a small shared one before their own. Both
-go together with --width.
+about the same sums per move. With --ffn bodies_first both cars and the ball pass a small shared one before their own. With
+--ffn split they get the sum of a full shared one and a smaller one of their own, which only learns what the shared one can't,
+because its size costs something in training. All go together with --width.
 
 With --all, --scores plays a network of another size or kind after each pass against the big run bot after the same pass,
 and at the end against the current best too. So if it isn't ahead after the second pass, the rest can be left out.
@@ -89,7 +90,7 @@ NEXTO = 512  # rows of every batch with --nexto, if it isn't told another number
 RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
 WIDTH = 256  # numbers per token of main.Model
 FFNS = {"shared": "", "own": "own FFNs", "bodies": "own and common FFNs", "corrected": "low rank FFNs",
-        "bodies_first": "shared MLP then own FFNs"}  # what main.Model is told, and the name for it
+        "bodies_first": "shared MLP then own FFNs", "split": "shared plus own FFNs"}  # what main.Model is told, and the name for it
 QUICK, QUICK_RATE = 512, 5e-3  # width of the quick network, and Muon's rate for it
 PATIENCE = 180  # seconds without a sign of life of the training after which the second window gives up
 HERE = Path(__file__).resolve().parent
@@ -216,6 +217,23 @@ def foresight(path, batches):
     return losses(model.to(batches[0].top1.device).eval(), batches)
 
 
+def own_parts(path, batches):
+    """What a line of the log says about a network with SplitFFN: how much each own part adds next to the shared one."""
+    import torch
+    from model.light import network_of
+
+    weights = torch.load(path, map_location="cpu", weights_only=True)["average"]
+    model, sizes = network_of(weights), []
+    model.load_state_dict(weights)
+    with torch.no_grad():
+        for batch in batches:
+            model.to(batch.top1.device).train()(*batch.objects)
+            sizes.append(torch.stack([block.fwd.size for block in model.transformer.blocks]).cpu())
+    sizes = torch.stack(sizes).mean(0).sqrt()  # [blocks, 3]
+    return ("The own part next to the shared one: " + ", ".join(f"{name} {part:.0%}" for name, part in zip(("own car", "other car", "ball"), sizes.mean(0).tolist()))
+            + f", from {sizes.mean(1).min():.0%} to {sizes.mean(1).max():.0%} in the blocks.")
+
+
 def try_out(train, plays, muon, steps):
     """The first steps, saved and loaded again. Returns the seconds a step takes."""
     import torch
@@ -311,6 +329,8 @@ def train(args, data, prefix, paths):
         if args.nexto:
             _, (loss, same, _) = foresight(paths[n], itertools.islice(unseen(0), 64))
             print(f"  On Nexto's play in matches that it hasn't seen: loss {loss:.4f}, its likeliest move is Nexto's {same:.1%} of the time.", flush=True)
+        if args.ffn == "split":
+            print("  " + own_parts(paths[n], itertools.islice(check(0), 8)), flush=True)
         if n and (not args.all or n % PIECES):
             paths[n - 1].unlink()
 

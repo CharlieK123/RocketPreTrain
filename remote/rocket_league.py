@@ -310,7 +310,7 @@ def report(driver):
         return
     # A move like the one before doesn't show when it came. Touches and landings, which the simulator can't know of, count for 5 units.
     off = np.minimum(tries[:, new, 2], 5)
-    late, second = np.argsort(off.mean(1))[:2]
+    late, second = np.argsort(off.mean(1))[:2].tolist()
     worse = off[second] - off[late]
     for where, rows in ("on the floor", floor), ("in the air", ~floor):
         if rows.any():

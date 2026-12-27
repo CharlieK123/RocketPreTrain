@@ -1,9 +1,7 @@
 {
-  "id": "033-ffn-test",
-  "about": "Does each entity need a feed-forward network of its own? Three networks learn the same 39M rows, then the two new ones play today's. First answer after a bit more than an hour, it ends by itself after about two. The window prints its own forecast. Close it whenever you like, a double-click goes on from there. No download",
+  "id": "034-count-games",
+  "about": "Counts your games in Backblaze by rank, and how many have labels. Paste the key ID and the application key when it asks, then it takes a few minutes. It only reads.",
   "command": [
-    "remote/in_turn.py",
-    "remote/speed.py --device cuda",
-    "remote/ffn_test.py"
+    "remote/count_games.py"
   ]
 }

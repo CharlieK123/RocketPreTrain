@@ -23,7 +23,7 @@ ON_THE_PC = 110  # its shards are 0 to 109
 
 
 def read(store, name):
-    """What a small JSON file in the bucket says."""
+    """What a small JSON file in the bucket says. None if Backblaze doesn't hand it out, so that the others are counted all the same."""
     for wait in (1, 2, 4, 8, 16, None):
         token, why = store.token, ""
         try:
@@ -40,13 +40,14 @@ def read(store, name):
                 store.sign_in(token)
         except (OSError, http.client.HTTPException, ValueError) as e:
             why = type(e).__name__
-        if wait is None:
-            raise Refused(f"Backblaze doesn't hand out {name} ({why})")
+        if wait is None or why == 403:  # 403: the day's limit is reached, or the key may not read
+            print(f"Backblaze doesn't hand out {name} ({why}).", flush=True)
+            return None
         time.sleep(wait)
 
 
 def games(about):
-    """(id, rank, month, hours) of each game in a shard. None if the file is laid out in another way."""
+    """(id, rank, month, hours) of each game in a shard. None if the file is missing or laid out in another way."""
     if not isinstance(about, dict) or not {"fps", "replays"} <= about.keys() or not all(isinstance(g, dict) and "length" in g for g in about["replays"]):
         return None
     return [(int(g["id"].replace("-", ""), 16) if re.fullmatch(r"[0-9a-f-]{36}", str(g.get("id"))) else g.get("id"), str(g.get("rank")),
@@ -91,7 +92,7 @@ def main():
     seen = Counter()
     for folder, some in sorted(found.items()):
         if odd := [i for i in some if some[i] is None]:
-            print(f"\n{folder}: {len(odd):,} shards name their games in another way and aren't counted.", flush=True)
+            print(f"\n{folder}: {len(odd):,} shards aren't counted, their file is missing or laid out in another way.", flush=True)
             some = {i: those for i, those in some.items() if those is not None}
         base, _, rank = folder.partition("/")
         has = {i for i in some if f"{base}-idm-v2/{rank}/shard_{i:05d}{LABELS[0]}" in files}

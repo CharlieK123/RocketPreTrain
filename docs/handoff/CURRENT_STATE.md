@@ -19,13 +19,17 @@ Jobs `030-big-run` (code `3e57af9`, from quarter 10 on `571ec72`) and `030-big-r
 | after pass 1 | exact Nexto BC, 15M rows | 217-17-22 | +3.60 (0.18) |
 | finished | exact Nexto BC, 15M rows | 242-3-11 | **+5.88 (0.20)** |
 | finished, our picking rules on both sides | exact Nexto BC, 15M rows | 243-8-5 | +5.20 (0.17) |
+| finished | the real Nexto | 63-26-167 | **-1.83 (0.20)** |
+| finished, at temperature 0.3 | the real Nexto | 49-33-174 | -1.98 (0.18) |
+| finished, both views | the real Nexto | 69-31-156 | -1.63 (0.21) |
 
 - **It is the best bot now**, and this match is what counts (Charlie, 26 Dec, who expects a win over the real Nexto only from PPO).
 - **It learned nothing by heart.** Loss on people's games that it hasn't seen fell after every quarter, from 3.337 to 3.102 after the 19th, its likeliest move is the person's in 30.1% of the rows instead of 26.5%. On Nexto's unseen play 2.653 to 2.239. The last two passes, with a falling rate, won only 0.3 goals (standard error 0.27), though that loss still fell. Whether the games or the longer training did it wasn't tested apart.
 - **No play rule helps it any more:** with our rules on both sides it wins by 5.20 against the Nexto bot, without them by 5.88.
 - **Kick-offs:** 0.69 goals a game better than the Nexto bot within 6 s, but 0.14 worse than the current best (0.06 against 0.20), which it beats by 2.64 in the rest of the game.
 - **Style** against the current best (people's middle 80% in brackets): shots 2.95 a minute (1.89 to 4.30), the current best 2.16. Touches off the ground 50% (49 to 71), 45%. Boost used 348 a minute (433 to 567), 302. Small pads 7.4 a minute (8.8 to 14.0), 6.3. Near the ball 15% of the time (6 to 12), 14%. At top speed 9% (12 to 22), 8%. How unlike the average person: 1.19, the current best 1.37, people among themselves 0.78.
-- **Both views** win 0.2 goals more against the same opponent, well within chance (0.27).
+- **Against the real Nexto** it scores 4.14 and concedes 5.97 a game, the current best 2.75 and 7.83 (9-5-238 of 252, -5.08). Within 6 s of a kick-off it's ahead, 0.70 to 0.42. The gap left is in open play: Nexto's touches bring the ball 651 towards the goal, the bot's 245. A colder draw doesn't help here either.
+- **Both views** win 0.2 goals more against the current best and 0.2 more against the real Nexto, each well within chance (0.28). The lab's 1.0 against the real Nexto didn't show. So matches and viewer stay with one view.
 - A match beside the training halves its speed for 20 minutes, so between passes only the current best was played.
 
 ## Earlier result: people's rows with some of Nexto's play, and the real Nexto (26 Dec 2026)

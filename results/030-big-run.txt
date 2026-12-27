@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 571ec724f0be45deb0add810aff9cb2819da9092
-seconds: 8424
+seconds: 9053
 
 
 ##### Job 1 of 2: remote/plain_nexto.py
@@ -217,3 +217,11 @@ Epoch 15 | Step 4,000 | Loss: 2.7148 | Acc: 38.52% | 25,986 samples/s
 Epoch 15 | Step 5,000 | Loss: 2.7151 | Acc: 38.50% | 25,982 samples/s
 Epoch 15 | Step 6,000 | Loss: 2.7147 | Acc: 38.50% | 25,982 samples/s
 Epoch 15 | Step 7,000 | Loss: 2.7138 | Acc: 38.51% | 25,978 samples/s
+Epoch 15 | Step 8,000 | Loss: 2.7139 | Acc: 38.51% | 26,027 samples/s
+Epoch 15 | Step 9,000 | Loss: 2.7134 | Acc: 38.52% | 26,021 samples/s
+Epoch 15 | Step 10,000 | Loss: 2.7131 | Acc: 38.53% | 26,010 samples/s
+Epoch 15 | Step 11,000 | Loss: 2.7129 | Acc: 38.53% | 25,999 samples/s
+Epoch 15 | Step 12,000 | Loss: 2.7125 | Acc: 38.54% | 26,026 samples/s
+Epoch 15 | Step 13,000 | Loss: 2.7121 | Acc: 38.55% | 26,016 samples/s
+Epoch 15 | Step 14,000 | Loss: 2.7117 | Acc: 38.56% | 26,009 samples/s
+Epoch 15 | Step 15,000 | Loss: 2.7115 | Acc: 38.57% | 26,007 samples/s

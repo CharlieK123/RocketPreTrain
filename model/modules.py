@@ -86,16 +86,19 @@ class CorrectedFFN(MLP):
 
 def ffn_of(kind, dim, hidden, drop=0.0):
     """shared: one network for all entities. own: one for each. bodies: the same, but cars and ball share a quarter of theirs.
-    corrected: one for all, and for each entity a correction with an eighth of the full rank."""
+    corrected: one for all, and for each entity a correction with an eighth of the full rank.
+    bodies_first: one for each, and Block has one more in front of them."""
     if kind == "shared":
         return MLP(dim, hidden, dim, drop=drop)
     if kind == "corrected":
         return CorrectedFFN(dim, hidden, dim // 8)
-    return EntityFFN(dim, hidden, {"own": 0, "bodies": hidden // 4}[kind])
+    return EntityFFN(dim, hidden, {"own": 0, "bodies_first": 0, "bodies": hidden // 4}[kind])
 
 
 class Block(nn.Module):
     def __init__(self, dim, att_heads, ffn_hidden, drop=0.0, ffn="shared"):
+        """ffn: ffn_of. With bodies_first both cars and the ball pass one small network, the same for all three, and what comes
+        out goes through each one's own. Game and pads pass only their own."""
         super().__init__()
 
         self.norm1 = nn.LayerNorm(dim, eps=1e-6)
@@ -103,10 +106,15 @@ class Block(nn.Module):
 
         self.norm2 = nn.LayerNorm(dim, eps=1e-6)
         self.fwd = ffn_of(ffn, dim, ffn_hidden, drop)
+        self.first = nn.Sequential(nn.LayerNorm(dim, eps=1e-6), MLP(dim, ffn_hidden // 4, dim, drop=drop)) if ffn == "bodies_first" else None
 
     def forward(self, x):
         z = self.norm1(x)
         x = x + self.att(z, z, z, need_weights=False)[0]
+
+        if self.first:
+            bodies, rest = x[:, :3], x[:, 3:]
+            x = torch.cat((bodies + self.first(bodies), rest), 1)
 
         z = self.norm2(x)
         x = x + self.fwd(z)

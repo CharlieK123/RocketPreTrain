@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
 from main import Model
 from model.light import network_of
-from model.modules import MLP, CorrectedFFN, EntityFFN
+from model.modules import MLP, Block, CorrectedFFN, EntityFFN
 from model.muon import Muon
 from test_all_improvements import SmallPC, collect_nexto, plain_labels
 from test_clean_shards import make_late
@@ -74,11 +74,28 @@ class Networks(unittest.TestCase):
             for layer in theirs:
                 self.assertAlmostEqual(float(layer.weight.std() / getattr(shared, name).weight.std()), 1, delta=.03)
 
+    def test_bodies_first(self):
+        """Both cars and the ball pass one small network, then each entity its own. Game and pads pass only their own."""
+        torch.manual_seed(0)
+        block, x = Block(64, 1, 256, ffn="bodies_first"), torch.randn(7, 5, 64)
+        z = block.norm1(x)
+        x1 = x + block.att(z, z, z)[0]
+        (norm, small), out = block.first, []
+        self.assertEqual(small.fc1.weight.shape, (64, 64))
+        for i in range(5):
+            y = x1[:, i]
+            if i < 3:
+                y = y + small.fc2(nn.functional.gelu(small.fc1(norm(y))))
+            own = block.fwd.up[i], block.fwd.down[i]
+            self.assertEqual(own[0].weight.shape, (256, 64))
+            out.append(y + own[1](nn.functional.gelu(own[0](block.norm2(y)))))
+        torch.testing.assert_close(block(x), torch.stack(out, 1))
+
     def test_whole(self):
         """Saved weights say which network they belong to, Muon turns all of their matrices, and the usual network is as before."""
         x = rows(64)[0]
         size = {}
-        for ffn in "shared", "own", "bodies", "corrected":
+        for ffn in "shared", "own", "bodies", "corrected", "bodies_first":
             torch.manual_seed(1)
             net = Model(sight=True, fine=True, ffn=ffn).scale_to(x).eval()
             again = network_of(net.state_dict())
@@ -91,7 +108,7 @@ class Networks(unittest.TestCase):
             net(*x.split(SIZES, 1)).logsumexp(1).mean().backward()
             learner.step()
             self.assertTrue(all(w.grad is not None and not torch.equal(w, old) for w, old in zip(net.parameters(), before) if w.ndim == 2))
-        self.assertEqual({name: round(n / 1e6, 1) for name, n in size.items()}, {"shared": 7.1, "own": 23.9, "bodies": 21.8, "corrected": 10.4})
+        self.assertEqual({name: round(n / 1e6, 1) for name, n in size.items()}, {"shared": 7.1, "own": 23.9, "bodies": 21.8, "corrected": 10.4, "bodies_first": 25.0})
         self.assertEqual(sum(w.numel() for w in Model().parameters()), 7049755)
 
 

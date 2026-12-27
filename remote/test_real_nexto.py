@@ -113,8 +113,8 @@ class TestRealNexto(unittest.TestCase):
         self.assertIn(f"3  {name} practised 2 times, judged{COOL} (blue) vs {REAL} (orange). In 256 games blue won", pc.run("--fix", "with-Nexto"))
         self.assertNotIn("=== Matches", pc.run("--scores"))
 
-        best.with_name("checkpoint_v4_all-improvements-with-Nexto-plain-own-and-common-FFNs_all-mean_20.pt").write_bytes(best.read_bytes())
-        self.assertIn(f"BLUE = big run bot own and common FFNs 39M rows{COOL}    ORANGE = {REAL}", pc.run("--all", "--fix", "with-Nexto-plain-own-and-common-FFNs"))
+        best.with_name("checkpoint_v4_all-improvements-with-Nexto-plain-shared-MLP-then-own-FFNs_all-mean_20.pt").write_bytes(best.read_bytes())
+        self.assertIn(f"BLUE = big run bot shared MLP then own FFNs 39M rows{COOL}    ORANGE = {REAL}", pc.run("--all", "--fix", "with-Nexto-plain-shared-MLP-then-own-FFNs"))
 
 
 if __name__ == "__main__":

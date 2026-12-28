@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 19452
+seconds: 20126
 
 
 === Rows the older bots learned from, repeats included
@@ -319,3 +319,10 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-
   On Nexto's play in matches that it hasn't seen: loss 2.2804, its likeliest move is Nexto's 48.6% of the time.
 BF16: True | Compiled: False | Muon
 Epoch 11 | Step 1,000 | Loss: 2.7511 | Acc: 37.81% | 21,353 samples/s
+Epoch 11 | Step 2,000 | Loss: 2.7518 | Acc: 37.76% | 21,339 samples/s
+Epoch 11 | Step 3,000 | Loss: 2.7537 | Acc: 37.71% | 21,344 samples/s
+Epoch 11 | Step 4,000 | Loss: 2.7541 | Acc: 37.71% | 21,343 samples/s
+Epoch 11 | Step 5,000 | Loss: 2.7545 | Acc: 37.70% | 21,410 samples/s
+Epoch 11 | Step 6,000 | Loss: 2.7549 | Acc: 37.69% | 21,367 samples/s
+Epoch 11 | Step 7,000 | Loss: 2.7546 | Acc: 37.69% | 21,323 samples/s
+Epoch 11 | Step 8,000 | Loss: 2.7543 | Acc: 37.69% | 21,275 samples/s

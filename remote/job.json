@@ -1,7 +1,23 @@
 {
-  "id": "034-count-games",
-  "about": "Counts your games in Backblaze by rank, and how many have labels. Paste the key ID and the application key when it asks, then it takes a few minutes. It only reads.",
+  "id": "036-big-run-own",
+  "about": "The new big run: the same 109 shards as the big run bot, but every entity has a feed-forward network of its own. About 11 hours. You can close both windows at any time, the next double-click goes on, at most half an hour further back. The second window plays the matches",
   "command": [
-    "remote/count_games.py"
-  ]
+    "remote/all_improvements.py",
+    "--all",
+    "--nexto",
+    "--plain",
+    "--before",
+    "with-Nexto",
+    "--ffn",
+    "own"
+  ],
+  "beside": {
+    "id": "036-big-run-own-scores",
+    "about": "The matches of the new big run: after each of the five passes against the big run bot after the same pass, and at the end also against the bot before that one and the real Nexto. It waits for the training, please leave it open",
+    "command": [
+      "remote/in_turn.py",
+      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4",
+      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain-own-FFNs --all"
+    ]
+  }
 }

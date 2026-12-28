@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 23850
+seconds: 30594
 
 
 ##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4
@@ -122,3 +122,48 @@ The training runs in the other window. The matches start by themselves. Please l
 === Matches
 
 big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 vs big run bot 109 shards 456M rows network alone at temperature 0.5: 256 games, won 129, drew 36, lost 91
+Goal difference per game: +0.66 (95% interval +0.27 to +1.06)
+                                               big run bot 109 shards 456M rows network alone at temperature 0.5  big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5
+  goals per game                                                                                            4.57                                                                        5.24
+    within 6 s of a kick-off                                                                                0.09                                                                        0.05
+  ball touches per minute                                                                                   45.9                                                                        46.3
+  flips per minute                                                                                          12.5                                                                        12.4
+  full boost tanks per minute                                                                                3.2                                                                         3.3
+  clean landings                                                                                           78.6%                                                                       79.4%
+  time with wheels down                                                                                    64.7%                                                                       64.9%
+  time driving on walls                                                                                     4.0%                                                                        4.1%
+  time stuck on roof or side                                                                                1.0%                                                                        1.0%
+  average speed (uu/s)                                                                                      1335                                                                        1337
+  average speed towards ball                                                                                 483                                                                         477
+  average boost                                                                                               42                                                                          43
+
+                                              8 of 10 people           big run bot 109 shards 456M rows network alone at temperature 0.5  big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                                       20.4                                                                        21.4 
+    with the other car close by                   4.7 to 9.0                                                                        9.5*                                                                        9.8*
+  shots on goal per minute                      1.89 to 4.30                                                                       2.55                                                                        2.72 
+  touches with wheels off the ground              49% to 71%                                                                        50%                                                                         49% 
+  speed when touching the ball                  1352 to 1601                                                                       1269*                                                                       1271*
+  speed the ball gains towards the goal           289 to 672                                                                        408                                                                         424 
+  flips per minute                              10.1 to 15.1                                                                        9.9*                                                                        9.9*
+  full boost tanks per minute                     3.2 to 5.3                                                                        3.4                                                                         3.6 
+  small boost pads per minute                    8.8 to 14.0                                                                        6.5*                                                                        6.8*
+  boost used per minute                           433 to 567                                                                        310*                                                                        317*
+  boost in the tank                                 36 to 49                                                                         44                                                                          45 
+  time behind the ball                            69% to 81%                                                                        71%                                                                         72% 
+  time nearer to the ball than the other          41% to 58%                                                                        49%                                                                         51% 
+  time within 250 units of the ball                6% to 12%                                                                        15%*                                                                        15%*
+  distance to the ball                          1133 to 1556                                                                       1158                                                                        1147 
+  time with wheels down                           49% to 64%                                                                        67%*                                                                        68%*
+  time driving on walls                             4% to 9%                                                                         4%                                                                          4% 
+  time at top speed                               12% to 22%                                                                         8%*                                                                         8%*
+  speed                                         1402 to 1593                                                                       1310*                                                                       1312*
+  speed towards the ball                          355 to 584                                                                        384                                                                         378 
+  how unlike the average person                        0.78                                                                        1.38                                                                        1.39 
+  (14.6 minutes)
+
+big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
+big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 v big run bot 109 shards 456M rows network alone at temperature 0.5 won 129, drew  36, lost  91, goals per game +0.66 (SE 0.20), -0.04 of it within 6 s of a kick-off, unlike people 1.39 v 1.38
+The training runs in the other window. The matches start by themselves. Please leave this window open.
+
+=== Matches

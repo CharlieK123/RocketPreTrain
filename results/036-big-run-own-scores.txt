@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 15205
+seconds: 16090
 
 
 ##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4
@@ -74,3 +74,5 @@ big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big
 The training runs in the other window. The matches start by themselves. Please leave this window open.
 
 === Matches
+
+big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 vs big run bot 109 shards 304M rows network alone at temperature 0.5: 256 games, won 143, drew 22, lost 91

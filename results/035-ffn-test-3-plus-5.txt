@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 57430c5d9ed74fa88823be75237c37f62fc2157e
-seconds: 2811
+seconds: 3436
 
 
 === Checks before anything is written
@@ -89,3 +89,65 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_3-shared-blocks-then-o
 === Matches
 
 3 shared blocks then own FFNs 1 network alone at temperature 0.5 vs own FFNs 1 network alone at temperature 0.5: 256 games, won 103, drew 41, lost 112
+Goal difference per game: -0.15 (95% interval -0.51 to +0.21)
+                                                           own FFNs 1 network alone at temperature 0.5  3 shared blocks then own FFNs 1 network alone at temperature 0.5
+  goals per game                                                                                  5.05                                                              4.91
+    within 6 s of a kick-off                                                                      0.06                                                              0.04
+  ball touches per minute                                                                         40.7                                                              42.1
+  flips per minute                                                                                12.4                                                              12.3
+  full boost tanks per minute                                                                      3.2                                                               3.1
+  clean landings                                                                                 78.1%                                                             77.4%
+  time with wheels down                                                                          66.1%                                                             66.9%
+  time driving on walls                                                                           4.5%                                                              4.4%
+  time stuck on roof or side                                                                      1.0%                                                              1.0%
+  average speed (uu/s)                                                                            1354                                                              1349
+  average speed towards ball                                                                       515                                                               521
+  average boost                                                                                     42                                                                43
+
+                                              8 of 10 people                       own FFNs 1 network alone at temperature 0.5  3 shared blocks then own FFNs 1 network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                             21.6                                                              21.4 
+    with the other car close by                   4.7 to 9.0                                                             10.9*                                                             10.2*
+  shots on goal per minute                      1.89 to 4.30                                                             2.53                                                              2.59 
+  touches with wheels off the ground              49% to 71%                                                              47%*                                                              46%*
+  speed when touching the ball                  1352 to 1601                                                             1279*                                                             1279*
+  speed the ball gains towards the goal           289 to 672                                                              413                                                               404 
+  flips per minute                              10.1 to 15.1                                                              9.8*                                                              9.6*
+  full boost tanks per minute                     3.2 to 5.3                                                              3.4                                                               3.4 
+  small boost pads per minute                    8.8 to 14.0                                                              6.3*                                                              6.1*
+  boost used per minute                           433 to 567                                                              301*                                                              293*
+  boost in the tank                                 36 to 49                                                               45                                                                45 
+  time behind the ball                            69% to 81%                                                              71%                                                               71% 
+  time nearer to the ball than the other          41% to 58%                                                              50%                                                               49% 
+  time within 250 units of the ball                6% to 12%                                                              15%*                                                              15%*
+  distance to the ball                          1133 to 1556                                                             1120*                                                             1109*
+  time with wheels down                           49% to 64%                                                              69%*                                                              70%*
+  time driving on walls                             4% to 9%                                                               5%                                                                5% 
+  time at top speed                               12% to 22%                                                               8%*                                                               8%*
+  speed                                         1402 to 1593                                                             1330*                                                             1324*
+  speed towards the ball                          355 to 584                                                              418                                                               425 
+  how unlike the average person                        0.78                                                              1.44                                                              1.46 
+  (9.6 minutes)
+
+=== Results so far, 39M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+shared FFN 1                   7.1M         24,680   loss 3.2615, agreed 27.5%   loss 2.5276, agreed 42.1%
+own FFNs 1                    23.9M         21,064   loss 3.2406, agreed 27.8%   loss 2.4756, agreed 43.4%
+own and common 1              21.8M         20,940   loss 3.2420, agreed 27.8%   loss 2.4818, agreed 43.3%
+3 shared blocks then own FFNs 1    20.8M         21,809   loss 3.2446, agreed 27.8%   loss 2.4906, agreed 43.0%
+A lower loss is better.
+
+own FFNs 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 117, drew  38, lost 101, goals per game +0.32 (SE 0.20), +0.03 of it within 6 s of a kick-off, unlike people 1.44 v 1.45
+own and common 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 121, drew  34, lost 101, goals per game +0.19 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.49 v 1.50
+3 shared blocks then own FFNs 1 network alone at temperature 0.5 v own FFNs 1 network alone at temperature 0.5 won 103, drew  41, lost 112, goals per game -0.15 (SE 0.18), -0.02 of it within 6 s of a kick-off, unlike people 1.46 v 1.44
+
+=== Training: shared plus own FFNs, round 1, about 45 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6424 | Acc: 23.04% | 18,959 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.4965 | Acc: 24.33% | 19,046 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2110 | Acc: 28.15% | 18,987 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1782 | Acc: 28.87% | 19,070 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.0748 | Acc: 31.16% | 19,041 samples/s

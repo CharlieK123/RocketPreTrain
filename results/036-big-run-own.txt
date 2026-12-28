@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 13554
+seconds: 14264
 
 
 === Rows the older bots learned from, repeats included
@@ -254,3 +254,10 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-
 BF16: True | Compiled: False | Muon
 Epoch 8 | Step 1,000 | Loss: 2.8185 | Acc: 36.36% | 21,186 samples/s
 Epoch 8 | Step 2,000 | Loss: 2.8168 | Acc: 36.39% | 20,951 samples/s
+Epoch 8 | Step 3,000 | Loss: 2.8185 | Acc: 36.33% | 20,949 samples/s
+Epoch 8 | Step 4,000 | Loss: 2.8184 | Acc: 36.35% | 21,003 samples/s
+Epoch 8 | Step 5,000 | Loss: 2.8176 | Acc: 36.35% | 21,094 samples/s
+Epoch 8 | Step 6,000 | Loss: 2.8168 | Acc: 36.36% | 21,101 samples/s
+Epoch 8 | Step 7,000 | Loss: 2.8159 | Acc: 36.37% | 20,929 samples/s
+Epoch 8 | Step 8,000 | Loss: 2.8154 | Acc: 36.40% | 20,571 samples/s
+Epoch 8 | Step 9,000 | Loss: 2.8150 | Acc: 36.41% | 20,349 samples/s

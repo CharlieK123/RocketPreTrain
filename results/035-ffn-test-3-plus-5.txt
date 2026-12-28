@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 57430c5d9ed74fa88823be75237c37f62fc2157e
-seconds: 4712
+seconds: 5499
 
 
 === Checks before anything is written
@@ -171,3 +171,9 @@ Epoch 7 | Step 2,000 | Loss: 2.8290 | Acc: 36.31% | 19,081 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_7.pt
 BF16: True | Compiled: False | Muon
 Epoch 8 | Step 1,000 | Loss: 2.8139 | Acc: 36.52% | 19,068 samples/s
+Epoch 8 | Step 2,000 | Loss: 2.8065 | Acc: 36.66% | 19,066 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_8.pt
+
+=== Matches
+
+shared plus own FFNs 1 network alone at temperature 0.5 vs 3 shared blocks then own FFNs 1 network alone at temperature 0.5: 256 games, won 132, drew 29, lost 95

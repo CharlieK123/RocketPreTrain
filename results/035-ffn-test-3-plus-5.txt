@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 57430c5d9ed74fa88823be75237c37f62fc2157e
-seconds: 4055
+seconds: 4712
 
 
 === Checks before anything is written
@@ -160,3 +160,14 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1
 BF16: True | Compiled: False | Muon
 Epoch 5 | Step 1,000 | Loss: 2.9267 | Acc: 34.06% | 19,082 samples/s
 Epoch 5 | Step 2,000 | Loss: 2.9132 | Acc: 34.35% | 19,025 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.8719 | Acc: 35.29% | 19,018 samples/s
+Epoch 6 | Step 2,000 | Loss: 2.8610 | Acc: 35.50% | 19,087 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8373 | Acc: 36.08% | 19,020 samples/s
+Epoch 7 | Step 2,000 | Loss: 2.8290 | Acc: 36.31% | 19,081 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_shared-plus-own-FFNs_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8139 | Acc: 36.52% | 19,068 samples/s

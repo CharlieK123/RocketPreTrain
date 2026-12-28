@@ -1,5 +1,6 @@
 """python test_ffn_test.py: the networks with an FFN for each entity, and ffn_test.py on a small copy of the PC."""
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -194,6 +195,7 @@ class Job(unittest.TestCase):
 
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
+            shutil.copy(bot("own-FFNs", 1), bot("own-FFNs", 1, 7))  # the window was closed before this one was deleted
             out = pc.run("--more", "--trial", "first3", "split")  # nothing is left to do
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)

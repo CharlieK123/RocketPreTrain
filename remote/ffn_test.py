@@ -135,8 +135,10 @@ def main():
                 train(kind, turn, n + 1, lambda epoch: order(epoch + PIECES * (turn - 1)), str(path(kind, turn)).removesuffix(f"_{PIECES}.pt"),
                       go_on=path(kind, turn, n) if n else None)
                 speed[kind] = size * A.BATCH / (time.perf_counter() - start)
-                for old in range(1, n + 1):  # more than one if the window was closed between a save and this
+                for old in range(1, n + 1):
                     path(kind, turn, old).unlink(missing_ok=True)
+            for old in range(1, PIECES):  # left if the window was closed between the last save and this
+                path(kind, turn, old).unlink(missing_ok=True)
             name = path(kind, turn).name
             if name not in losses:
                 losses[name] = [A.foresight(path(kind, turn), itertools.islice(rows(0), many))[1][:2]  # after the first touch

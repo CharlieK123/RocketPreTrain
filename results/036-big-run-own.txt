@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 1313
+seconds: 1965
 
 
 === Rows the older bots learned from, repeats included
@@ -110,3 +110,10 @@ Epoch 1 | Step 9,000 | Loss: 3.2166 | Acc: 29.08% | 21,300 samples/s
 Epoch 1 | Step 10,000 | Loss: 3.2022 | Acc: 29.28% | 21,268 samples/s
 Epoch 1 | Step 11,000 | Loss: 3.1896 | Acc: 29.46% | 21,274 samples/s
 Epoch 1 | Step 12,000 | Loss: 3.1792 | Acc: 29.61% | 21,269 samples/s
+Epoch 1 | Step 13,000 | Loss: 3.1696 | Acc: 29.76% | 21,275 samples/s
+Epoch 1 | Step 14,000 | Loss: 3.1613 | Acc: 29.89% | 21,269 samples/s
+Epoch 1 | Step 15,000 | Loss: 3.1533 | Acc: 30.02% | 21,205 samples/s
+Epoch 1 | Step 16,000 | Loss: 3.1454 | Acc: 30.15% | 21,190 samples/s
+Epoch 1 | Step 17,000 | Loss: 3.1381 | Acc: 30.28% | 21,125 samples/s
+Epoch 1 | Step 18,000 | Loss: 3.1316 | Acc: 30.40% | 21,025 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_1.pt

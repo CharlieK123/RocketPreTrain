@@ -135,6 +135,8 @@ jobs:
       - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
         shell: bash
       - run: python remote/test_ffn_test.py
+      - if: "!cancelled()"
+        run: python remote/test_top_moves.py
   decision:
     runs-on: windows-latest
     timeout-minutes: 20

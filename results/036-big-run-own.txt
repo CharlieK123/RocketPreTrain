@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: d8321ada0b1c1a5d64967e7cf28987fbae2e14a1
-seconds: 17518
+seconds: 18142
 
 
 === Rows the older bots learned from, repeats included
@@ -293,3 +293,12 @@ Epoch 9 | Step 16,000 | Loss: 2.7898 | Acc: 36.93% | 15,921 samples/s
 Epoch 9 | Step 17,000 | Loss: 2.7893 | Acc: 36.94% | 16,161 samples/s
 Epoch 9 | Step 18,000 | Loss: 2.7891 | Acc: 36.95% | 16,377 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_9.pt
+9 of 20 quarters of a pass, 38.5 minutes for this one. In games it hasn't seen: loss 3.1806, its likeliest move is the person's 29.0% of the time. On the way to a kick-off ball the loss is 11.18. That one may rise, because it learns other kick-offs than these.
+  On Nexto's play in matches that it hasn't seen: loss 2.2982, its likeliest move is Nexto's 48.0% of the time.
+BF16: True | Compiled: False | Muon
+Epoch 10 | Step 1,000 | Loss: 2.7780 | Acc: 37.18% | 20,960 samples/s
+Epoch 10 | Step 2,000 | Loss: 2.7771 | Acc: 37.22% | 20,793 samples/s
+Epoch 10 | Step 3,000 | Loss: 2.7779 | Acc: 37.21% | 20,318 samples/s
+Epoch 10 | Step 4,000 | Loss: 2.7776 | Acc: 37.20% | 19,811 samples/s
+Epoch 10 | Step 5,000 | Loss: 2.7768 | Acc: 37.22% | 19,905 samples/s
+Epoch 10 | Step 6,000 | Loss: 2.7767 | Acc: 37.22% | 19,994 samples/s

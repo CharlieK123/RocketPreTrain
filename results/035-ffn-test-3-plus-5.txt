@@ -1,0 +1,62 @@
+status: running
+exit code: 
+code: 57430c5d9ed74fa88823be75237c37f62fc2157e
+seconds: 628
+
+
+=== Checks before anything is written
+53 GB of the disk are free. This needs about 2.5.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. Each bot learns from 39M rows, a quarter of them Nexto's.
+
+=== Short training test: 3 shared blocks then own FFNs
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmps76iiqlv\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.6015 | Acc: 2.36% | 19,103 samples/s
+Epoch 1 | Step 40 | Loss: 5.5263 | Acc: 8.37% | 18,948 samples/s
+Epoch 1 | Step 60 | Loss: 5.4085 | Acc: 10.87% | 18,924 samples/s
+Saved ~\AppData\Local\Temp\tmps76iiqlv\try_1.pt
+
+=== Short training test: shared plus own FFNs
+BF16: True | Compiled: False | Muon
+Saved ~\AppData\Local\Temp\tmpxxpgd8wk\first_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 20 | Loss: 5.5911 | Acc: 4.17% | 17,076 samples/s
+Epoch 1 | Step 40 | Loss: 5.4983 | Acc: 9.33% | 17,153 samples/s
+Epoch 1 | Step 60 | Loss: 5.3675 | Acc: 11.53% | 17,073 samples/s
+Saved ~\AppData\Local\Temp\tmpxxpgd8wk\try_1.pt
+  round 1, shared FFN, own FFNs, and their matches: done after about 0.0 hours
+  round 1, own and common, and their matches: done after about 0.0 hours
+  round 1, 3 shared blocks then own FFNs, and their matches: done after about 0.8 hours
+  round 1, shared plus own FFNs, and their matches: done after about 1.9 hours
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Results so far, 39M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+shared FFN 1                   7.1M         24,680   loss 3.2615, agreed 27.5%   loss 2.5276, agreed 42.1%
+own FFNs 1                    23.9M         21,064   loss 3.2406, agreed 27.8%   loss 2.4756, agreed 43.4%
+own and common 1              21.8M         20,940   loss 3.2420, agreed 27.8%   loss 2.4818, agreed 43.3%
+A lower loss is better.
+
+own FFNs 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 117, drew  38, lost 101, goals per game +0.32 (SE 0.20), +0.03 of it within 6 s of a kick-off, unlike people 1.44 v 1.45
+
+=== Results so far, 39M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+shared FFN 1                   7.1M         24,680   loss 3.2615, agreed 27.5%   loss 2.5276, agreed 42.1%
+own FFNs 1                    23.9M         21,064   loss 3.2406, agreed 27.8%   loss 2.4756, agreed 43.4%
+own and common 1              21.8M         20,940   loss 3.2420, agreed 27.8%   loss 2.4818, agreed 43.3%
+A lower loss is better.
+
+own FFNs 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 117, drew  38, lost 101, goals per game +0.32 (SE 0.20), +0.03 of it within 6 s of a kick-off, unlike people 1.44 v 1.45
+own and common 1 network alone at temperature 0.5 v shared FFN 1 network alone at temperature 0.5 won 121, drew  34, lost 101, goals per game +0.19 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.49 v 1.50
+
+=== Training: 3 shared blocks then own FFNs, round 1, about 40 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6505 | Acc: 22.95% | 18,475 samples/s
+Epoch 1 | Step 2,000 | Loss: 3.5023 | Acc: 24.28% | 18,237 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_ffn-test_3-shared-blocks-then-own-FFNs_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2194 | Acc: 27.96% | 18,472 samples/s
+Epoch 2 | Step 2,000 | Loss: 3.1875 | Acc: 28.66% | 18,340 samples/s

@@ -1,10 +1,7 @@
 {
-  "id": "035-ffn-test-3-plus-5",
-  "about": "Your 3 + 5 network: cars and ball share one feed-forward network in the first 3 blocks, and each has its own in the other 5. It learns the 39M rows of last night's test, then plays last night's best network. That score comes after about 50 minutes, and you can close the window then. After that a second idea learns the same rows and plays both. It ends by itself after about 1 hour 45. If you close it earlier, the next double-click goes on. No download",
+  "id": "034-count-games",
+  "about": "Counts your games in Backblaze by rank, and how many have labels. Paste the key ID and the application key when it asks, then it takes a few minutes. It only reads.",
   "command": [
-    "remote/ffn_test.py",
-    "--trial",
-    "first3",
-    "split"
+    "remote/count_games.py"
   ]
 }

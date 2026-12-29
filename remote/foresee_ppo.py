@@ -52,7 +52,7 @@ class Games:
     the ball (learned_kick_offs.py), which take the place of the rows before the first touch, as in all_improvements.py.
     left [n]: how many rows still follow in the same stretch, up to FARTHEST. other [n]: the other player's row of that moment."""
 
-    def __init__(self, folders, device, kicks=None, best=.5):
+    def __init__(self, folders, device, kicks=None, best=.5, far="far"):
         def read(name):
             parts = [np.load(folder / f"{name}.npy", mmap_mode="r") for folder in folders]
             return parts[0] if len(parts) == 1 else np.concatenate(parts)
@@ -74,7 +74,7 @@ class Games:
         self.learn = torch.from_numpy(np.flatnonzero(np.asarray(read("good")) > best)).to(device)
         self.device, self.rows, self.table = device, len(self.learn), torch.from_numpy(load_action_table()).to(device)
         # What each row turns into (foresee_kinds.py), for bots that foresee the big picture.
-        far = [folder / "far.npz" for folder in folders]
+        far = [folder / f"{far}.npz" for folder in folders]
         self.far = torch.from_numpy(np.concatenate([np.load(f)["kinds"] for f in far])).to(device) if all(f.exists() for f in far) else None
         self.kick = torch.full((n,), -1, device=device)
         if kicks is not None:
@@ -160,11 +160,13 @@ def people_loss(agent, games, batches=30, size=2048):
     return total / min(batches, games.rows // size)
 
 
-def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0., far=0.):
+def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0., far=0., anywhere=0.):
     """Teach an agent people's moves. Returns the running mean of its weights as an agent, which is what plays.
 
     weight: what the foreseen moments count next to the moves. slow: how much of itself the network's slow copy keeps in every step.
-    share: for how much of each batch it also has to foresee. rival: what the guess of the other player's move counts, if the agent has that head. far: what the big picture counts, if it has that one."""
+    share: for how much of each batch it also has to foresee. rival: what the guess of the other player's move counts, if the agent has that head. far: what the big picture counts, if it has that one.
+    anywhere: it learns that from other rows than the moves, from anywhere in the games, so many as a share of a batch. The rows to copy are the
+    good plays, which hardly ever end in a goal against."""
     if bool(far) != bool(agent.far) or far and games.far is None:
         raise ValueError("the big picture needs a weight, an agent with Far, and far.npz of foresee_kinds.py in the games' folders")
     if bool(rival) != bool(agent.rival):
@@ -177,6 +179,8 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
     watched = list(zip(teacher.net.parameters(), agent.net.parameters())) if teacher else []
     batches, start, log = games.orders(size, seed), time.perf_counter(), []
     seen = torch.zeros(4, device=device)
+    if anywhere:
+        anyone, luck = torch.nonzero((games.far >= 0).any(1) & (games.kick < 0))[:, 0], torch.Generator(device).manual_seed(seed + 11)
     for step in range(steps):
         for group in optim.param_groups:
             group["lr"] = lr * min(1, .01 + 20 * step / steps) * (1 + math.cos(math.pi * step / steps))
@@ -204,8 +208,13 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
             seen[2] += missed.detach()
             loss = loss + rival * missed
         if far:
+            if anywhere:
+                rows = anyone[torch.randint(len(anyone), (round(size * anywhere),), generator=luck, device=device)]
+                x = games.look(rows)
+                turned = torch.rand(len(x), 1, device=device, generator=luck) < .5
+                x = torch.where(turned, torch.cat(games.mirror.image(x.split(DIMS, 1)), 1), x)
             with half(device):
-                missed = agent.far.loss(tokens, torch.where(games.kick[rows, None] < 0, games.far[rows], -1))
+                missed = agent.far.loss(agent.tokens(x) if anywhere else tokens, torch.where(games.kick[rows, None] < 0, games.far[rows], -1))
             seen[3] += missed.detach()
             loss = loss + far * missed
         optim.zero_grad(set_to_none=True)

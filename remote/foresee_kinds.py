@@ -1,6 +1,6 @@
 """What each moment of people's games turns into, for bots that foresee the big picture (model/foresee.py, Far).
 
-    python remote/foresee_kinds.py TEACHER.pt FOLDER... [--kinds 256]   # -> FOLDER/far.npz
+    python remote/foresee_kinds.py TEACHER.pt FOLDER... [--kinds 256]   # -> FOLDER/far.npz, and goals.npz: only whether there's a goal by then, and whose
 
 The predictor of La-JEPA looks a second ahead and is told what both players press, so what it learns is mostly physics. This is for what comes after:
 where the match stands in 3, 6 and 10 seconds, without being told anything. No one can know the exact moment, so a target is the mean of what a finished
@@ -127,6 +127,7 @@ def main():
             part[over] = torch.where(goal[at, None].expand_as(over)[over] > 0, a.kinds, a.kinds + 1).to(torch.int16)
             kind[at] = part
         np.savez(folder / "far.npz", kinds=kind.numpy(), centers=centers.numpy(), count=a.kinds)
+        np.savez(folder / "goals.npz", kinds=np.where(kind < 0, -1, np.maximum(kind.numpy() - a.kinds + 1, 0)).astype(np.int16), count=1)
         share = [round(float((kind[:, i] == k).float().mean()), 3) for i in range(3) for k in (-1, a.kinds, a.kinds + 1)]
         used = [len(kind[:, i].unique()) for i in range(3)]
         print(folder, n, "rows. Unknown, own goal scored, other goal scored per horizon:", share, "different ones:", used, "spread left inside a kind:", round(inside, 3), flush=True)

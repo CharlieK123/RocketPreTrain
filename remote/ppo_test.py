@@ -19,6 +19,7 @@ One training each. So a small lead can be the luck of one training: --seed 1 tra
 states once they are finished.
 """
 import argparse
+import io
 import json
 import re
 import shutil
@@ -141,6 +142,29 @@ def check_start(about, weights, tanks, device):
         raise RuntimeError(f"the network isn't the one of the best bot: its odds are {off} off")
 
 
+def try_out(args, about, weights, tanks):
+    """All parts once in small, saved and loaded again, so that what doesn't run here shows in the first minute."""
+    began = time.perf_counter()
+
+    def practice():
+        return P.Practice(new_agent(about, weights, "latents", 0), matches=32, length=max(24, args.size // 64), device=args.device, simulator=Matches, tanks=tanks, warm=True,
+                          **{**SETTINGS, "critic_first": 1, "size": args.size})
+    first = practice()
+    rounds = [first.learn() for _ in range(2)]
+    file = io.BytesIO()
+    torch.save({"agent": first.agent.state_dict(), "ppo": first.state(start=False)}, file)
+    file.seek(0)
+    saved, again = torch.load(file, map_location="cpu", weights_only=True), practice()
+    again.agent.load_state_dict(saved["agent"])
+    again.go_on(saved["ppo"])
+    rounds.append(again.learn())
+    if [r["round"] for r in rounds] != [1, 2, 3] or not rounds[-1]["decisions"] > rounds[-2]["decisions"] > 0:
+        raise RuntimeError(f"the short training test went wrong: {rounds}")
+    P.duel(again.agent, first.agent, 4, device=args.device, steps=20, simulator=Matches, tanks=(tanks, tanks))
+    room = f", with {torch.cuda.max_memory_allocated() / 1e9:.1f} GB of the graphics card's memory" if args.device == "cuda" else ""
+    print(f"Training, saving, going on and a match all run here ({time.perf_counter() - began:.0f} seconds{room}).", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--start", type=Path, help="the bot that both start as, if not the best one")
@@ -174,6 +198,8 @@ def main():
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     about, weights, tanks, more = first_bot(start)
     check_start(about, weights, tanks, args.device)
+    stage("Short test of all parts")
+    try_out(args, about, weights, tanks)
     folder = home / f"ppo-test-{args.seed}"
     folder.mkdir(exist_ok=True)
     settings = {**SETTINGS, "start": start.name, "matches": args.matches, "length": args.length, "size": args.size, "seed": args.seed}

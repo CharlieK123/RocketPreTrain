@@ -7,6 +7,7 @@ one of them is worth a long training. On this list:
        normal     only the moves
        latents    also to predict what it will think 4, 8 or 15 decisions later (model/foresee.py, after La-JEPA)
        goals      also who scores within 3.5, 7 and 11 seconds, if anyone
+       picture    latents, and which of 256 kinds of situation it will be in 3, 6 and 10 seconds, or a goal (foresee_kinds.py)
      Then all of them get the same normal PPO: matches against themselves in the simulator, only goals count.
      Normal and latents go on up to 50M decisions, without anything that holds them near their start: does the difference stay?
   2. normal and latents again with a network of about seven times the weights, because what helps a small one may not help a big one
@@ -18,7 +19,7 @@ one of them is worth a long training. On this list:
 
 The rows are every play of two shards, prepared here and kept in data/processed/small-tests. The prepared shards of the big run don't do,
 because they only hold the best plays, and what comes after a play is often missing. Before the first training it measures how long
-everything takes and gives all kinds the same time. Several parts run at once, as many as the graphics card's memory allows.
+everything takes and gives all kinds the same time. Several parts run at once, as many as the memory of the graphics card and the computer allows.
 
 It can be closed at any time. Every finished part is kept, and a double-click goes on with the next. It ends by itself.
 """
@@ -40,8 +41,9 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import numpy as np
 
 BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
-KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}}
-WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next"}
+KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}, "picture": {"foresee": "latents", "far": 256}}
+BESIDE = {"goals": {"far": 1., "anywhere": .5}, "picture": {"far": .3}}  # how much that counts next to the moves
+WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next", "picture": "BC with high-level La-JEPA"}
 WAYS = {"ppo": (False, False), "critic": (True, False), "both": (True, True)}  # prepared, and with latents
 TIMES = 4, 8, 15
 SMALL, BIGGER = "64x2", "128x4"
@@ -49,9 +51,11 @@ RATE = 5e-3
 PPO = dict(lr=2e-4, target=.01, tether=.03, epochs=2, entropy=.003, gamma=.995)
 FROZEN, STILL, PREPARE = 5, 4, 8  # rounds that only teach the critic's head before PPO, the same before preparing, and rounds of preparing
 NEVER = 10 ** 9
-ALONE = "clock", "look"  # parts that nothing else may run beside, because they measure times or need much memory
+ALONE = "clock", "tick", "look"  # parts that nothing else may run beside, because they measure times or need much memory
 ROOM = 8e9  # bytes of the disk that have to be free
-SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "look": 180}  # a guess, for the time that is left
+MEMORY = {"rows": 2.5e9, "kinds": 2.5e9, "clock": 2.5e9, "tick": 2.5e9, "copy": 2.5e9, "look": 2.5e9, "kicks": 1.5e9, "ppo": 1.5e9, "match": 1.5e9}  # bytes of the computer's that a part needs, about
+SETTLED = 30  # seconds after which a part has taken its memory
+SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "tick": 60, "look": 180, "kinds": 60}  # a guess, for the time that is left
 
 
 def stop(text):
@@ -78,23 +82,32 @@ def rows(args, number):
     meta = L.read_meta(states)
     raw = np.frombuffer(L.decompress(states), "<f2").reshape(meta["shape"])
     y = L.read_targets(labels, len(raw), source=states.name, replays=len(meta["replays"]))
-    room, judge = np.empty((2 * len(raw), 98), np.float16), Value.load().to(args.device)
+    home = args.folder / "rows" / f"shard_{int(number):05d}"
+    home.mkdir(parents=True, exist_ok=True)
+    # On the disk, because the computer may have only 4 GB of memory free.
+    room, judge = np.lib.format.open_memmap(home / "room.npy", "w+", np.float16, (2 * len(raw), 98)), Value.load().to(args.device)
 
     def value_of(count):
         with torch.inference_mode():
             return np.concatenate([judge(unfold(torch.from_numpy(x).to(args.device).float()).half().float()).cpu().numpy() for x in np.split(room[:count], range(65536, count, 65536))])
 
     kept, _ = best_plays(raw, meta["replays"], y, Tools(), room, value_of, every=True)
-    checks = kept["game"] % 25 == 0
+    del raw, y
+    order, checks = kept.pop("order"), kept["game"] % 25 == 0
     enough = np.arange(len(checks)) < args.rows
     text = []
     for split, some in ("train", ~checks & enough), ("unseen", checks & enough):
-        folder = args.folder / "rows" / f"shard_{int(number):05d}" / split
+        folder = home / split
         scratch = folder.with_name(split + ".partial")
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir(parents=True)
         for name, values in kept.items():
             np.save(scratch / f"{name}.npy", values[some])
+        mine = order[some]
+        inputs = np.lib.format.open_memmap(scratch / "inputs.npy", "w+", np.float16, (len(mine), 98))
+        for a in range(0, len(mine), 100_000):
+            inputs[a:a + 100_000] = room[mine[a:a + 100_000]]
+        del inputs
         goals(scratch)
         shutil.rmtree(folder, ignore_errors=True)
         scratch.replace(folder)
@@ -102,6 +115,8 @@ def rows(args, number):
         key = (game * 2 + player) * (1 << 24) + row
         text.append(f"{some.sum():,} rows of {len(np.unique(game)):,} games {'to learn from' if split == 'train' else 'to check on'}, "
                     f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later")
+    del room
+    (home / "room.npy").unlink()
     return f"every play of shard {number}: {', and '.join(text)}", {}
 
 
@@ -112,10 +127,24 @@ def kicks(args):
     return f"{len(driven['move']):,} rows of kick-offs that win the ball", {}
 
 
-def games(args, split="train"):
+def teacher_of(seed):
+    """Which latents bot sorts the situations for a picture bot. Never the one of the same training, whose view of the game it would start with."""
+    return 2 if int(seed) < 2 else 0
+
+
+def kinds(args, seed):
+    """The situations of all games in 256 kinds, by what a latents bot thinks of them."""
+    import foresee_ppo as P
+    from foresee_kinds import sort
+    start = time.perf_counter()
+    sort(P.load(file_of(args, f"latents-{seed}-{SMALL}"))[0], sorted((args.folder / "rows").glob("shard_*[0-9]/train")), KINDS["picture"]["far"], args.device, f"far-{seed}")
+    return f"all situations sorted into {KINDS['picture']['far']} kinds by the La-JEPA bot of training {int(seed) + 1}, {time.perf_counter() - start:.0f} seconds", {}
+
+
+def games(args, split="train", far="goals"):
     from foresee_ppo import Games
     driven = np.load(args.folder / "kicks.npz")
-    return Games(sorted((args.folder / "rows").glob(f"shard_*[0-9]/{split}")), args.device, {name: driven[name] for name in ("inputs", "move")}, far="goals")
+    return Games(sorted((args.folder / "rows").glob(f"shard_*[0-9]/{split}")), args.device, {name: driven[name] for name in ("inputs", "move")}, far=far)
 
 
 def new_bot(plays, kind, seed, size):
@@ -126,7 +155,7 @@ def new_bot(plays, kind, seed, size):
 
 def teach(args, plays, kind, seed, size, steps, **more):
     import foresee_ppo as P
-    return P.copy(new_bot(plays, kind, seed, size), plays, steps, RATE, args.batch, 1., seed, **({"far": 1., "anywhere": .5} if kind == "goals" else {}), **more)
+    return P.copy(new_bot(plays, kind, seed, size), plays, steps, RATE, args.batch, 1., seed, **BESIDE.get(kind, {}), **more)
 
 
 def practice(args, bot, way, seed, **more):
@@ -144,6 +173,29 @@ def practice(args, bot, way, seed, **more):
                       weight=float(latents), warm=True, **{**PPO, **how, **more})
 
 
+def pace(args, plays, kind, size):
+    """Milliseconds of a step of BC."""
+    import torch
+    took, few = [], max(2, args.steps // 175)
+    for steps in few, few, 4 * few:  # the first one only warms up
+        start = time.perf_counter()
+        teach(args, plays, kind, 0, size, steps, say=lambda line: None)
+        if args.device == "cuda":
+            torch.cuda.synchronize()
+        took.append(time.perf_counter() - start)
+    return 1000 * max(took[2] - took[1], 1e-4) / (3 * few)
+
+
+def tick(args, kind, *sizes):
+    """The same as clock for one kind that came later."""
+    plays, out = games(args, far=f"far-{teacher_of(0)}"), {}
+    for size in sizes:
+        ms, normal = pace(args, plays, kind, size), pace(args, plays, "normal", size)
+        out[size] = {"ms": {kind: ms}, "steps": {kind: max(1, round(args.steps * normal / ms))}}
+    text = [f"{size} {v['ms'][kind]:.1f} ms a step, {v['steps'][kind]:,} steps" for size, v in out.items()]
+    return f"{WORDS[kind]}, alone: {', '.join(text)}", {"sizes": out}
+
+
 def clock(args, *sizes):
     """How long a step of copying and a round of PPO take when nothing else runs, and so how many of them each kind gets."""
     import torch
@@ -152,16 +204,7 @@ def clock(args, *sizes):
     plays, out, text = games(args), {}, []
     held = torch.cuda.memory_reserved() if cuda else 0
     for size in sizes:
-        ms, few = {}, max(2, args.steps // 175)
-        for kind in KINDS if size == SMALL else ("normal", "latents"):
-            took = []
-            for steps in few, few, 4 * few:  # the first one only warms up
-                start = time.perf_counter()
-                bot, _ = teach(args, plays, kind, 0, size, steps, say=lambda line: None)
-                if cuda:
-                    torch.cuda.synchronize()
-                took.append(time.perf_counter() - start)
-            ms[kind] = 1000 * max(took[2] - took[1], 1e-4) / (3 * few)
+        ms = {kind: pace(args, plays, kind, size) for kind in (("normal", "latents", "goals") if size == SMALL else ("normal", "latents"))}
         seconds = {}
 
         def rounds(way, count, **more):
@@ -171,7 +214,7 @@ def clock(args, *sizes):
                 p.learn()
                 took.append(sum(p.spent.values()) - before)
             return p, took
-        bot, _ = teach(args, plays, "normal", 0, size, few, say=lambda line: None)
+        bot, _ = teach(args, plays, "normal", 0, size, 2, say=lambda line: None)
         p, took = rounds("ppo", 5, critic_first=2)
         seconds["frozen"], seconds["ppo"] = took[1], sum(took[2:]) / 3
         playing = p.spent["play"] / sum(p.spent.values())
@@ -206,13 +249,20 @@ def known(args, name):
 
 
 def measured(args):
-    return next((known(args, name) for name in args.parts if name.startswith("clock") and note(args, name).exists()), {"sizes": {}, "need": {}, "free": 0})
+    found = [known(args, name) for name in args.parts if name.startswith(("clock", "tick")) and note(args, name).exists()]
+    if not found:
+        return {"sizes": {}, "need": {}, "free": 0}
+    for later in found[1:]:
+        for size, more in later["sizes"].items():
+            for name, values in more.items():
+                found[0]["sizes"][size][name].update(values)
+    return found[0]
 
 
 def copy(args, kind, seed, size):
     import foresee_ppo as P
     steps, start = measured(args)["sizes"][size]["steps"][kind], time.perf_counter()
-    bot, log = teach(args, games(args), kind, int(seed), size, steps, unseen=games(args, "unseen"), say=lambda line: print(line, flush=True))
+    bot, log = teach(args, games(args, far=f"far-{teacher_of(seed)}" if kind == "picture" else "goals"), kind, int(seed), size, steps, unseen=games(args, "unseen"), say=lambda line: print(line, flush=True))
     P.save(bot, file_of(args, f"{kind}-{seed}-{size}"), log=log)
     return f"{WORDS[kind]}, training {int(seed) + 1}, {size}: {steps:,} steps, loss on unseen games {log[-1]['unseen']:.4f}, {(time.perf_counter() - start) / 60:.1f} minutes", {"log": log}
 
@@ -298,14 +348,14 @@ def against(args, a, b):
     return f"{a} against {b}, {when}, {size}" if when == then else f"{a} {when} against the same bot for all, {b} {then}, {size}"
 
 
-DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, look=look)
+DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, look=look, tick=tick, kinds=kinds)
 
 
 # The list.
 
 def plan(args):
     """The parts by name, in the order in which they're wanted: what each needs first."""
-    parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other, each needs 4.5 GB of memory
+    parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other
     parts["kicks"] = []
     ready = f"clock {SMALL} {BIGGER}"
     parts[ready] = list(parts)
@@ -316,7 +366,13 @@ def plan(args):
         """The parts that make this bot, and the last of them."""
         start, _, way = name.partition("+")
         last = f"copy {start.replace('-', ' ')}"
-        parts.setdefault(last, [ready])
+        if start.startswith("picture"):
+            view = f"kinds {teacher_of(start.split('-')[1])}"
+            parts.setdefault(view, [bot(f"latents-{view[6:]}-{SMALL}")])
+            first = f"kinds {teacher_of(0)}"
+            parts.setdefault(first, [bot(f"latents-{first[6:]}-{SMALL}")])
+            parts.setdefault(f"tick picture {SMALL} {BIGGER}", [first])
+        parts.setdefault(last, [f"tick picture {SMALL} {BIGGER}", view] if start.startswith("picture") else [ready])
         for way in ["ppo", *marks[:marks.index(way) + 1]] if way in marks else [way] if way else []:
             parts.setdefault(f"ppo {start} {way}", [last])
             last = f"ppo {start} {way}"
@@ -330,10 +386,15 @@ def plan(args):
             match(f"latents-{seed}-{SMALL}+{mark}", f"normal-{seed}-{SMALL}+{mark}", args.games)
             for kind in ("latents", "normal") if k % 2 else ():
                 match(f"{kind}-{seed}-{SMALL}+{mark}", f"normal-0-{SMALL}+ppo", half)
+        for mark in marks[:2]:
+            match(f"picture-{seed}-{SMALL}+{mark}", f"latents-{seed}-{SMALL}+{mark}", args.games)
 
     for seed in range(args.trainings):
         match(f"latents-{seed}-{SMALL}+ppo", f"normal-{seed}-{SMALL}+ppo", args.games)
         match(f"latents-{seed}-{SMALL}+critic", f"normal-{seed}-{SMALL}+critic", args.games)  # is there still a difference after the same warm-up?
+        for other in "latents", "normal":
+            match(f"picture-{seed}-{SMALL}+ppo", f"{other}-{seed}-{SMALL}+ppo", args.games)
+        match(f"picture-{seed}-{SMALL}", f"latents-{seed}-{SMALL}", half)
         if seed < 2:
             go_on(seed)
         match(f"goals-{seed}-{SMALL}+ppo", f"normal-{seed}-{SMALL}+ppo", args.games)
@@ -342,6 +403,7 @@ def plan(args):
             match(f"{kind}-{seed}-{SMALL}", f"normal-{seed}-{SMALL}", half)
         if seed < 2:
             match(f"latents-{seed}-{BIGGER}+ppo", f"normal-{seed}-{BIGGER}+ppo", args.games)
+            match(f"picture-{seed}-{BIGGER}+ppo", f"latents-{seed}-{BIGGER}+ppo", args.games)
             match(f"latents-{seed}-{BIGGER}", f"normal-{seed}-{BIGGER}", half)
     if args.best.is_file():
         parts[f"look latents-0-{SMALL}"] = [bot(f"latents-0-{SMALL}")]
@@ -368,7 +430,8 @@ def guess(args, name):
         return 100
     about = sizes[(words[2] if what == "copy" else words[0].partition("+")[0].split("-")[2])]
     if what == "copy":
-        return 15 + about["ms"][words[0]] * about["steps"][words[0]] / 1000
+        kind = words[0] if words[0] in about["ms"] else "latents"
+        return 15 + about["ms"][kind] * about["steps"][kind] / 1000
     if what == "ppo" and words[1] not in WAYS:
         marks = onward(args)
         before = {"0": args.decisions, **marks}
@@ -405,22 +468,25 @@ def log_of(args, name):
 
 def run(args, beside):
     """All parts that aren't done, several at once. Returns those that failed."""
+    from prepare_shards import free_memory
     new, running, failed = multiprocessing.get_context("spawn"), {}, []
     done = {name for name in args.parts if note(args, name).exists()}
     begun = last = time.monotonic()
     worked = 0  # seconds that the finished parts would have taken alone, since `begun`
     while True:
-        about = measured(args)
+        about, now = measured(args), time.monotonic()
+        free = free_memory() - sum(MEMORY[other.split()[0]] for other, (_, since) in running.items() if now - since < SETTLED)
         for name, needs in args.parts.items():
             if name in done or name in running or name in failed or not done.issuperset(needs):
                 continue
             if any(other.split()[0] in ALONE for other in running) or name.split()[0] in ALONE and running:
                 break  # nothing else starts until it's its turn
             room = about["free"] - sum(about["need"].get(other.split()[0], 0) for other in running)
-            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room):
+            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room and MEMORY[name.split()[0]] <= free):
                 process = new.Process(target=work, args=(args, name), daemon=True)
                 process.start()
                 running[name] = process, time.monotonic()
+                free -= MEMORY[name.split()[0]]
         if not running:
             return failed
         time.sleep(.1)
@@ -488,13 +554,13 @@ def main():
 
     stage("Checks before anything is written")
     import torch
-    from prepare_shards import files_of
+    from prepare_shards import files_of, free_memory
     if args.device == "cuda" and not torch.cuda.is_available():
         stop("PyTorch cannot see the GPU.")
     if lost := [i for i in args.shards if not all(f.is_file() for f in files_of(args.data, i))]:
         stop(f"shards {lost} or their labels aren't here.")
     free = shutil.disk_usage(args.data).free
-    print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 3.", flush=True)
+    print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 3. {free_memory() / 1e9:.1f} GB of the computer's memory are free. Each part takes about 1.5 to 2.5, so with little of it fewer run at once.", flush=True)
     if free < ROOM:
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     for name in "done", "logs", "bots", "rows":

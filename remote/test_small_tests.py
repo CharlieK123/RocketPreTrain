@@ -47,8 +47,10 @@ class SmallTests(unittest.TestCase):
         raw = np.frombuffer(L.decompress(states), "<f2").reshape(meta["shape"])
         y = L.read_targets(labels, len(raw), source=states.name, replays=len(meta["replays"]))
         room, luck = np.empty((2 * len(raw), 98), np.float16), np.random.default_rng(0).normal(size=2 * len(raw)).astype(np.float32)
-        (best, count), (every, _) = (best_plays(raw, meta["replays"], y, Tools(), room, lambda n: luck[:n], every=v) for v in (False, True))
+        later = np.empty_like(room)
+        (best, count), (every, _) = (best_plays(raw, meta["replays"], y, Tools(), at, lambda n: luck[:n], every=v) for v, at in ((False, room), (True, later)))
         self.assertEqual(len(every["row"]), count)
+        every["inputs"] = later[every["order"]]
         key = (every["game"].astype(int) * 2 + every["player"]) * 100_000 + every["row"]
         self.assertTrue((np.diff(key) > 0).all())
         starts = np.array([r["start"] for r in meta["replays"]])[every["game"]]
@@ -91,15 +93,16 @@ class SmallTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         self.assertEqual({p: p.read_bytes() for p in before}, before)  # nothing is done twice
         done = {p.stem for p in (self.folder / "done").glob("*.json")}
-        self.assertEqual(sum(name.startswith("match") for name in done), 2 + 4 + 2 + 2 + 2 + 4)
-        self.assertEqual(sum(name.startswith("copy") for name in done), 3 + 2)
-        self.assertEqual(sum(name.startswith("ppo") for name in done), 3 + 4 + 2 + 3)
+        self.assertEqual(sum(name.startswith("match") for name in done), 2 + 3 + 4 + 2 + 2 + 2 + 3 + 4)
+        self.assertEqual(sum(name.startswith("copy") for name in done), 4 + 1 + 3)
+        self.assertEqual(sum(name.startswith("ppo") for name in done), 4 + 6 + 3 + 3)
         self.assertRegex(out.stdout, r"BC with La-JEPA against normal BC, after PPO, 64x2: [+-]\d")
         self.assertRegex(out.stdout, r"normal BC \+ warm-up \(critic and La-JEPA\) against normal BC \+ warm-up \(critic\), after PPO, 64x2: [+-]\d")
         self.assertRegex(out.stdout, r"best bot's critic explains.* with its own network -?\d+%.*; with a small one beside it -?\d+%")
         self.assertRegex(out.stdout, r"BC with La-JEPA \+ warm-up \(critic\) against normal BC \+ warm-up \(critic\), after PPO, 64x2: [+-]\d")
         self.assertRegex(out.stdout, r"BC with La-JEPA against normal BC, after 0.003M decisions of PPO, 64x2: [+-]\d")
         self.assertRegex(out.stdout, r"normal BC after 0.003M decisions of PPO against the same bot for all, normal BC after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"BC with high-level La-JEPA against BC with La-JEPA, after 0.003M decisions of PPO, 64x2: [+-]\d")
         far = [json.loads((self.folder / f"done/ppo_normal-0-64x2_{way}.json").read_text())["log"] for way in ("ppo", "0.002M", "0.003M")]
         self.assertEqual([r["round"] for log in far for r in log], list(range(1, 1 + sum(map(len, far)))))  # each goes on where the one before ended
         self.assertGreaterEqual(far[2][-1]["decisions"], 3000)

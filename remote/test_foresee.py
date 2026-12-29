@@ -162,6 +162,41 @@ class Foreseeing(unittest.TestCase):
             goals = self.P.duel(bot, bot, 4, steps=60)
             self.assertEqual(goals.shape, (4, 2))
 
+    def test_an_eye_of_its_own(self):
+        """A critic with its own network: neither it nor the predictor can reach the moves, both do learn, and it can be saved and go on."""
+        agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
+        agent.look()
+        x = torch.randn(16, 234)
+        z = agent.tokens(x)
+        self.assertTrue(torch.equal(z, agent.seen(x, z)))  # it starts as a copy
+        odds = agent(x)
+        path = Path(self.tmp.name) / "eye.pt"
+
+        def practice(bot):
+            return self.P.Practice(bot, matches=8, length=32, size=128, weight=1., critic_first=1, warm=True)
+        p = practice(agent)
+        before = {k: v.clone() for k, v in agent.state_dict().items()}
+        p.learn()
+        self.assertTrue(torch.equal(odds, agent(x)))  # the critic's first rounds
+        after = agent.state_dict()
+        for part in ("eye.", "critic.", "ahead."):
+            self.assertTrue(any(not torch.equal(after[k], before[k]) for k in after if k.startswith(part)), part)
+        z = agent.tokens(x)
+        seen = agent.seen(x, z)
+        agent.zero_grad(set_to_none=True)
+        k, there = torch.zeros(16, dtype=torch.long), torch.ones(16, dtype=torch.bool)
+        (agent.ahead.loss(seen, k, torch.zeros(16, 2, 15, 8), agent.ahead.target(seen, None), there) + agent.worth(seen).sum()).backward()
+        self.assertTrue(all(w.grad is None for w in agent.net.parameters()))
+        p.learn()
+        self.assertFalse(torch.equal(odds, agent(x)))  # PPO does move them
+        self.P.save(agent, path)
+        bot, _ = self.P.load(path)
+        self.assertTrue(torch.equal(bot(x), agent(x)))
+        again = practice(bot)
+        again.go_on(p.state())
+        self.assertEqual(again.learn()["decisions"], 2 * 8 * 2 * 32)
+        self.assertEqual([group["lr"] for group in again.optim.param_groups][1], again.critic_lr)
+
     def test_a_phase_of_its_own(self):
         """With phase=2 only every second round of PPO teaches to foresee, and it goes on in the same rhythm."""
         def practice():

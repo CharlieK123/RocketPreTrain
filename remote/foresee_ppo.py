@@ -288,11 +288,12 @@ class Practice:
     simulator: what makes the matches, fast_sim or many_matches. tanks: the small network of a bot that is told of full tanks. target: how far the
     bot should move in a round (KL). The learning rate then follows that, from lr on. warm: the first rounds also teach the predictor.
     phase: PPO doesn't foresee, instead every so many rounds have one pass of their own for it, which holds the moves where they are
-    (Phasic Policy Gradient, arXiv 2009.04416). hold: what moving away in that pass costs (KL)."""
+    (Phasic Policy Gradient, arXiv 2009.04416). hold: what moving away in that pass costs (KL).
+    A bot with an eye (model/foresee.py) teaches its critic and predictor in a network of their own, with steps of their own (critic_lr)."""
 
     def __init__(self, agent, seed=0, matches=256, length=96, lr=2e-4, epochs=2, size=4096, clip=.2, entropy=.003, gamma=.995, lam=.95, tether=.03,
                  weight=0., rival=0., critic=.5, critic_first=10, rewards=None, workers=1, device="cpu", total=5_000_000,
-                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1.):
+                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1., critic_lr=4e-4):
         self.agent, self.device, self.rng = agent.to(device), torch.device(device), torch.Generator(device).manual_seed(seed + 77)
         self.start = cloning.deepcopy(self.agent).eval().requires_grad_(False)
         self.matches, self.length, self.lr, self.epochs, self.size, self.clip = matches, length, lr, epochs, size, clip
@@ -306,7 +307,12 @@ class Practice:
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
         self.target, self.warm, self.rate, self.phase, self.hold = target, warm, lr, phase, hold
         self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival)]
-        self.optim = torch.optim.Adam(self.weights, lr=lr, eps=1e-5, fused=self.device.type == "cuda")
+        apart = {id(p) for part in (agent.eye, agent.critic, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
+        # The policy's weights, and those of a critic with an eye. Each is clipped for itself.
+        self.groups, self.critic_lr = [g for g in ([p for p in self.weights if id(p) not in apart], [p for p in self.weights if id(p) in apart]) if g], critic_lr
+        self.optim = torch.optim.Adam([{"params": g} for g in self.groups], lr=lr, eps=1e-5, fused=self.device.type == "cuda")
+        if phase and apart:
+            raise ValueError("a phase of its own is for a bot whose critic shares its network")
         self.apart = torch.optim.Adam(self.weights, lr=lr, eps=1e-5, fused=self.device.type == "cuda") if phase else None
         self.spent = {"play": 0., "learn": 0.}
 
@@ -336,9 +342,10 @@ class Practice:
             x[t] = self.see(self.sim.observe(), self.new)
             with half(device):
                 z = agent.tokens(x[t])
-                value[t] = agent.worth(z).float()
+                seen = agent.seen(x[t], z)
+                value[t] = agent.worth(seen).float()
                 if tokens is not None:
-                    tokens[t] = z
+                    tokens[t] = seen
                 if t == T:
                     break
                 odds = (agent.moves(z).float() / HEAT).log_softmax(1)
@@ -350,7 +357,8 @@ class Practice:
             if len(cut):  # the play was cut off, not decided, so the critic says what it was still worth
                 cars = torch.from_numpy((np.asarray(cut)[:, None] * 2 + np.arange(2)).reshape(-1)).to(device)
                 with half(device):
-                    bonus[t, cars] = agent.worth(agent.tokens(self.see(last, cars=cars))).float()
+                    rows = self.see(last, cars=cars)
+                    bonus[t, cars] = agent.worth(agent.seen(rows, agent.tokens(rows) if agent.eye is None else None)).float()
         if self.tether:  # all at once, which is faster than row by row
             with half(device):
                 for rows, out in zip(x[:T].flatten(0, 1).split(8192), old.flatten(0, 1).split(8192)):
@@ -408,8 +416,8 @@ class Practice:
             tokens = tokens.flatten(0, 1) if tokens is not None else None
         sums, count = torch.zeros(7, device=self.device), 0
         rate = self.rate if self.target else self.lr * max(.3, 1 - .7 * self.done / self.total)
-        for group in self.optim.param_groups:
-            group["lr"] = rate if not first else 4e-4
+        for i, group in enumerate(self.optim.param_groups):
+            group["lr"] = self.critic_lr if first or i else rate
         self.agent.train()
         for epoch in range(self.epochs if not first else 4):
             if self.target and epoch and not first and float(sums[4]) / count > 3 * self.target:
@@ -419,9 +427,10 @@ class Practice:
                     continue
                 rows = everything[r]
                 with torch.set_grad_enabled(not first), half(self.device):
-                    z = self.agent.tokens(rows)
+                    z = self.agent.tokens(rows) if not first or self.agent.eye is None else None
                 with half(self.device):
-                    worth = self.agent.worth(z).float()
+                    seen = self.agent.seen(rows, z)
+                    worth = self.agent.worth(seen).float()
                 missed = F.mse_loss(worth, goal[r])
                 loss, sums[0] = self.critic * missed, sums[0] + missed.detach()
                 if not first:
@@ -444,11 +453,12 @@ class Practice:
                 if joint:
                     with half(self.device):
                         what = self.agent.ahead.target(tokens[at[r]] if tokens is not None else None, self.agent.scaled(everything[at[r]]))
-                        more = self.agent.ahead.loss(z, k[r], pressed[r], what, there[r])
+                        more = self.agent.ahead.loss(seen, k[r], pressed[r], what, there[r])
                     loss, sums[2] = loss + self.weight * more, sums[2] + more.detach()
                 self.optim.zero_grad(set_to_none=True)
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.weights, .5)
+                for group in self.groups:
+                    torch.nn.utils.clip_grad_norm_(group, .5)
                 self.optim.step()
                 count += 1
         drift = 0.

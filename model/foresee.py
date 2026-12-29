@@ -8,9 +8,11 @@ in play) and gets no gradient, so it can't make its own homework easier. In play
 
     agent = Agent(width=256, blocks=8, foresee="latents")   # "inputs": it predicts the plain numbers of later rows instead
     tokens = agent.tokens(x)                                # x [n, 234]
-    agent.moves(tokens), agent.worth(tokens)                # log odds of the 279 moves, and the critic's value for PPO
+    agent.moves(tokens), agent.worth(agent.seen(x, tokens)) # log odds of the 279 moves, and the critic's value for PPO
     agent.ahead.loss(tokens, k, pressed, agent.ahead.target(later, x_later), known)
 """
+import copy
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -72,21 +74,39 @@ class Ahead(nn.Module):
 
 
 class Agent(nn.Module):
-    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False):
-        """rival: it also has a head that guesses the other player's move of now, as odds over the same 279 moves. Like the
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False):
+        """eye: the critic and the predictor don't share the network of the moves, they look with one of their own that starts as a copy of it
+        (look() makes it from a bot without one). What they learn then can't move the policy. rival: it also has a head that guesses the other player's move of now, as odds over the same 279 moves. Like the
         predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": eye}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
         self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
         nn.init.zeros_(self.critic[1].fc2.weight)
         self.ahead = Ahead(width, foresee, told, times) if foresee else None
         self.rival = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 279)) if rival else None
+        self.eye = None
+        if eye:
+            self.look()
+
+    def look(self):
+        self.about["eye"] = True
+        self.eye = copy.deepcopy(nn.ModuleList([self.net.encoder, self.net.transformer.blocks]))
 
     def tokens(self, x):
         x = self.net.encoder(*x.split(DIMS, 1))
         for block in self.net.transformer.blocks:
+            x = block(x)
+        return x
+
+    def seen(self, x, tokens):
+        """What the critic and the predictor see of rows x, whose tokens for the moves are given."""
+        if self.eye is None:
+            return tokens
+        encoder, blocks = self.eye
+        x = encoder(*x.split(DIMS, 1))
+        for block in blocks:
             x = block(x)
         return x
 

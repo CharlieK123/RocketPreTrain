@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
 from main import Model
 from model.light import network_of
-from model.modules import MLP, Block, CorrectedFFN, EntityFFN, SplitFFN
+from model.modules import MLP, Block, CorrectedFFN, EntityAttention, EntityFFN, SplitFFN
 from model.muon import Muon
 from test_all_improvements import SmallPC, collect_nexto, plain_labels
 from test_clean_shards import make_late
@@ -119,6 +119,29 @@ class Networks(unittest.TestCase):
         for block, whose in (blocks[2], (0, 0, 0, 1, 2)), (blocks[3], range(5)):
             net = block.fwd
             torch.testing.assert_close(net(x), torch.stack([net.down[n](nn.functional.gelu(net.up[n](x[:, i]))) for i, n in enumerate(whose)], 1))
+
+    def test_attention(self):
+        """With the same weights for all entities it's PyTorch's own attention. What an entity asks for, and what it shows, is its own."""
+        torch.manual_seed(0)
+        usual, net, x = nn.MultiheadAttention(64, 4, batch_first=True), EntityAttention(64, 4), torch.randn(7, 5, 64)
+        started = [layer.weight.std().item() / usual.in_proj_weight.std().item() for layer in net.look]
+        self.assertTrue(all(.95 < size < 1.05 for size in started), started)
+        nn.init.normal_(usual.in_proj_bias)
+        for look, out in zip(net.look, net.out):
+            look.weight.data, look.bias.data = usual.in_proj_weight.data.clone(), usual.in_proj_bias.data.clone()
+            out.load_state_dict(usual.out_proj.state_dict())
+        torch.testing.assert_close(net(x), usual(x, x, x, need_weights=False)[0], atol=1e-5, rtol=1e-4)
+        before = net(x)
+        net.look[2].weight.data[:64] *= 2  # what the ball asks
+        changed = (net(x) - before).abs().amax((0, 2)) > 1e-4
+        self.assertEqual(changed.tolist(), [False, False, True, False, False])
+        net.look[2].weight.data[128:] *= 2  # what the ball tells
+        self.assertTrue(((net(x) - before).abs().amax((0, 2)) > 1e-4).all())
+
+        both = Model(sight=True, fine=True, width=128, blocks=3, ffn="own", attention="own")
+        again = network_of(both.state_dict())
+        again.load_state_dict(both.state_dict())
+        self.assertEqual(sum(w.numel() for w in again.parameters()), sum(w.numel() for w in both.parameters()))
 
     def test_whole(self):
         """Saved weights say which network they belong to, Muon turns all of their matrices, and the usual network is as before."""

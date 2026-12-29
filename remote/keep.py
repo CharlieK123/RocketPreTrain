@@ -46,6 +46,7 @@ COLLECTED, PLAIN = ("nexto_exact_v3", "nexto_exact_more"), "nexto_plain"  # fold
 END = ".rows"
 WORK = Path("data/keep")
 SENDERS = 8  # shards that are packed and sent at the same time
+FAILURES = 3  # shards that couldn't be packed and sent, before `make` stops
 SHARD = .85e9  # bytes of disk that a shard needs at most while `make` works on it
 MEMORY = 3  # GB for each shard that is prepared, more than with a graphics card
 UNPACKED = .27e9
@@ -81,7 +82,7 @@ class Line:
     def __init__(self, store, wanted, most):
         self.store, self.wanted, self.most = store, wanted, most
         self.lock, self.here, self.ready, self.sent, self.bytes = threading.Lock(), set(), queue.Queue(), 0, 0
-        self.pool, self.jobs, self.stopped, self.get, self.start = ThreadPoolExecutor(SENDERS), [], None, None, time.monotonic()
+        self.pool, self.jobs, self.stopped, self.get, self.start, self.broken = ThreadPoolExecutor(SENDERS), [], None, None, time.monotonic(), 0
 
     def room(self, i):
         """Whether the next shard may be fetched yet."""
@@ -98,16 +99,24 @@ class Line:
         if self.stopped:
             return
         file = WORK / f"packed/{folder.name}{END}"
-        file.parent.mkdir(parents=True, exist_ok=True)
-        size, start = packed.pack(folder, file), time.monotonic()
         try:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            size, start = packed.pack(folder, file), time.monotonic()
             self.store.add(file, f"{ROWS}/{file.name}")
+            took = max(time.monotonic() - start, 1e-9)
+            for path in (file, *drop):
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
         except G.Refused as e:
             self.stop(str(e))
             raise
-        took = max(time.monotonic() - start, 1e-9)
-        for path in (file, *drop):
-            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        except Exception as e:  # such as a full disk. The shard makes room for the next one, or the download would wait for ever
+            print(f"  shard {i} couldn't be packed and sent: {type(e).__name__}: {e}", flush=True)
+            with self.lock:
+                self.here.discard(i)
+                self.broken += 1
+            if self.broken >= FAILURES:
+                self.stop(f"{self.broken} shards couldn't be packed and sent, so something is wrong with this computer")
+            raise
         with self.lock:
             self.here.discard(i)
             self.sent += 1
@@ -155,8 +164,6 @@ def make(args, store):
     for i, job in line.jobs:
         if job.cancelled() or job.exception():
             lost.append(i)
-            if not job.cancelled() and not isinstance(job.exception(), G.Refused):
-                print(f"  shard {i} couldn't be packed and sent: {type(job.exception()).__name__}: {job.exception()}", flush=True)
     minutes = (time.monotonic() - start) / 60
     print(f"\n{line.sent:,} shards sent, {line.bytes / 1e9:.1f} GB in {minutes:.1f} minutes"
           + (f", {minutes * 60 / line.sent:.1f} s a shard on {os.cpu_count()} threads. All {len(found):,} would take {minutes / line.sent * len(found) / 60:.1f} hours" if line.sent else "")

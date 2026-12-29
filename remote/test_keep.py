@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -61,6 +62,23 @@ class Packed(unittest.TestCase):
         with self.assertRaises(packed.Damaged):
             packed.unpack(self.file, self.tmp / "back")
         self.assertFalse((self.tmp / "back").exists())
+
+    def test_line_goes_on(self):
+        """A shard that can't be packed or sent makes room for the next one. After three of them nothing new is begun."""
+        full = OSError(28, "No space left on device")
+        self.enterContext(mock.patch.object(keep, "WORK", self.tmp / "keep"))
+        line = keep.Line(mock.Mock(**{"add.side_effect": [full, full, None, full]}), range(9), 1)
+        line.get = mock.Mock(failed={}, stopped=None)
+        for i, broken in enumerate((1, 2, 2, 3)):
+            self.assertTrue(line.room(i))
+            self.assertFalse(line.room(i + 1))
+            self.assertIsNone(line.stopped)
+            line.send(i, self.folder, [])
+            self.assertEqual(line.jobs[-1][1].exception(60) is None, i == 2)
+            self.assertEqual((line.broken, line.sent), (broken, i >= 2))
+        self.assertIn("3 shards couldn't be packed", line.get.stopped)
+        self.assertIsNone(line.ready.get(timeout=1))
+        line.pool.shutdown()
 
 
 class Computer:

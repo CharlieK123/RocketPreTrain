@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3d5057ea29d8f7fde024f7d429dd8761fee12122
-seconds: 2612
+seconds: 3280
 
 
 === Rows the older bots learned from, repeats included
@@ -119,3 +119,10 @@ BF16: True | Compiled: False | Muon
 Epoch 18 | Step 1,000 | Loss: 2.5948 | Acc: 41.61% | 21,357 samples/s
 Epoch 18 | Step 2,000 | Loss: 2.5951 | Acc: 41.58% | 21,368 samples/s
 Epoch 18 | Step 3,000 | Loss: 2.5921 | Acc: 41.65% | 21,377 samples/s
+Epoch 18 | Step 4,000 | Loss: 2.5949 | Acc: 41.57% | 21,355 samples/s
+Epoch 18 | Step 5,000 | Loss: 2.5944 | Acc: 41.57% | 21,420 samples/s
+Epoch 18 | Step 6,000 | Loss: 2.5937 | Acc: 41.58% | 21,418 samples/s
+Epoch 18 | Step 7,000 | Loss: 2.5934 | Acc: 41.59% | 21,415 samples/s
+Epoch 18 | Step 8,000 | Loss: 2.5933 | Acc: 41.57% | 21,403 samples/s
+Epoch 18 | Step 9,000 | Loss: 2.5927 | Acc: 41.58% | 21,434 samples/s
+Epoch 18 | Step 10,000 | Loss: 2.5924 | Acc: 41.58% | 21,429 samples/s

@@ -162,6 +162,88 @@ class Foreseeing(unittest.TestCase):
             goals = self.P.duel(bot, bot, 4, steps=60)
             self.assertEqual(goals.shape, (4, 2))
 
+    def test_the_big_picture(self):
+        """What a row turns into is the mean over the right stretch of the future, or a goal of the right side. Bots can learn it, and PPO leaves it alone."""
+        import foresee_kinds as K
+        rng = np.random.default_rng(0)
+        end = np.repeat([199, 399], 200)
+        z = torch.from_numpy(rng.normal(size=(100, 5)).astype(np.float32))
+        mean, there = K.means(K.summed(z), torch.from_numpy(end), torch.arange(400))
+        for i in rng.integers(400, size=60):
+            for h, (after, wide) in enumerate(zip(K.AFTER, K.WIDE)):
+                self.assertEqual(bool(there[i, h]), i + after + wide <= end[i])
+                if there[i, h]:
+                    rows = [j for j in range(i + after - wide, i + after + wide + 1) if j % K.EVERY == 0]
+                    self.assertLess(float((mean[i, h] - z[[j // K.EVERY for j in rows]].mean(0)).abs().max()), 1e-5)
+
+        folder = Path(tempfile.mkdtemp(dir=self.tmp.name))
+        for file in Path(self.tmp.name).glob("*.npy"):
+            np.save(folder / file.name, np.load(file))
+        inputs, game, player = (np.load(folder / f"{name}.npy") for name in ("inputs", "game", "player"))
+        for i in np.flatnonzero(np.load(folder / "row.npy") == 399):  # player 0 scores in the even games, player 1 in the odd ones
+            x = inputs[i].astype(np.float32)
+            goal = np.array([0, 5200 if player[i] == game[i] % 2 else -5200, 300]) - x[:3] * (4096, 6000, 2044)
+            inputs[i, 48:51] = np.array([goal @ x[9:12], goal @ np.cross(x[12:15], x[9:12]), goal @ x[12:15]]) / 5120
+        np.save(folder / "inputs.npy", inputs)
+        agent = self.P.new_agent(self.games, 0, width=64, blocks=1, far=8)
+        with self.assertRaises(ValueError):
+            self.P.copy(agent, self.games, 1, 1e-3, size=128, far=1.)
+        self.P.save(agent, folder / "teacher.pt")
+        before, sys.argv = sys.argv, ["", str(folder / "teacher.pt"), str(folder), "--kinds", "8", "--device", "cpu"]
+        try:
+            K.main()
+        finally:
+            sys.argv = before
+        kinds, row = np.load(folder / "far.npz")["kinds"], np.load(folder / "row.npy")
+        self.assertTrue(((kinds[row == 100] >= 0) & (kinds[row == 100] < 8)).all())
+        self.assertEqual(kinds[row == 390].tolist(), [[8 if p == g % 2 else 9] * 3 for g, p in zip(game[row == 390], player[row == 390])])
+        games = self.P.Games([folder], "cpu", far="goals")
+        self.assertEqual(sorted(games.far.unique().tolist()), [0, 1, 2])
+        self.assertTrue(torch.equal(games.far == 2, torch.from_numpy(kinds) == 9))
+        _, log = self.P.copy(self.P.new_agent(games, 0, width=64, blocks=1, far=1), games, 60, 3e-3, size=128, far=1., anywhere=.5, say=lambda s: None)
+        self.assertLess(log[-1]["far"], .8 * log[0]["far"])
+        games = self.P.Games([folder], "cpu")
+        bot, log = self.P.copy(agent, games, 60, 3e-3, size=128, far=1., say=lambda s: None)
+        self.assertLess(log[-1]["far"], .8 * log[0]["far"])
+        was = {k: v.clone() for k, v in bot.far.state_dict().items()}
+        self.P.Practice(bot, matches=8, length=32, size=128, critic_first=0).learn()
+        self.assertTrue(all(torch.equal(v, was[k]) for k, v in bot.far.state_dict().items()))
+
+    def test_an_eye_of_its_own(self):
+        """A critic with its own network: neither it nor the predictor can reach the moves, both do learn, and it can be saved and go on."""
+        agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
+        agent.look()
+        x = torch.randn(16, 234)
+        z = agent.tokens(x)
+        self.assertTrue(torch.equal(z, agent.seen(x, z)))  # it starts as a copy
+        odds = agent(x)
+        path = Path(self.tmp.name) / "eye.pt"
+
+        def practice(bot):
+            return self.P.Practice(bot, matches=8, length=32, size=128, weight=1., critic_first=1, warm=True)
+        p = practice(agent)
+        before = {k: v.clone() for k, v in agent.state_dict().items()}
+        p.learn()
+        self.assertTrue(torch.equal(odds, agent(x)))  # the critic's first rounds
+        after = agent.state_dict()
+        for part in ("eye.", "critic.", "ahead."):
+            self.assertTrue(any(not torch.equal(after[k], before[k]) for k in after if k.startswith(part)), part)
+        z = agent.tokens(x)
+        seen = agent.seen(x, z)
+        agent.zero_grad(set_to_none=True)
+        k, there = torch.zeros(16, dtype=torch.long), torch.ones(16, dtype=torch.bool)
+        (agent.ahead.loss(seen, k, torch.zeros(16, 2, 15, 8), agent.ahead.target(seen, None), there) + agent.worth(seen).sum()).backward()
+        self.assertTrue(all(w.grad is None for w in agent.net.parameters()))
+        p.learn()
+        self.assertFalse(torch.equal(odds, agent(x)))  # PPO does move them
+        self.P.save(agent, path)
+        bot, _ = self.P.load(path)
+        self.assertTrue(torch.equal(bot(x), agent(x)))
+        again = practice(bot)
+        again.go_on(p.state())
+        self.assertEqual(again.learn()["decisions"], 2 * 8 * 2 * 32)
+        self.assertEqual([group["lr"] for group in again.optim.param_groups][1], again.critic_lr)
+
     def test_a_phase_of_its_own(self):
         """With phase=2 only every second round of PPO teaches to foresee, and it goes on in the same rhythm."""
         def practice():

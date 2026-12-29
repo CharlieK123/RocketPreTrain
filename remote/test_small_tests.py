@@ -1,0 +1,117 @@
+"""small_tests.py on simulated shards: the rows it makes, and the whole list in small, closed in the middle and started again."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import bc_loader as L  # noqa: E402
+from test_prepare_shards import lifelike  # noqa: E402
+from test_retrain import drive, write_shard  # noqa: E402
+
+FEW = ["--device", "cpu", "--kicks", "200", "--steps", "12", "--batch", "64", "--decisions", "1000", "--matches", "8", "--length", "24", "--size", "128", "--games", "8", "--play", "30", "--trainings", "1"]
+ENV = {**os.environ, "PYTHONUTF8": "1", "OMP_NUM_THREADS": "1"}
+
+
+class SmallTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.data = Path(cls.tmp.name) / "data"
+        L.init_sim()
+        for i in range(2):
+            write_shard(cls.data, lifelike(drive(i), i), i)
+        cls.command = [sys.executable, "-u", str(HERE / "small_tests.py"), "--data", str(cls.data), *FEW]
+        cls.folder = cls.data / "processed/small-tests"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_1_every_play(self):
+        """All plays are the rows that the usual preparing keeps the best of, in time order."""
+        from fast_rows import Tools, best_plays
+        from prepare_shards import files_of
+
+        states, _, labels, _ = files_of(self.data, 0)
+        meta = L.read_meta(states)
+        raw = np.frombuffer(L.decompress(states), "<f2").reshape(meta["shape"])
+        y = L.read_targets(labels, len(raw), source=states.name, replays=len(meta["replays"]))
+        room, luck = np.empty((2 * len(raw), 98), np.float16), np.random.default_rng(0).normal(size=2 * len(raw)).astype(np.float32)
+        (best, count), (every, _) = (best_plays(raw, meta["replays"], y, Tools(), room, lambda n: luck[:n], every=v) for v in (False, True))
+        self.assertEqual(len(every["row"]), count)
+        key = (every["game"].astype(int) * 2 + every["player"]) * 100_000 + every["row"]
+        self.assertTrue((np.diff(key) > 0).all())
+        starts = np.array([r["start"] for r in meta["replays"]])[every["game"]]
+        self.assertTrue(((every["row"] >= starts) & (every["row"] < starts + 200)).all())
+        place = {k: i for i, k in enumerate(zip(every["row"].tolist(), every["player"].tolist()))}
+        at = np.array([place[k] for k in zip(best["row"].tolist(), best["perspective"].tolist())])
+        same = (every["inputs"][at] == best["inputs"]).all(1) & (every["moves"][at] == best["moves"]).all(1) & (every["odds"][at] == best["odds"]).all(1)
+        self.assertGreater(same.mean(), .8)  # the others are the extra rows of flips
+        self.assertGreater(len(set(at[same].tolist())), .95 * len(set(at.tolist())))
+        off = np.abs(every["good"][at] - best["how_good"])
+        self.assertLess(np.median(off), .05)  # the ranks depend on a sample of the rows, and a real shard has far more
+
+    def test_2_closed_and_started_again(self):
+        run, lines = subprocess.Popen(self.command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=ENV), []
+        for line in run.stdout:
+            lines.append(line)
+            if "copied people" in line:
+                break
+        run.kill()
+        run.stdout.close()
+        run.wait()
+        print("".join(lines), flush=True)
+        self.assertIn("Alone on this computer", "".join(lines))
+        before = {p: p.read_bytes() for p in (self.folder / "done").glob("*.json")}
+        self.assertTrue(any(p.name.startswith("copy") for p in before))
+        # One bot is broken: everything that doesn't need it still gets done.
+        bot = next((self.folder / "bots").glob("*-0-64x2.pt"))
+        whole, kind = bot.read_bytes(), bot.name.split("-")[0]
+        bot.write_bytes(whole[:1000])
+        out = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8", env=ENV)
+        print(out.stdout[-3000:], flush=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertRegex(out.stdout + out.stderr, f"STOPPED: \\d parts failed twice: .*ppo {kind}-0-64x2 ppo")
+        self.assertIn("Traceback", out.stdout)
+        self.assertIn("latents against normal, after PPO, 128x4, training 1", out.stdout)
+        bot.write_bytes(whole)
+        out = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8", env=ENV)
+        print(out.stdout[-6000:], flush=True)
+        self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)  # nothing is done twice
+        done = {p.stem for p in (self.folder / "done").glob("*.json")}
+        self.assertEqual(sum(name.startswith("match") for name in done), 3 + 2 + 3 + 1 + 1)
+        self.assertEqual(sum(name.startswith("copy") for name in done), 3 + 2)
+        self.assertEqual(sum(name.startswith("ppo") for name in done), 3 + 2 + 2)
+        self.assertRegex(out.stdout, r"latents against normal, after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"normal prepared \(critic and latents\) against normal prepared \(critic\), after PPO, 64x2: [+-]\d")
+        prepared = json.loads((self.folder / "done/ppo_normal-0-64x2_both.json").read_text())["log"]
+        self.assertEqual([r["drift"] > 0 for r in prepared[:13]], [False] * 4 + [True] * 8 + [False])
+        self.assertGreater(prepared[5]["ahead"], 0)
+        again = subprocess.run([*self.command, "--steps", "13"], capture_output=True, text=True, encoding="utf-8", env=ENV)
+        self.assertIn("begun with other settings", again.stdout + again.stderr)
+
+    def test_3_who_scores(self):
+        """goals() alone says what foresee_kinds.py writes beside the kinds of situation."""
+        import foresee_ppo as P
+        rows = self.folder / "rows/shard_00000/train"
+        copy = Path(self.tmp.name) / "copy"
+        shutil.copytree(rows, copy)
+        (copy / "goals.npz").unlink()
+        P.save(P.new_agent(P.Games([rows], "cpu"), 0, width=64, blocks=1), Path(self.tmp.name) / "teacher.pt")
+        subprocess.run([sys.executable, str(HERE / "foresee_kinds.py"), str(Path(self.tmp.name) / "teacher.pt"), str(copy), "--kinds", "4", "--device", "cpu"], check=True, env=ENV, capture_output=True)
+        mine, theirs = (np.load(f / "goals.npz")["kinds"] for f in (rows, copy))
+        np.testing.assert_array_equal(mine, theirs)
+        self.assertEqual(sorted(np.unique(mine).tolist()), [-1, 0, 1, 2])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

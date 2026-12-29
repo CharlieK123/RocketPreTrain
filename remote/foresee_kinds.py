@@ -46,6 +46,14 @@ def stretches(folder):
     return inputs, hit, ends[at], goal[at].astype(np.int8)
 
 
+def goals(folder):
+    """goals.npz alone, which needs no teacher: whether there's a goal by then, and whose."""
+    _, hit, end, goal = stretches(folder)
+    left, by = (end - np.arange(len(end)))[:, None], np.array(AFTER) + WIDE
+    kinds = np.where(left >= by, 0, np.select([goal == 1, goal == -1], [1, 2], -1)[:, None])
+    np.savez(folder / "goals.npz", kinds=np.where(hit[:, None], kinds, -1).astype(np.int16), count=1)
+
+
 @torch.no_grad()
 def thoughts(teacher, inputs, device, fit=None):
     """What the teacher thinks of every fourth row [m, SIZE], and the mean and directions that this was cut down with."""

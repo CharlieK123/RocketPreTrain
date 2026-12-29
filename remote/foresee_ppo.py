@@ -53,12 +53,24 @@ class Games:
     left [n]: how many rows still follow in the same stretch, up to FARTHEST. other [n]: the other player's row of that moment."""
 
     def __init__(self, folders, device, kicks=None, best=.5, far="far"):
+        def parts(name):
+            return [np.load(folder / f"{name}.npy", mmap_mode="c") for folder in folders]
+
         def read(name):
-            parts = [np.load(folder / f"{name}.npy", mmap_mode="r") for folder in folders]
-            return parts[0] if len(parts) == 1 else np.concatenate(parts)
+            return np.concatenate(parts(name))
+
+        def on_device(name):
+            """Folder by folder, so that the rows aren't in the computer's memory as well."""
+            files = [torch.from_numpy(np.asarray(part)) for part in parts(name)]
+            if len(files) == 1:
+                return files[0].to(device)
+            out, a = torch.empty(sum(map(len, files)), *files[0].shape[1:], dtype=files[0].dtype, device=device), 0
+            for part in files:
+                out[a:a + len(part)], a = part, a + len(part)
+            return out
 
         device = torch.device(device)
-        self.inputs, self.moves, self.odds = (torch.from_numpy(np.asarray(read(name))).to(device) for name in ("inputs", "moves", "odds"))
+        self.inputs, self.moves, self.odds = map(on_device, ("inputs", "moves", "odds"))
         row, player, number = np.array(read("row"), np.int64), np.array(read("player"), np.int64), [np.load(f / "game.npy").astype(np.int64) for f in folders]
         game = np.concatenate([g + 10_000_000 * i for i, g in enumerate(number)])
         n, hit = len(row), np.array(self.inputs[:, KEPT.index(HIT)].cpu()) > .5
@@ -152,7 +164,7 @@ def new_agent(games, seed, **about):
 
 
 def people_loss(agent, games, batches=30, size=2048):
-    total = 0
+    total, size = 0, min(size, games.rows)
     with torch.no_grad(), half(games.device):
         for rows in itertools.islice(games.orders(size, 1), min(batches, games.rows // size)):
             x, ids, odds, _ = games.batch(rows, turn=False)

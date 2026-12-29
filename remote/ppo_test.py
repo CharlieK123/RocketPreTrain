@@ -72,6 +72,10 @@ def new_agent(about, weights, foresee, seed):
     return agent
 
 
+def mean(rounds, key):
+    return sum(r[key] for r in rounds) / len(rounds)
+
+
 class Trainee:
     """One bot in training, and its state on the disk."""
 
@@ -93,18 +97,21 @@ class Trainee:
 
     def train(self, until):
         """Until it has trained for so many minutes, by its own clock."""
-        rounds = []
+        rounds, before = [], self.minutes
         while self.minutes < until:
             rounds.append(self.practice.learn())
         if not rounds:
             return
         self.log.append(rounds[-1])
         self.save()
-        a, n = rounds[-1], len(rounds)
-        mean = {key: sum(r[key] for r in rounds) / n for key in ("goals_a_minute", "foresight", "away", "ahead", "unsure", "moved", "rate")}
-        speed = n * 2 * self.args.matches * self.args.length / 60 / max(1e-9, self.minutes - getattr(self, "before", 0))
-        print(f"  {self.name:8} {self.minutes:5.1f} min, {a['decisions'] / 1e6:5.2f}M decisions, {speed:,.0f} a second | goals a minute {mean['goals_a_minute']:.2f}, critic explains {mean['foresight']:.0%}, "
-              f"away from the best bot {mean['away']:.3f}, unsure {mean['unsure']:.2f}, moved {mean['moved']:.4f} at rate {mean['rate']:.1e}" + (f", foreseeing error {mean['ahead']:.3f}" if self.practice.weight else ""), flush=True)
+        a, after = rounds[-1], [r for r in rounds if r["round"] > SETTINGS["critic_first"]]
+        speed = len(rounds) * 2 * self.args.matches * self.args.length / 60 / max(1e-9, self.minutes - before)
+        text = f"  {self.name:8} {self.minutes:5.1f} min, {a['decisions'] / 1e6:5.2f}M decisions, {speed:,.0f} a second | goals a minute {mean(rounds, 'goals_a_minute'):.2f}, critic explains {mean(rounds, 'foresight'):.0%}"
+        if after:
+            text += f", away from the best bot {mean(after, 'away'):.3f}, unsure {mean(after, 'unsure'):.2f}, moved {mean(after, 'moved'):.4f} at rate {mean(after, 'rate'):.1e}"
+        else:
+            text += ", the bot itself waits until the critic has learned"
+        print(text + (f", foreseeing error {mean(rounds, 'ahead'):.3f}" if self.practice.weight else ""), flush=True)
 
     def save(self):
         practice = self.practice
@@ -213,7 +220,6 @@ def main():
             continue
         order = trainees if turn % 2 else trainees[::-1]
         for t in order:
-            t.before = t.minutes
             t.train(until)
         if turn == turns:
             matches(until, args.games)

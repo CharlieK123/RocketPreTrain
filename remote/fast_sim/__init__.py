@@ -54,6 +54,8 @@ def build(jobs=None):
         with tarfile.open(work / "source.tar.gz") as tar:
             tar.extractall(work / "unpacked", filter="data")
         (work / "unpacked" / f"RocketSim-{VERSION}").rename(source)
+    # Windows doesn't tell this file from the C++ header <version>, and it lies in a folder that is searched for headers.
+    (source / "libsrc/bullet3-3.24/VERSION").unlink(missing_ok=True)
     parts = sorted(p for d in ("src", "libsrc") for p in (source / d).rglob("*.cpp")) + [HERE / "rlenv.cpp"]
     target = ["-target", "x86_64-windows-gnu"] if os.name == "nt" else []
     # Every processor since 2013 has AVX2. -march=native would fail on one that zig doesn't know.

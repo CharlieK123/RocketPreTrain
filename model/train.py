@@ -4,11 +4,22 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from loader import _publish, build_obs_loader
+from loader import OBJ_LENGTHS, _publish, build_obs_loader
 from model.modules import SplitFFN
 from model.muon import Muon
 
 PULL = .01  # what a SplitFFN pays for an own part as large as the shared one, next to the loss of about 3
+
+
+class Through(torch.nn.Module):
+    """A network to record as a CUDA graph. The network itself stays as it is, for batches of another size."""
+
+    def __init__(self, net):
+        super().__init__()
+        self.net = net
+
+    def forward(self, *objects):
+        return self.net(*objects)
 
 
 def Optimise(
@@ -28,7 +39,9 @@ def Optimise(
     rate=None,
     muon=False,
     about=None,
-    hold=False
+    hold=False,
+    record=False,
+    one_go=False
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -53,6 +66,12 @@ def Optimise(
     hold: for a short training that teaches a finished bot something new. In rows with batch.held the bot learns the odds
     that it had before this training, not the move of the row. That keeps the rest of its play as it was. Every batch
     needs heat, held and weight.
+
+    Three ways to go faster that change nothing but rounding. How much each wins depends on the card (remote/faster.py):
+    compile_model: True or "reduce-overhead", for torch.compile. It needs triton, which PyTorch for Windows doesn't bring.
+    record: the network's way there and back as two CUDA graphs, which the processor starts with one call each.
+    one_go: Muon turns the matrices of all shapes together.
+    Batches of another size than minibatch_size go through the plain network.
     """
     if hold and go_on:
         raise ValueError("hold is for a new training, not for one that goes on")
@@ -75,10 +94,17 @@ def Optimise(
 
     use_bf16 = using_cuda and torch.cuda.is_bf16_supported()
 
+    split = [part for part in model.modules() if isinstance(part, SplitFFN)]
+    if record and (compile_model or split):
+        raise ValueError("record goes neither with compile_model nor with a network that has a SplitFFN")
+    fast = model
     if compile_model:
-        model.compile(mode="default")
+        fast = torch.compile(model, mode=compile_model if isinstance(compile_model, str) else "default")
+    if record:
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16, cache_enabled=False):
+            fast = torch.cuda.make_graphed_callables(Through(model), tuple(torch.zeros(minibatch_size, n, device=device) for n in OBJ_LENGTHS))
 
-    optim = Muon(model.parameters(), lr=lr) if muon else torch.optim.AdamW(
+    optim = Muon(model.parameters(), lr=lr, one_go=one_go) if muon else torch.optim.AdamW(
         model.parameters(),
         lr=lr,
         eps=1e-5,
@@ -89,6 +115,7 @@ def Optimise(
     print(
         f"BF16: {use_bf16} | "
         f"Compiled: {compile_model} | "
+        + "Recorded | " * bool(record)
         + ("Muon" if muon else f"Fused AdamW: {using_cuda}")
     )
 
@@ -97,7 +124,6 @@ def Optimise(
         from model.mirror import Mirror
         in_mirror = Mirror(load_action_table(), PAD_XY, device)
 
-    split = [part for part in model.modules() if isinstance(part, SplitFFN)]
     weights = list(model.parameters())
     mean, updates, rows = [w.detach().clone() for w in weights] if average else [], 0, 0
 
@@ -151,7 +177,12 @@ def Optimise(
                 dtype=torch.bfloat16,
                 enabled=use_bf16
             ):
-                logits = model(*objects)
+                if len(targets) == minibatch_size:
+                    if compile_model == "reduce-overhead":
+                        torch.compiler.cudagraph_mark_step_begin()
+                    logits = fast(*objects)
+                else:
+                    logits = model(*objects)
 
             # FP32 soft cross-entropy
             heat = getattr(batch, "heat", None)

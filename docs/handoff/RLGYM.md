@@ -57,3 +57,11 @@ Charlie played the big run bot (`checkpoint_v4_all-improvements-with-Nexto-plain
 So nothing here asks for a delay or other physics in PPO's simulator. Jumps, flips and touches in the real game haven't been compared.
 
 Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, PPO itself.
+
+## Many matches at once, and the first PPO job (29 Dec 2026)
+
+- `remote/many_matches.py`: hundreds of arenas of the RocketSim 2.2.1 package, moved with one call (`Arena.multi_step`, all processor cores), all rows worked out together by the same `ObservationBuilder`. Nothing has to be compiled. Beside `nexto_bc.Match` from the same kick-offs with the same moves: 24,580 rows, largest difference of any input 9e-6, with touches, pads, demolitions and goals (`remote/test_many_matches.py`, on Linux). About 70,000 rows a second with all inputs on 4 lab cores.
+- `remote/fast_sim` (C++, for the lab) is built from RocketSim 2.1.1, the newest source release on PyPI. Its inputs are the same to 1e-7, its driving isn't: boost accelerates by 1,060 uu/s² on the ground instead of 991.7, and after 15 decisions of random moves a car is 2.4 units off (median, at most 10.8). Compare bots only within one of the two.
+- RLGym's engine uses 33.3 boost a second and RocketSim itself 33.33. Whoever drives an arena without RLGym has to set that, or the inputs drift.
+- `get_gym_state` turns a demolished car a little, `Car.get_state` doesn't. A pad that is taken again within the 8 ticks in which it came back only shows in its timer.
+- `remote/ppo_test.py`: three copies of the best bot learn by PPO against themselves for equally long: normal, prepared with the critic's task, prepared with latents as well (`model/foresee.py`). Goals only, a KL tether to the best bot, the boost plan drawn on the device, a step size that follows the change per round. Its docstring says the rest.

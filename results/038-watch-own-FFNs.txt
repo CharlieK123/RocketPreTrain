@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 6cd82f3ebc4efcc28b8a0e55b873822f44358faa
-seconds: 603
+seconds: 778
 
 
 ##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch
@@ -123,3 +123,28 @@ FLICK by blue   Blue 2 - 3 Orange  (1:40 left)
 FLICK by blue   Blue 2 - 3 Orange  (1:32 left)
 GOAL   Blue 3 - 3 Orange  (1:29 left)
 FLICK by blue   Blue 3 - 3 Orange  (1:22 left)
+FLICK by blue   Blue 3 - 3 Orange  (1:05 left)
+FLICK by blue   Blue 3 - 3 Orange  (0:46 left)
+FLICK by blue   Blue 3 - 3 Orange  (0:39 left)
+GOAL   Blue 4 - 3 Orange  (0:32 left)
+FLICK by blue   Blue 4 - 3 Orange  (0:22 left)
+FLICK by orange   Blue 4 - 3 Orange  (0:16 left)
+FLICK by orange   Blue 4 - 3 Orange  (0:10 left)
+FLICK by blue   Blue 4 - 3 Orange  (0:02 left)
+FINAL  Blue 4 - 3 Orange  (0:00 left)
+
+=== Watch another match
+   1  big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5 (blue) vs the real Nexto (orange)
+   2  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   3  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   4  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+   5  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+   6  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+   7  today's V4 (blue) vs today's V4 (orange)
+   8  today's V4 (blue) vs old V4 (orange)
+   9  today's V4 (blue) vs Nexto bot (orange)
+  10  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 10g, to make bots without such a word always play their most likely move.
+Press Enter for match 2, or type another number and press Enter, or q to finish: 
+
+##### All jobs are done.

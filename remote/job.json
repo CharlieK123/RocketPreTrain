@@ -1,8 +1,7 @@
 {
-  "id": "040-play-best-bot",
-  "about": "Play against our new best bot yourself, the one with separate FFNs, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
-  "repeat": true,
+  "id": "041-faster",
+  "about": "Speed test of the network on your graphics card, about 10 to 15 minutes. It ends by itself and keeps nothing. Please close Rocket League and other games meanwhile",
   "command": [
-    "remote/rocket_league.py"
+    "remote/faster.py"
   ]
 }

@@ -11,7 +11,7 @@ usual network and for the one with an FFN for each entity:
   both                torch.compile, and its kernels recorded as CUDA graphs
 
 All start from the same weights and learn the same rows in the same order. So the loss after 60 steps has to be the same, but
-for rounding. If it isn't, that way is no good, however fast.
+for rounding. If it isn't, that way is no good, however fast. The last two come at the very end.
 
 Then networks with 2, 3, 4, 6 and 8 blocks: how many moves a second they play, as they are and recorded as a CUDA graph, and
 how many they learn. PPO plays with 64 to a few thousand cars at once.
@@ -100,7 +100,7 @@ def main():
     args = p.parse_args()
 
     missing = ""
-    if any(WAYS[way].get("compile_model") for way in args.ways):
+    if any(WAYS[way].get("compile_model") for way in args.ways):  # now, because PyTorch looks for triton when it's imported
         try:
             missing = bring_triton()
         except Exception as error:
@@ -172,27 +172,29 @@ def main():
         found["memory"] = torch.cuda.max_memory_reserved() / 1e9 if cuda else 0
         return found
 
-    best = {}
-    for name, kind in NETWORKS.items():
-        C.stage(f"Learning, {name}, {sum(w.numel() for w in network(kind).parameters()) / 1e6:.1f}M weights, batches of {batch:,}")
-        print(f"{'':18}{'rows a second':>15}{'':>9}{'loss after':>12}{'memory':>10}{'ready after':>13}{'a big run takes':>17}", flush=True)
-        usual = None
-        for way in args.ways:
-            told = WAYS[way]
-            if missing and told.get("compile_model"):
-                continue
-            try:
-                found = learn(kind, args.seconds, **told)
-            except Exception:
-                traceback.print_exc()
-                print(f"{way:18}  doesn't run here", flush=True)
-                continue
-            usual = usual or found
-            right = abs(found["loss"] - usual["loss"]) < SAME
-            print(f"{way:18}{batch / found['step']:>15,.0f}{f'x {usual['step'] / found['step']:.2f}':>9}{found['loss']:>12.4f}{found['memory']:>7.1f} GB"
-                  f"{found['ready']:>9.1f} min{LONG / batch * found['step'] / 3600:>13.1f} h" + ("" if right else "   ANOTHER LOSS, so this way is no good"), flush=True)
-            if right and (name not in best or found["step"] < best[name][1]["step"]):
-                best[name] = way, found
+    usual, best = {}, {}
+
+    def compare(ways):
+        """A table for each network: how fast it learns in each of these ways."""
+        for name, kind in NETWORKS.items():
+            C.stage(f"Learning, {name}, {sum(w.numel() for w in network(kind).parameters()) / 1e6:.1f}M weights, batches of {batch:,}")
+            print(f"{'':18}{'rows a second':>15}{'':>9}{'loss after':>12}{'memory':>10}{'ready after':>13}{'a big run takes':>17}", flush=True)
+            for way in ways:
+                try:
+                    found = learn(kind, args.seconds, **WAYS[way])
+                except Exception:
+                    traceback.print_exc()
+                    print(f"{way:18}  doesn't run here", flush=True)
+                    continue
+                first = usual.setdefault(name, found)
+                right = abs(found["loss"] - first["loss"]) < SAME
+                print(f"{way:18}{batch / found['step']:>15,.0f}{f'x {first['step'] / found['step']:.2f}':>9}{found['loss']:>12.4f}{found['memory']:>7.1f} GB"
+                      f"{found['ready']:>9.1f} min{LONG / batch * found['step'] / 3600:>13.1f} h" + ("" if right else "   ANOTHER LOSS, so this way is no good"), flush=True)
+                if right and (name not in best or found["step"] < best[name][1]["step"]):
+                    best[name] = way, found
+
+    compiled = [way for way in args.ways if WAYS[way].get("compile_model")]
+    compare([way for way in args.ways if way not in compiled])
 
     def play(net, cars, record):
         """A function that picks a move for so many cars, from their rows to numbers in the processor's memory."""
@@ -252,6 +254,9 @@ def main():
             print(where_to(network({"ffn": "own"}), same, Optimise), flush=True)
         except Exception:
             traceback.print_exc()
+
+    if compiled and not missing:  # last, because new kernels could end the whole process, and what is above would be lost
+        compare(compiled)
 
     C.stage("Summary")
     for name, (way, found) in best.items():

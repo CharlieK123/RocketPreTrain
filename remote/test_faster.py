@@ -1,12 +1,13 @@
 """The ways to go faster that remote/faster.py measures. CUDA graphs and torch.compile's kernels need a graphics card and aren't run here."""
 import collections
+import contextlib
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import torch
-from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.utils._python_dispatch import TorchDispatchMode
 from torch.utils._pytree import tree_leaves
 
@@ -36,13 +37,15 @@ class Copies(TorchDispatchMode):
 
 class TestFaster(unittest.TestCase):
     def test_nothing_from_the_processor(self):
-        with FakeTensorMode():  # tensors without numbers, so it needs no graphics card
-            objects = [torch.zeros(4, n, device="cuda") for n in OBJ_LENGTHS]
+        # Tensors without numbers stand in for the card's. PyTorch for Windows from PyPI can't even pretend to have one of those,
+        # and autocast doesn't know them
+        with mock.patch("torch.autocast", lambda *_, **__: contextlib.nullcontext()):
+            objects = [torch.zeros(4, n, device="meta") for n in OBJ_LENGTHS]
             for kind in {}, {"ffn": "own"}, {"ffn": "own", "blocks": 2}:
-                with torch.device("cuda"):
-                    net = Model(sight=True, fine=True, **kind)
+                net = Model(sight=True, fine=True, **kind).to("meta")
                 net(*objects)  # the constants of model/sight.py get there once
-                with Copies() as copies:
+                fresh = AssertionError("A pass makes a tensor of numbers from the processor")
+                with Copies() as copies, mock.patch("torch.tensor", side_effect=fresh), mock.patch("torch.Tensor.new_tensor", side_effect=fresh):
                     self.assertEqual(net(*objects).shape, (4, 279))
                 self.assertFalse(copies.seen, kind)
 

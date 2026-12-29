@@ -64,7 +64,7 @@ Exact Nexto uses same optimiser defaults, raw logits and hard CE, validation aft
 | `compile_model=True` | 34,427 | 27,283 |
 | `compile_model="reduce-overhead"`, compiled and recorded | 35,317 | 27,900 |
 
-So all_improvements.py trains with the last one: 7.6 instead of 9.8 hours for a big run with own networks (estimate from the rows a second). PyTorch for Windows lacks triton for it, `faster.bring_triton` fetches it from PyPI into the folder for temporary files. If anything about it fails, the training goes on without it.
+So all_improvements.py trains with the last one: 7.6 instead of 9.8 hours for a big run with own networks (estimate from the rows a second). PyTorch for Windows lacks triton for it, `faster.bring_triton` fetches it from PyPI into the folder for temporary files. If anything about it fails, the training goes on without it. Each part of a long training compiles a network anew. Whether the card's memory goes back down in between hasn't been seen on the PC yet, so the short training test compiles three in a row and prints the memory after each, every part prints it too, and once it's 1 GB above the first one the rest isn't compiled.
 
 What each block costs, own networks, in moves a second. Learning isn't compiled here, "recorded" is a CUDA graph:
 
@@ -77,6 +77,8 @@ What each block costs, own networks, in moves a second. Learning isn't compiled 
 | 8 | 23.9M | 21,469 | 6,204 | 22,811 | 89,394 | 104,728 |
 
 The usual network with 8 blocks learns 26,026 and plays 6,650, 35,792, 100,223 and 114,552. So fewer blocks win more speed than any of the kernels, and PPO should play through a recorded network. How well fewer blocks play is being tested in the lab.
+
+**Attention of its own for each entity (29 Dec 2026).** `Model(attention="own")` gives each entity queries, keys, values and an output layer of its own (`EntityAttention`), next to `ffn="own"`. Weights of the full size with sight: 7,112,731 with everything shared, 15,534,107 with own attention, 23,930,907 with own feed-forward networks, 32,352,283 with both. The sums per row stay the same. It hasn't been trained on the PC, and its speed there isn't measured.
 
 Minimum achievable soft CE is target entropy H(q), since CE=H(q)+KL(q||p); sample of 101,660 normalised V4 targets gave H=1.0536 nats. At CE3.0, KL≈1.9464 on a comparable distribution. This is not a top16 overlap percentage nor a mechanical performance metric. For exact hard labels theoretical minimum 0 (but ambiguous/noisy student inputs may imply nonzero Bayes loss). Don't compare CE directly across action tables or target entropy.
 

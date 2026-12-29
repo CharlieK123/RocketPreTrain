@@ -34,6 +34,16 @@ def broken(*_, **__):
 A.compiled, torch.compile = lambda args: "reduce-overhead", broken
 A.main()
 """ % str(REPO / "remote")
+GROWS = """
+import itertools, sys
+sys.path.insert(0, %r)
+import torch
+import all_improvements as A
+
+taken = itertools.count(20, 4)
+A.compiled, A.in_use, torch.compile = lambda args: "default", lambda: next(taken) / 10, lambda model, **_: model
+A.main()
+""" % str(REPO / "remote")
 
 
 class TestLessons(unittest.TestCase):
@@ -435,7 +445,11 @@ class TestAllImprovements(unittest.TestCase):
 
             self.assertIn("rows that the Nexto bot learned from are missing", pc.run("--nexto", code=1))
             collect_nexto(pc.root / "data", 300)
+            usual, pc.command = pc.command, [sys.executable, "-c", GROWS, *pc.command[2:]]
             out = pc.run("--nexto")  # a change on trial leaves the bot without it alone, and meets it
+            pc.command = usual
+            self.assertIn("after each of three: 2.0, 2.4, 2.8 GB", out)
+            self.assertIn("quarters of the training", out.split("stay in the graphics card's memory, 3.2 GB by now")[1])  # it goes on after the first of them
             self.assertRegex(out, r"600 rows of Nexto's own play, 512 in every batch of 2,048. It sees each about 6\.8 times")
             self.assertRegex(out, r"On Nexto's play in matches that it hasn't seen: loss \d\.\d+")
             self.assertIn("4 of 4 quarters", out)

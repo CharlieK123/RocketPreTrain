@@ -157,6 +157,8 @@ jobs:
           python-version: "3.12"
       - run: pip install torch==2.11.0 "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1  # the PC's PyTorch
       - run: python remote/test_faster.py
+      - if: "!cancelled()"
+        run: python remote/test_entity.py
   decision:
     runs-on: windows-latest
     timeout-minutes: 20

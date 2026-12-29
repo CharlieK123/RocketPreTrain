@@ -244,8 +244,9 @@ def main():
     for turn in range(1, turns + 1):
         until = args.minutes * turn / turns
         if all(t.minutes >= until for t in trainees) and turn < turns:
-            if turn * args.turn % args.check < args.turn / 2 and any(v["minute"] == until for v in played.values()):
-                matches(until, args.games // 2)  # those that were played already
+            still = all(t.minutes < args.minutes * (turn + 1) / turns for t in trainees)  # closed before these matches, and not trained on since
+            if until % args.check < args.turn / 2 and (still or any(v["minute"] == until for v in played.values())):
+                matches(until, args.games // 2)
             continue
         order = trainees if turn % 2 else trainees[::-1]
         for t in order:
@@ -257,10 +258,15 @@ def main():
 
     stage("How it ended")
     for t in trainees:
-        out = home / f"checkpoint_ppo-test-{args.seed}-{t.name}.pt"
+        out = home / f"checkpoint_ppo-test-{args.seed}-{t.name}_{args.minutes:g}.pt"
         net = {k: v.cpu() for k, v in t.bot().net.state_dict().items()}
-        torch.save({"model": net, "average": net, **more}, out.with_suffix(".part"))
-        out.with_suffix(".part").replace(out)
+        if out.exists():  # never overwritten
+            old = torch.load(out, map_location="cpu", weights_only=True)["average"]
+            if any(not torch.equal(v, old[k]) for k, v in net.items()):
+                stop(f"{out.name} is there already and holds another bot. Another --seed starts a new pair.")
+        else:
+            torch.save({"model": net, "average": net, **more}, out.with_suffix(".part"))
+            out.with_suffix(".part").replace(out)
         print(f"{t.name}: {t.practice.done / 1e6:.1f}M decisions in {t.minutes:.0f} minutes. The bot is in {out.name}")
     for v in played.values():
         print(f"  after {v['minute']:g} min: {v['names'][0]} against {v['names'][1]} {v['won']}-{v['drew']}-{v['lost']}, {v['ahead']:+.2f} ({v['error']:.2f})")

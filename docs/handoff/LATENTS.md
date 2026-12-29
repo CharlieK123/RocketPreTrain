@@ -89,6 +89,8 @@ Every kind of looking ahead in BC beats normal BC after PPO, in every pair playe
 
 So V is probably somewhat behind L, not level as the two pairs above said. Z, W and F can't be told apart from L. Foreseeing plain positions is clearly worse.
 
+**How far ahead** (latents, two bots each, against the five L bots in the same way; L itself draws 0.27, 0.53 or 1 s): 0.27 s alone -0.10 (0.31), 1 s alone -0.23 (0.43), 0.27 to 2 s -0.31 (0.45). After BC alone all three are level with L (-0.01, -0.03 and -0.09, error 0.10). So no horizon is shown to be better, and two bots each only show differences above about 0.8. 0.53 s alone wasn't tested.
+
 ## Do the 1-second version (L) and the high-level one (F) teach the same thing? (Charlie's question)
 For the high-level side yes, and L also teaches details that F doesn't. The yardstick is always two bots of the same kind with other seeds.
 

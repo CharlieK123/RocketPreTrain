@@ -1,0 +1,236 @@
+"""Does foreseeing latents help PPO? Two copies of the best bot play against themselves for equally long, one of them also learns to foresee.
+
+Both start as the best bot (24M weights, feed-forward networks of its own for each entity) and learn in the same way: a goal is worth 1 to
+one side and -1 to the other, nothing else counts, and it costs something to move away from the best bot (KL), so that they still play like
+people. Both take steps that change them about equally much. The only difference:
+
+  normal     PPO
+  latents    PPO, and from what it thinks now it has to predict what it will think 1 to 15 decisions later, told what both cars press until
+             then (model/foresee.py, after La-JEPA). In play that part isn't used
+  inputs     only with --bots: the same predictor, but for the plain numbers of the later moment. If latents help and this helps as much, then
+             it isn't the latents
+
+What counts is who wins after the same TIME of training, because the predictor costs time too. They take turns of a few minutes, so
+they're level whenever the window is closed. A double-click goes on where it was, at most one turn further back, and plays no match twice.
+Every quarter of an hour each plays the best bot and the other one. Matches are 5 minutes, by the networks alone at temperature 0.5, in
+the simulator that all scores come from, hundreds at once (many_matches.py). It ends by itself.
+
+One training each. So a small lead can be the luck of one training: --seed 1 trains another pair. Nothing is deleted but its own half-trained
+states once they are finished.
+"""
+import argparse
+import json
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+
+import numpy as np
+import torch
+
+import errand
+import foresee_ppo as P
+from bc_loader import load_action_table
+from many_matches import Matches
+from model.foresee import Agent
+
+BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
+BOTS = {"normal": "", "latents": "latents", "inputs": "inputs"}  # what each foresees
+ROOM = 6e9  # bytes of the disk that have to be free. It needs about 2 GB
+SETTINGS = dict(lr=1e-4, epochs=2, size=4096, tether=.03, target=.01, critic_first=8, weight=1.)
+
+
+def stage(text):
+    print(f"\n=== {text}", flush=True)
+
+
+def stop(text):
+    sys.exit(f"STOPPED: {text}")
+
+
+def first_bot(path):
+    """The bot that all start as: how to build an Agent like it, its weights, the network that draws its full tanks, and all else that its file says."""
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    weights = saved.get("average") or saved["model"]
+    about = dict(width=weights["transformer.policy.fc1.weight"].shape[1], blocks=1 + max(int(m[1]) for m in map(re.compile(r"transformer\.blocks\.(\d+)\.").match, weights) if m), ffn="own")
+    tanks = None
+    if saved.get("tanks"):
+        tanks = errand.ErrandNet()
+        tanks.load_state_dict(saved["tanks"])
+        tanks.requires_grad_(False)
+    return about, weights, tanks, {name: saved[name] for name in ("tanks", "shards") if name in saved}
+
+
+def new_agent(about, weights, foresee, seed):
+    torch.manual_seed(seed)
+    agent = Agent(foresee=foresee, **about)
+    agent.net.load_state_dict(weights)
+    return agent
+
+
+class Trainee:
+    """One bot in training, and its state on the disk."""
+
+    def __init__(self, name, args, about, weights, tanks, folder):
+        self.name, self.path, self.args = name, folder / f"{name}.pt", args
+        saved = torch.load(self.path, map_location="cpu", weights_only=True) if self.path.exists() else None
+        kind = BOTS[name]
+        self.practice = P.Practice(new_agent(about, weights, kind, args.seed), seed=args.seed + 1000 * (saved["ppo"]["round"] if saved else 0), matches=args.matches, length=args.length,
+                                   device=args.device, simulator=Matches, tanks=tanks, warm=True, **{**SETTINGS, "weight": SETTINGS["weight"] if kind else 0., "size": args.size})
+        self.log = []
+        if saved:
+            self.practice.agent.load_state_dict(saved["agent"])
+            self.practice.go_on(saved["ppo"])
+            self.log = saved["log"]
+
+    @property
+    def minutes(self):
+        return sum(self.practice.spent.values()) / 60
+
+    def train(self, until):
+        """Until it has trained for so many minutes, by its own clock."""
+        rounds = []
+        while self.minutes < until:
+            rounds.append(self.practice.learn())
+        if not rounds:
+            return
+        self.log.append(rounds[-1])
+        self.save()
+        a, n = rounds[-1], len(rounds)
+        mean = {key: sum(r[key] for r in rounds) / n for key in ("goals_a_minute", "foresight", "away", "ahead", "unsure", "moved", "rate")}
+        speed = n * 2 * self.args.matches * self.args.length / 60 / max(1e-9, self.minutes - getattr(self, "before", 0))
+        print(f"  {self.name:8} {self.minutes:5.1f} min, {a['decisions'] / 1e6:5.2f}M decisions, {speed:,.0f} a second | goals a minute {mean['goals_a_minute']:.2f}, critic explains {mean['foresight']:.0%}, "
+              f"away from the best bot {mean['away']:.3f}, unsure {mean['unsure']:.2f}, moved {mean['moved']:.4f} at rate {mean['rate']:.1e}" + (f", foreseeing error {mean['ahead']:.3f}" if self.practice.weight else ""), flush=True)
+
+    def save(self):
+        practice = self.practice
+        part = self.path.with_suffix(".part")
+        torch.save({"about": practice.agent.about, "agent": {k: v.cpu() for k, v in practice.agent.state_dict().items()}, "ppo": practice.state(start=False), "log": self.log}, part)
+        part.replace(self.path)
+
+    def bot(self):
+        return self.practice.agent
+
+
+def check_start(about, weights, tanks, device):
+    """The network with the new heads makes the moves that the bot's own file makes."""
+    from model.light import network_of
+    agent, net = new_agent(about, weights, "latents", 0).to(device).eval(), network_of(weights)
+    del net.transformer.blocks[about["blocks"]:]
+    net.load_state_dict(weights)
+    net.to(device).eval()
+    sim = Matches(32, 9, load_action_table(), match=True)
+    rng = np.random.default_rng(0)
+    for _ in range(40):
+        sim.step(rng.integers(279, size=(32, 2)))
+    x = P.hide(torch.from_numpy(sim.observe().reshape(-1, 234)).to(device))
+    with torch.no_grad():
+        off = float((agent(x) - net(*x.split(P.DIMS, 1))).abs().max())
+    if not off < 1e-2:
+        raise RuntimeError(f"the network isn't the one of the best bot: its odds are {off} off")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--start", type=Path, help="the bot that both start as, if not the best one")
+    p.add_argument("--bots", nargs="+", default=["normal", "latents"], choices=BOTS)
+    p.add_argument("--minutes", type=float, default=45, help="of training for each")
+    p.add_argument("--turn", type=float, default=5, help="minutes of training until it's the next one's turn")
+    p.add_argument("--check", type=float, default=15, help="minutes of training for each between matches")
+    p.add_argument("--matches", type=int, default=512, help="at once")
+    p.add_argument("--length", type=int, default=128, help="decisions of a car in a round")
+    p.add_argument("--size", type=int, default=SETTINGS["size"], help="rows of a step")
+    p.add_argument("--games", type=int, default=256, help="of a match at the end, half as many along the way")
+    p.add_argument("--steps", type=int, default=5 * P.MINUTE, help="shorter games, for testing only")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--device", default="cuda")
+    args = p.parse_args()
+
+    stage("Checks before anything is written")
+    if args.device == "cuda" and not torch.cuda.is_available():
+        stop("PyTorch cannot see the GPU.")
+    if args.start:
+        home = args.start.resolve().parent
+    else:
+        from retrain_v4 import find_data
+        home = find_data().parent
+    start = args.start or home / BEST
+    if not start.is_file():
+        stop(f"the best bot is missing ({start.name}).")
+    free = shutil.disk_usage(home).free
+    print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 2.", flush=True)
+    if free < ROOM:
+        stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
+    about, weights, tanks, more = first_bot(start)
+    check_start(about, weights, tanks, args.device)
+    folder = home / f"ppo-test-{args.seed}"
+    folder.mkdir(exist_ok=True)
+    settings = {**SETTINGS, "start": start.name, "matches": args.matches, "length": args.length, "size": args.size, "seed": args.seed}
+    note = folder / "settings.json"
+    if note.exists() and json.loads(note.read_text()) != settings:
+        stop(f"{folder.name} was begun with other settings. Another --seed starts a new one.")
+    note.write_text(json.dumps(settings, indent=1))
+    print(f"Both start as {start.name}: {sum(v.numel() for v in weights.values()) / 1e6:.1f}M weights, {'told of the next full tank as in its training' if tanks else 'not told of full tanks'}.\n{json.dumps(settings)}", flush=True)
+    book = folder / "matches.json"
+    played = json.loads(book.read_text()) if book.exists() else {}
+    first = new_agent(about, weights, "", 0)
+    trainees = [Trainee(name, args, about, weights, tanks, folder) for name in args.bots]
+    left = sum(max(0, args.minutes - t.minutes) for t in trainees)
+    print(f"{' and '.join(args.bots)}: {args.minutes:.0f} minutes of training each, {left:.0f} are still to do. With the matches it ends after about {left * 1.03 + 2.5 * len(args.bots) * args.minutes / args.check + 3:.0f} minutes.\n"
+          "Close this window whenever you like. The next double-click goes on, at most one turn further back.", flush=True)
+
+    def match(a, b, minute, games):
+        """Goals of a against b after so many minutes of training. a and b: numbers of trainees, or None for the best bot."""
+        names = [args.bots[k] if k is not None else "best bot" for k in (a, b)]
+        key = f"{names[0]} | {names[1]} | {minute:g} | {games} | {args.steps}"
+        if key not in played:
+            bots = [trainees[k].bot() if k is not None else first for k in (a, b)]
+            began = time.perf_counter()
+            goals = P.duel(*bots, games, seed=round(minute) + 1000 * args.seed, device=args.device, steps=args.steps, simulator=Matches, tanks=(tanks, tanks))
+            played[key] = {**P.result(goals), "minute": minute, "names": names, "seconds": round(time.perf_counter() - began)}
+            book.write_text(json.dumps(played, indent=1))
+        r = played[key]
+        return f"  {names[0]:8} against {names[1]:9} {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f})"
+
+    def matches(minute, games):
+        stage(f"Matches after {minute:g} minutes of training each, {games} games of 5 minutes")
+        for k in range(len(trainees)):
+            print(match(k, None, minute, games), flush=True)
+        for k in range(1, len(trainees)):
+            print(match(k, 0, minute, games), flush=True)
+
+    stage("Training")
+    turns = max(1, round(args.minutes / args.turn))
+    for turn in range(1, turns + 1):
+        until = args.minutes * turn / turns
+        if all(t.minutes >= until for t in trainees) and turn < turns:
+            if turn * args.turn % args.check < args.turn / 2 and any(v["minute"] == until for v in played.values()):
+                matches(until, args.games // 2)  # those that were played already
+            continue
+        order = trainees if turn % 2 else trainees[::-1]
+        for t in order:
+            t.before = t.minutes
+            t.train(until)
+        if turn == turns:
+            matches(until, args.games)
+        elif until % args.check < args.turn / 2:
+            matches(until, args.games // 2)
+
+    stage("How it ended")
+    for t in trainees:
+        out = home / f"checkpoint_ppo-test-{args.seed}-{t.name}.pt"
+        net = {k: v.cpu() for k, v in t.bot().net.state_dict().items()}
+        torch.save({"model": net, "average": net, **more}, out.with_suffix(".part"))
+        out.with_suffix(".part").replace(out)
+        print(f"{t.name}: {t.practice.done / 1e6:.1f}M decisions in {t.minutes:.0f} minutes. The bot is in {out.name}")
+    for v in played.values():
+        print(f"  after {v['minute']:g} min: {v['names'][0]} against {v['names'][1]} {v['won']}-{v['drew']}-{v['lost']}, {v['ahead']:+.2f} ({v['error']:.2f})")
+    print("One training each, so a lead of a few tenths of a goal can still be luck.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

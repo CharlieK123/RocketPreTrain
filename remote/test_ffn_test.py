@@ -206,20 +206,23 @@ class Job(unittest.TestCase):
 
             self.assertEqual(trained(), sorted(bot(kind.replace(" ", "-"), 1).name for kind in (shared, own, common)))
             self.assertEqual(end(out), ([(own, shared), (common, shared)], [shared, own, common]))
-            out = pc.run("--more", "--trial", "first3", "split")
-            split, first = "shared plus own FFNs", "3 shared blocks then own FFNs"
-            kinds = [kind.replace(" ", "-") for kind in (shared, own, common, low, wide, split, first)]
+            out = pc.run("--more", "--trial", "first3", "split", "--fitted")
+            split, first, small, big = "shared plus own FFNs", "3 shared blocks then own FFNs", "fitted with 4 blocks", "fitted with 8 blocks"
+            kinds = [kind.replace(" ", "-") for kind in (shared, own, common, low, wide, split, first, small, big)]
             self.assertEqual(trained(), sorted(bot(kind, 1).name for kind in kinds))
             saved = [torch.load(bot(kind, 1), weights_only=True) for kind in kinds]
             self.assertEqual({int(s["optimizer"]["state"][0]["step"]) for s in saved}, {8})
-            self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved], [256, 256, 256, 256, 448, 256, 256])
-            self.assertEqual(end(out), ([(own, shared), (common, shared), (common, own), (low, shared), (low, own), (wide, shared), (wide, own), (first, own), (split, first), (split, own)], [shared, own, common, low, wide, split, first]))
+            self.assertEqual([len(s["average"]["encoder.ball_encoder.fc2.weight"]) for s in saved[:7]], [256, 256, 256, 256, 448, 256, 256])
+            self.assertEqual([len(network_of(s["average"]).blocks) for s in saved[7:]], [4, 8])
+            self.assertEqual(end(out), ([(own, shared), (common, shared), (common, own), (low, shared), (low, own), (wide, shared), (wide, own), (first, own), (split, first), (split, own),
+                                         (small, first), (small, split), (small, own), (big, first), (big, split), (big, small), (big, own)],
+                                        [shared, own, common, low, wide, split, first, small, big]))
             self.assertRegex(out, rf"{re.escape(split)} 1: The own part next to the shared one: own car \d+%, other car \d+%, ball \d+%, from \d+% to \d+% in the blocks")
 
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
             shutil.copy(bot("own-FFNs", 1), bot("own-FFNs", 1, 7))  # the window was closed before this one was deleted
-            out = pc.run("--more", "--trial", "first3", "split")  # nothing is left to do
+            out = pc.run("--more", "--trial", "first3", "split", "--fitted")  # nothing is left to do
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)
             self.assertEqual(pc.files(), after)

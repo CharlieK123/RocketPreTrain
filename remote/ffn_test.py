@@ -17,7 +17,9 @@ no play comes twice. After each round every bot foresees the same unseen games, 
 plays the shared one by the network alone, which is what counts. It ends after the first three, about two hours. --more goes
 on with the last two, and --rounds 2 does all of it again from other random weights and with other plays, because one
 training can be off by some tenths of a goal. --trial first3 split takes two more kinds, in which cars and ball share
-something in another way. The first plays own FFNs, the second that one and own FFNs.
+something in another way. The first plays own FFNs, the second that one and own FFNs. --fitted does the same with the
+network of model/entity.py, in which attention, inputs and the last block are fitted to the game too: with 4 blocks,
+17.2M weights, and with 8, 36.0M.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
@@ -35,8 +37,9 @@ from every_play import Plays
 from prepare_shards import FOLDER
 
 SHARED, OWN, COMMON, LOW, WIDE = "shared FFN", "own FFNs", "own and common", "shared FFN and low rank", "shared FFN 448 wide"
+FITTED = {f"fitted with {blocks} blocks": {"fitted": blocks} for blocks in (4, 8)}
 KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448},
-         **{name: {"ffn": kind} for kind, name in A.FFNS.items() if kind not in ("shared", "own", "bodies", "corrected")}}  # what main.Model is told
+         **{name: {"ffn": kind} for kind, name in A.FFNS.items() if kind not in ("shared", "own", "bodies", "corrected")}, **FITTED}  # what network of model/entity.py is told
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot. It leaves a checkpoint after each piece
@@ -49,6 +52,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--more", action="store_true", help="Also the one with a low rank for each entity and the wide one")
     p.add_argument("--trial", choices=[kind for kind, name in A.FFNS.items() if name in KINDS and name != OWN], nargs="+", default=[], help="Also these (ffn_of in model/modules.py), each against those before it and own FFNs")
+    p.add_argument("--fitted", action="store_true", help="Also the network of model/entity.py, against own FFNs")
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--steps", type=int, default=STEPS, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
@@ -59,7 +63,7 @@ def main():
 
     import torch
     import compare_bots
-    from main import Model
+    from model.entity import network
     from model.train import Optimise
     from retrain_v4 import find_data
     from same_training import falling
@@ -93,7 +97,7 @@ def main():
 
     def train(kind, turn, epochs, batches, to, go_on=None, log_every=1000):
         torch.manual_seed(66 + turn)
-        model = Model(sight=True, fine=True, **KINDS[kind]).scale_to(usual)
+        model = network(**KINDS[kind]).scale_to(usual)
         Optimise(epochs=epochs, minibatch_size=A.BATCH, shards=batches, model=model, device=args.device, log_every=log_every, checkpoint_prefix=str(to),
                  label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(seen), about=about)
 
@@ -105,7 +109,7 @@ def main():
     known = json.loads(notes.read_text()) if notes.exists() else {"rows a second": {}, "losses": {}}
     speed, losses = known["rows a second"], known["losses"]
     turns = TURNS + MORE * args.more
-    trials = [A.FFNS[kind] for kind in args.trial]
+    trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
         C.stage(f"Short training test: {kind}")

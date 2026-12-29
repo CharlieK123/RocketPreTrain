@@ -123,6 +123,12 @@ class Block(nn.Module):
         return x + self.down(F.gelu(self.up(self.norm2(x))))
 
 
+def network(fitted=0, **kind):
+    """The one here with so many blocks, as remote/ffn_test.py and remote/faster.py try it, or main.Model of this kind."""
+    from main import Model
+    return EntityModel(blocks=fitted, pads=True) if fitted else Model(sight=True, fine=True, **kind)
+
+
 class EntityModel(nn.Module):
     def __init__(self, action_space=279, width=256, blocks=4, pads=False):
         """width: numbers per token. A head of attention has 64 of them. blocks: with the last one, that only works on the own car.

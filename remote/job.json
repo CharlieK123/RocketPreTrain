@@ -1,10 +1,10 @@
 {
-  "id": "039-final-matches",
-  "about": "The scored games of the finished big run bot with separate FFNs, 256 each, with no viewer: first against the real Nexto, then against the big run bot, then against the current best. After that Nexto once more with two other ways of picking moves. Nothing opens, it only prints. You can close it at any time, finished matches are kept",
+  "id": "037-top-moves-and-count",
+  "about": "Three short checks, about five minutes. How often the move that was played is among the bot's top 3, 5 and 16. The scores of the new bot against the real Nexto once more. How many games Backblaze has: for that one it asks for both Backblaze keys, please paste them into this window",
   "command": [
     "remote/in_turn.py",
+    "remote/top_moves.py",
     "remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all",
-    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 6",
-    "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain-own-FFNs --all"
+    "remote/count_games.py"
   ]
 }

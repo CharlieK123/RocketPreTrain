@@ -1,14 +1,36 @@
-# Current state — 2026-12-28
+# Current state — 2026-12-29
 
 **Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
 
 ## Primary project goal
 The model is a policy initialisation for a later custom PPO/self-play system, not an end-to-end imitation-only product. User wants convincing car mechanics and gameplay first, and is willing to sacrifice meaningless top-1 accuracy gains. Eventually compare PPO learning rate from BC vs random initialisation, using compatible simulator observations. 1v1 only at present.
 
-## Feed-forward networks per entity (jobs 033 and 035, 28 Dec 2026)
-After 39M rows a network with an own feed-forward network for each entity (23.9M weights) beats the usual one (7.1M) by 0.32 (0.20) goals a game, 117-38-101, and foresees unseen games better, at 85% of its training speed. With a quarter shared by cars and ball side by side it's +0.19 (0.19). One training each, so likely but not certain (EXPERIMENTS.md). Then two networks in which cars and ball share their common physics in another way, the same 39M rows (job 035): one full shared network plus small own ones (`--ffn split`) beats three shared blocks followed by five with own ones (`--ffn first3`) by 0.64 (0.18), 132-29-95, and is level with own ones everywhere, 117-30-109, +0.05 (0.19). `first3` against own ones: 103-41-112, -0.15 (0.18). Next is the big run with one of them, which waits for Charlie's choice, `split` is recommended (ROADMAP.md, item 5). The big run bot below is still the best bot.
+## Latest result: the big run with separate feed-forward networks (29 Dec 2026)
+Jobs `036-big-run-own` (code `d8321ad`, from quarter 17 on `3d5057e`) and `036-big-run-own-scores`, logs in `results/` on `claude/pc-results` (scores in commit `18adb32`). `remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own`: the shards, plays, order, steps and recipe of the big run below, but every entity has a feed-forward network of its own (23.9M weights instead of 7.1M). 760M rows in 10.6 hours, matches after the passes included, in two sittings. Bot "big run bot own FFNs", `checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt`, the other passes are `_4`, `_8`, `_12` and `_16`. One training. 256 games a match, network alone at temperature 0.5.
 
-## Latest result: the big run, 109 shards (27 Dec 2026)
+| Bot with own FFNs | Against | Won-drawn-lost | Goals per game (SE) |
+|---|---|---|---|
+| after pass 1 (152M rows) | big run bot after pass 1 | 127-35-94 | +0.52 (0.19) |
+| after pass 2 (304M) | big run bot after pass 2 | 143-22-91 | +0.76 (0.19) |
+| after pass 3 (456M) | big run bot after pass 3 | 129-36-91 | +0.66 (0.20) |
+| after pass 4 (608M) | big run bot after pass 4 | 114-30-112 | -0.01 (0.21) |
+| finished (760M) | the finished big run bot | 128-36-92 | **+0.60 (0.20)** |
+| finished | the ten-shard bot with Nexto's rows (39M) | 211-17-28 | **+3.27 (0.19)** |
+| finished | the real Nexto | 73-29-154 | **-1.43** (no SE in the log yet) |
+| finished, at temperature 0.3 | the real Nexto | 52-35-169 | worse, as with the big run bot |
+
+- **It is the best bot now**, by a small step: 0.60 goals a game over the big run bot, about as much as the 0.32 (0.20) after 39M rows in job 033 promised. Four of the five matches say the same, the one after pass 4 was level. It's one training of each kind, and a match's standard error doesn't hold how much two trainings of the same kind differ.
+- **Charlie's eye** (29 Dec): after one match of the save of quarter 19 "the improvement tbh is not noticable", later, of the finished bot against the finished big run bot, "clearly a step up". The match against the real Nexto was "awesome".
+- **Loss on unseen games** is lower than the big run bot's (in brackets) and fell to the end: people 3.0736 (3.0993), Nexto's play 2.1951 (2.2356). The person's move is the likeliest in 30.5% of the rows. On Nexto's play it rose at quarters 15 and 16, from 2.2177 to 2.2304, and fell again as the learning rate fell. So the larger network learned nothing by heart that shows.
+- **Against the real Nexto** it scores 4.15 and concedes 5.58 a game. The big run bot scored 4.14 and conceded 5.97, so what it gained is in defence, if it isn't chance: the two results differ by 0.40, and the error of such a difference is about 0.28. Within 6 s of a kick-off it's ahead, 0.80 to 0.32. Nexto's touches bring the ball 650 towards the goal, the bot's 254, so the gap in open play has the same form as before.
+- **Style** hardly changed (match against the big run bot, that one's number second): shots 2.95 and 2.63 a minute, touches off the ground 50 and 52%, boost used 340 and 337 a minute (people 433 to 567), near the ball 15 and 14% of the time (6 to 12), at top speed 9 and 9% (12 to 22), how unlike the average person 1.25 and 1.23 (people among themselves 0.78). So it uses too little boost, is too slow and stays too close to the ball, just like the one before.
+- The match with both views against the real Nexto wasn't in the log when this was written.
+- In PPO it's 15% slower to train than the usual network (job 033).
+
+## Earlier result: feed-forward networks per entity (jobs 033 and 035, 28 Dec 2026)
+After 39M rows a network with an own feed-forward network for each entity (23.9M weights) beats the usual one (7.1M) by 0.32 (0.20) goals a game, 117-38-101, and foresees unseen games better, at 85% of its training speed. With a quarter shared by cars and ball side by side it's +0.19 (0.19). One training each, so likely but not certain (EXPERIMENTS.md). Then two networks in which cars and ball share their common physics in another way, the same 39M rows (job 035): one full shared network plus small own ones (`--ffn split`) beats three shared blocks followed by five with own ones (`--ffn first3`) by 0.64 (0.18), 132-29-95, and is level with own ones everywhere, 117-30-109, +0.05 (0.19). `first3` against own ones: 103-41-112, -0.15 (0.18). Charlie chose own ones everywhere for the big run, the section below.
+
+## Earlier result: the big run, 109 shards (27 Dec 2026)
 Jobs `030-big-run` (code `3e57af9`, from quarter 10 on `571ec72`) and `030-big-run-scores`, logs in `results/` on `claude/pc-results`. `remote/all_improvements.py --all --nexto --plain --before with-Nexto`: 113,933,005 best plays of 109 shards (all but number 10), five passes, 370,875 steps of 2,048 rows, 512 of them from Nexto's own play (15M rows, each seen about 12.7 times, labels of `remote/plain_nexto.py`). 760M rows in 8.8 hours of training, in two sittings. Bot "big run bot", `checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt`, those of the other passes are `_4`, `_8`, `_12` and `_16`. One training. 256 games a match, network alone at temperature 0.5. "Current best" is the ten-shard bot with Nexto's rows of the section below (39M rows).
 
 | Big run bot | Against | Won-drawn-lost | Goals per game (SE) |
@@ -26,7 +48,7 @@ Jobs `030-big-run` (code `3e57af9`, from quarter 10 on `571ec72`) and `030-big-r
 | finished, at temperature 0.3 | the real Nexto | 49-33-174 | -1.98 (0.18) |
 | finished, both views | the real Nexto | 69-31-156 | -1.63 (0.21) |
 
-- **It is the best bot now**, and this match is what counts (Charlie, 26 Dec, who expects a win over the real Nexto only from PPO).
+- **It was the best bot until 29 Dec**, and the match against the current best is what counts (Charlie, 26 Dec, who expects a win over the real Nexto only from PPO).
 - **It learned nothing by heart.** Loss on people's games that it hasn't seen fell after every quarter, from 3.337 to 3.102 after the 19th, its likeliest move is the person's in 30.1% of the rows instead of 26.5%. On Nexto's unseen play 2.653 to 2.239. The last two passes, with a falling rate, won only 0.3 goals (standard error 0.27), though that loss still fell. Whether the games or the longer training did it wasn't tested apart.
 - **No play rule helps it any more:** with our rules on both sides it wins by 5.20 against the Nexto bot, without them by 5.88.
 - **Kick-offs:** 0.69 goals a game better than the Nexto bot within 6 s, but 0.14 worse than the current best (0.06 against 0.20), which it beats by 2.64 in the rest of the game.

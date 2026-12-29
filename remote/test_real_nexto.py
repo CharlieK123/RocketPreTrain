@@ -108,6 +108,8 @@ class TestRealNexto(unittest.TestCase):
         self.assertIn("the shard bot is missing", pc.run("--scores", "--fix", "with Nexto", code=1))
         for end in "", "-practised-1_1", "-judged-2_1":  # a third round isn't finished
             best.with_name(f"{best.stem.replace('smooth', 'with-Nexto')}{end}.pt").write_bytes(best.read_bytes())
+        one = [(f"{name}{more}{COOL}", REAL) for more in ("", " practised", " practised 2 times, judged")]
+        self.assertEqual(played(pc.run("--scores", "--one", "--fix", "with-Nexto")), one)
         out = pc.run("--scores", "--fix", "with-Nexto")
         self.assertEqual(played(out), [(f"{name}{more}{how}", REAL) for more in ("", " practised", " practised 2 times, judged") for how in (COOL, COLDER, BOTH)])
         self.assertIn(f"3  {name} practised 2 times, judged{COOL} (blue) vs {REAL} (orange). In 256 games blue won", pc.run("--fix", "with-Nexto"))

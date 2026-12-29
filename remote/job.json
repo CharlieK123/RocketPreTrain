@@ -1,19 +1,10 @@
 {
-  "id": "038-watch-own-FFNs",
-  "about": "Watch the finished big run bot with separate FFNs against the finished big run bot. Press a key in this window to stop a match, then Enter for the next one or a number. With q and Enter it goes on to the same bot against the real Nexto. This one runs on every double-click",
-  "repeat": true,
+  "id": "039-final-matches",
+  "about": "The scored games of the finished big run bot with separate FFNs, 256 each, with no viewer: first against the real Nexto, then against the big run bot, then against the current best. After that Nexto once more with two other ways of picking moves. Nothing opens, it only prints. You can close it at any time, finished matches are kept",
   "command": [
     "remote/in_turn.py",
-    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch",
-    "remote/real_nexto.py --fix with-Nexto-plain-own-FFNs --all"
-  ],
-  "beside": {
-    "id": "036-big-run-own-scores",
-    "about": "The matches of the new big run: after each of the five passes against the big run bot after the same pass, and at the end also against the bot before that one and the real Nexto. It waits for the training, please leave it open",
-    "command": [
-      "remote/in_turn.py",
-      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4",
-      "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain-own-FFNs --all"
-    ]
-  }
+    "remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all",
+    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 6",
+    "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain-own-FFNs --all"
+  ]
 }

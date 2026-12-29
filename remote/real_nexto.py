@@ -50,6 +50,7 @@ class RealNexto:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--scores", action="store_true", help="Play the scored games instead of opening the viewer")
+    p.add_argument("--one", action="store_true", help="With --scores: only the way of picking moves that counts, temperature 0.5. The next run without this plays the others")
     p.add_argument("--fix", help="Instead of the two: the bot with this change of all_improvements.py, and the same bot after each round that practice.py has finished")
     p.add_argument("--all", action="store_true", help="With --fix: the bot that learned from all shards")
     p.add_argument("--passes", type=int, default=A.PASSES)
@@ -81,7 +82,7 @@ def main():
     else:
         ours |= {after: file for judges in (False, True) for _, file, after in after_rounds(path, name, judges) if file.exists()}
     files |= {**ours, C.REAL: same_nexto(Path("data") / COLLECTED[0])}
-    pairs = [(C.REAL, bot + how) for bot in ours for how in ((C.COOL, C.COLDER, C.BOTH) if args.scores else (C.COOL,))]
+    pairs = [(C.REAL, bot + how) for bot in ours for how in ((C.COOL, C.COLDER, C.BOTH) if args.scores and not args.one else (C.COOL,))]
     book = C.Book(home / "real_nexto-matches.json", files, args.device, args.steps or compare_bots.STEPS, args.workers)
     if args.scores:
         lines = [match["line"] for match in book.play(pairs, args.games)]

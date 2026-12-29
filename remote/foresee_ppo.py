@@ -73,6 +73,9 @@ class Games:
         self.left = torch.from_numpy(np.minimum(left, FARTHEST)).to(device)
         self.learn = torch.from_numpy(np.flatnonzero(np.asarray(read("good")) > best)).to(device)
         self.device, self.rows, self.table = device, len(self.learn), torch.from_numpy(load_action_table()).to(device)
+        # What each row turns into (foresee_kinds.py), for bots that foresee the big picture.
+        far = [folder / "far.npz" for folder in folders]
+        self.far = torch.from_numpy(np.concatenate([np.load(f)["kinds"] for f in far])).to(device) if all(f.exists() for f in far) else None
         self.kick = torch.full((n,), -1, device=device)
         if kicks is not None:
             before = torch.from_numpy(np.flatnonzero(~hit)).to(device)
@@ -157,11 +160,13 @@ def people_loss(agent, games, batches=30, size=2048):
     return total / min(batches, games.rows // size)
 
 
-def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0.):
+def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0., far=0.):
     """Teach an agent people's moves. Returns the running mean of its weights as an agent, which is what plays.
 
     weight: what the foreseen moments count next to the moves. slow: how much of itself the network's slow copy keeps in every step.
-    share: for how much of each batch it also has to foresee. rival: what the guess of the other player's move counts, if the agent has that head."""
+    share: for how much of each batch it also has to foresee. rival: what the guess of the other player's move counts, if the agent has that head. far: what the big picture counts, if it has that one."""
+    if bool(far) != bool(agent.far) or far and games.far is None:
+        raise ValueError("the big picture needs a weight, an agent with Far, and far.npz of foresee_kinds.py in the games' folders")
     if bool(rival) != bool(agent.rival):
         raise ValueError("a weight for the other player's move goes with an agent that has that head")
     device = games.device
@@ -171,7 +176,7 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
     teacher = cloning.deepcopy(agent).requires_grad_(False) if agent.ahead and agent.ahead.kind == "latents" else None
     watched = list(zip(teacher.net.parameters(), agent.net.parameters())) if teacher else []
     batches, start, log = games.orders(size, seed), time.perf_counter(), []
-    seen = torch.zeros(3, device=device)
+    seen = torch.zeros(4, device=device)
     for step in range(steps):
         for group in optim.param_groups:
             group["lr"] = lr * min(1, .01 + 20 * step / steps) * (1 + math.cos(math.pi * step / steps))
@@ -198,6 +203,11 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
             missed = -((more["rival_odds"] * guess.float().log_softmax(1).gather(1, more["rival_ids"])).sum(1) * there).sum() / there.sum().clamp_min(1)
             seen[2] += missed.detach()
             loss = loss + rival * missed
+        if far:
+            with half(device):
+                missed = agent.far.loss(tokens, torch.where(games.kick[rows, None] < 0, games.far[rows], -1))
+            seen[3] += missed.detach()
+            loss = loss + far * missed
         optim.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(weights, 1.)
@@ -211,6 +221,8 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
             log.append(dict(step=step + 1, moves=round(float(seen[0]) / n, 4), ahead=round(float(seen[1]) / n, 4), seconds=round(time.perf_counter() - start)))
             if rival:
                 log[-1]["rival"] = round(float(seen[2]) / n, 4)
+            if far:
+                log[-1]["far"] = round(float(seen[3]) / n, 4)
             if agent.ahead:
                 log[-1]["spread"] = round(spread(tokens[:1024].detach()), 1)
             seen.zero_()
@@ -306,7 +318,7 @@ class Practice:
         self.sim = simulator(matches, seed * 131 + 17, load_action_table(), **about) if simulator else Matches(matches, seed * 131 + 17, load_action_table(), weights=rewards, workers=workers, **about)
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
         self.target, self.warm, self.rate, self.phase, self.hold = target, warm, lr, phase, hold
-        self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival)]
+        self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival or name.startswith("far."))]
         apart = {id(p) for part in (agent.eye, agent.critic, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
         # The policy's weights, and those of a critic with an eye. Each is clipped for itself.
         self.groups, self.critic_lr = [g for g in ([p for p in self.weights if id(p) not in apart], [p for p in self.weights if id(p) in apart]) if g], critic_lr

@@ -73,19 +73,36 @@ class Ahead(nn.Module):
         return sum(((guess.float() - true) ** 2).mean(1) @ share for guess, true in zip(self(tokens, k, pressed), target)) / len(self.sizes)
 
 
+class Far(nn.Module):
+    """The big picture: which kind of situation the match is in 3, 6 and 10 seconds later (remote/foresee_kinds.py), or a goal before that.
+    It isn't told what anybody presses. It gives odds, so when the other player may come or stay, both can be likely at once. Only there in training."""
+
+    def __init__(self, width, kinds, horizons=3):
+        super().__init__()
+        self.shape = horizons, kinds + 2  # and a goal for either side
+        self.pool = MultiHeadAttPool(width, 4)
+        self.odds = MLP(width, 4 * width, horizons * (kinds + 2))
+
+    def loss(self, tokens, kinds):
+        """kinds [n, horizons], -1 where nobody knows. The mean over the horizons of -log odds."""
+        odds = self.odds(self.pool(tokens)).float().unflatten(1, self.shape)
+        return F.cross_entropy(odds.flatten(0, 1), kinds.flatten().long(), ignore_index=-1, reduction="sum") / (kinds >= 0).sum().clamp_min(1)
+
+
 class Agent(nn.Module):
-    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False):
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0):
         """eye: the critic and the predictor don't share the network of the moves, they look with one of their own that starts as a copy of it
         (look() makes it from a bot without one). What they learn then can't move the policy. rival: it also has a head that guesses the other player's move of now, as odds over the same 279 moves. Like the
         predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": eye}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": eye, "far": far}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
         self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
         nn.init.zeros_(self.critic[1].fc2.weight)
         self.ahead = Ahead(width, foresee, told, times) if foresee else None
         self.rival = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 279)) if rival else None
+        self.far = Far(width, far) if far else None  # how many kinds of situation it tells apart
         self.eye = None
         if eye:
             self.look()

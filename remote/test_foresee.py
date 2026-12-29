@@ -11,7 +11,9 @@ import numpy as np
 import torch
 
 import fast_sim
+from model.foresee import AHEAD
 
+torch.set_num_threads(1)  # the matrices here are small, and others may need the processor
 fast_sim.build()
 
 
@@ -84,12 +86,15 @@ class Foreseeing(unittest.TestCase):
         torch.manual_seed(0)
         g, (game, player, row) = self.games, self.where
         rows = g.learn[torch.randperm(len(g.learn))[:500]]
-        k, y, pressed, known = g.later(rows, torch.zeros(500, 1, dtype=torch.bool))
+        k, y, pressed, known = g.later(rows, torch.zeros(500, 1, dtype=torch.bool), AHEAD).values()
+        theirs = g.rival(rows, torch.zeros(500, 1, dtype=torch.bool))
+        self.assertTrue(theirs["rival_known"].all())
+        self.assertEqual(theirs["rival_ids"][:, 0].tolist(), [self.played[row[q], game[q], 1 - player[q]] for q in rows.tolist()])
         self.assertGreater(known.float().mean(), .9)
         for i in range(500):
             if not known[i]:
                 continue
-            q, steps = int(rows[i]), self.P.AHEAD[k[i]]
+            q, steps = int(rows[i]), AHEAD[k[i]]
             want = self.P.hide(torch.from_numpy(self.seen[row[q] + steps, game[q], player[q]][None]))[0]
             self.assertLess(float((y[i] - want).abs().max()), 5e-3)
             for who, p in enumerate((player[q], 1 - player[q])):
@@ -111,7 +116,7 @@ class Foreseeing(unittest.TestCase):
                 if not there[i]:
                     self.assertTrue(t == T or done[t, m])
                     continue
-                steps = self.P.AHEAD[k[i]]
+                steps = AHEAD[k[i]]
                 self.assertEqual(int(at[i]), (t + steps) * M + m)
                 self.assertFalse(bool(done[t:t + steps, m].any()))
                 for who, p in enumerate((m, m ^ 1)):
@@ -134,14 +139,16 @@ class Foreseeing(unittest.TestCase):
         self.assertTrue(torch.equal(self.P.hide(x), tell(x, torch.full((16,), -1), torch.full((16,), -1), air=False)))
 
     def test_all_of_it_and_going_on(self):
-        for kind in "", "latents", "inputs":
-            agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee=kind)
-            bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, unseen=self.games, say=lambda s: None)
-            path = Path(self.tmp.name) / f"bot{kind}.pt"
+        for kind, rival, times in ("", False, AHEAD), ("latents", False, AHEAD), ("inputs", False, (3,)), ("latents", True, (4, 30)), ("", True, AHEAD):
+            agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee=kind, rival=rival, times=times)
+            guess = {"rival": .5} if rival else {}
+            bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, unseen=self.games, say=lambda s: None, **guess)
+            self.assertEqual("rival" in log[0], rival)
+            path = Path(self.tmp.name) / f"bot{kind}{rival}.pt"
             self.P.save(bot, path)
             bot, _ = self.P.load(path)
             before = {k: v.clone() for k, v in bot.state_dict().items()}
-            practice = self.P.Practice(bot, matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1)
+            practice = self.P.Practice(bot, matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1, **guess)
             first = practice.learn()
             self.assertEqual(first["decisions"], 0)
             changed = {name for name, v in bot.state_dict().items() if not torch.equal(v, before[name])}
@@ -149,7 +156,7 @@ class Foreseeing(unittest.TestCase):
             out = practice.learn()
             self.assertEqual(out["decisions"], 8 * 2 * 32)
             state = practice.state()
-            again = self.P.Practice(self.P.load(path)[0], matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1)
+            again = self.P.Practice(self.P.load(path)[0], matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1, **guess)
             again.go_on(state)
             self.assertEqual(again.learn()["decisions"], 2 * 8 * 2 * 32)
             goals = self.P.duel(bot, bot, 4, steps=60)

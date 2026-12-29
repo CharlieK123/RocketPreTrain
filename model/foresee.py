@@ -19,7 +19,7 @@ from main import Model
 from model.modules import MLP, Block, MultiHeadAttPool
 
 DIMS = 26, 22, 9, 7, 170
-AHEAD = 1, 2, 4, 8, 15  # decisions, 67 ms each
+AHEAD = 1, 2, 4, 8, 15  # decisions, 67 ms each. An agent can have others
 HIDDEN = 6, 7, 8, 57, 58, 60, 61, 62, 63  # its own turning, clock, score and kick-off, as in every_play.tell without plans
 KINDS = "", "latents", "inputs"
 
@@ -33,13 +33,15 @@ def hide(x):
 class Ahead(nn.Module):
     """The part that is only there in training."""
 
-    def __init__(self, width, kind, told=True):
+    def __init__(self, width, kind, told=True, times=AHEAD):
         """told: whether it hears what both players press between now and then. Then what is left to foresee is mostly physics. Without it
         the best it can do is the mean of all that might happen."""
         super().__init__()
-        self.kind = kind
-        self.presses = nn.ModuleList(nn.Linear(8 * AHEAD[-1], width) for _ in range(2)) if told else None
-        self.when = nn.Embedding(len(AHEAD), width)
+        self.kind, self.times = kind, tuple(times)
+        if list(times) != sorted(set(times)):
+            raise ValueError("the times go up")
+        self.presses = nn.ModuleList(nn.Linear(8 * times[-1], width) for _ in range(2)) if told else None
+        self.when = nn.Embedding(len(times), width)
         self.block = Block(width, width // 64, 4 * width, ffn="own")
         self.norm = nn.LayerNorm(width)
         # Of a pad only the time until it's back is news, where it lies follows from the car.
@@ -47,7 +49,7 @@ class Ahead(nn.Module):
         self.out = nn.ModuleList(nn.Linear(width, size) for size in self.sizes)
 
     def forward(self, tokens, k, pressed):
-        """k [n]: which of the times in AHEAD. pressed [n, 2, 15, 8]: the controls of the own and the other car in every decision until
+        """k [n]: which of the times. pressed [n, 2, times[-1], 8]: the controls of the own and the other car in every decision until
         then, zeros after it."""
         x = tokens + self.when(k)[:, None]
         if self.presses:
@@ -70,14 +72,17 @@ class Ahead(nn.Module):
 
 
 class Agent(nn.Module):
-    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own"):
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False):
+        """rival: it also has a head that guesses the other player's move of now, as odds over the same 279 moves. Like the
+        predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
         self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
         nn.init.zeros_(self.critic[1].fc2.weight)
-        self.ahead = Ahead(width, foresee, told) if foresee else None
+        self.ahead = Ahead(width, foresee, told, times) if foresee else None
+        self.rival = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 279)) if rival else None
 
     def tokens(self, x):
         x = self.net.encoder(*x.split(DIMS, 1))

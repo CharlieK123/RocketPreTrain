@@ -334,8 +334,17 @@ def train(args, data, prefix, paths):
             print(f"  On Nexto's play in matches that it hasn't seen: loss {loss:.4f}, its likeliest move is Nexto's {same:.1%} of the time.", flush=True)
         if args.ffn == "split":
             print("  " + own_parts(paths[n], itertools.islice(check(0), 8)), flush=True)
-        if n and (not args.all or n % PIECES):
-            paths[n - 1].unlink()
+        tidy(paths[:n], args.all)
+
+
+def tidy(paths, all_shards):
+    """Removes the checkpoints before the newest one, apart from the last of each pass of --all."""
+    for n, path in enumerate(paths, 1):
+        if not all_shards or n % PIECES:
+            try:
+                path.unlink(missing_ok=True)
+            except PermissionError:  # Windows, while keep.py sends it or another window reads it. It goes after the next part
+                pass
 
 
 def fetch(paths):

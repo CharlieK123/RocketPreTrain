@@ -1,0 +1,111 @@
+"""A bot that also foresees: next to its move it predicts what it will think of the moment a little later.
+
+La-JEPA (arXiv 2611.08156) and JEPA Policy (arXiv 2609.09630) copy robot drivers better when the shared network has to
+predict the features of future camera pictures too, in training only. Here the pictures are the five entities. After the
+last block each entity has a token, and from the five tokens of now a small extra block predicts the five tokens of 1 to 15
+decisions later, told what both players press until then. What it should have predicted comes from the network itself (a slow copy of it, or how it saw that moment
+in play) and gets no gradient, so it can't make its own homework easier. In play the extra block isn't used at all.
+
+    agent = Agent(width=256, blocks=8, foresee="latents")   # "inputs": it predicts the plain numbers of later rows instead
+    tokens = agent.tokens(x)                                # x [n, 234]
+    agent.moves(tokens), agent.worth(tokens)                # log odds of the 279 moves, and the critic's value for PPO
+    agent.ahead.loss(tokens, k, pressed, agent.ahead.target(later, x_later), known)
+"""
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from main import Model
+from model.modules import MLP, Block, MultiHeadAttPool
+
+DIMS = 26, 22, 9, 7, 170
+AHEAD = 1, 2, 4, 8, 15  # decisions, 67 ms each
+HIDDEN = 6, 7, 8, 57, 58, 60, 61, 62, 63  # its own turning, clock, score and kick-off, as in every_play.tell without plans
+KINDS = "", "latents", "inputs"
+
+
+def hide(x):
+    x = x.clone()
+    x[:, HIDDEN] = 0
+    return x
+
+
+class Ahead(nn.Module):
+    """The part that is only there in training."""
+
+    def __init__(self, width, kind, told=True):
+        """told: whether it hears what both players press between now and then. Then what is left to foresee is mostly physics. Without it
+        the best it can do is the mean of all that might happen."""
+        super().__init__()
+        self.kind = kind
+        self.presses = nn.ModuleList(nn.Linear(8 * AHEAD[-1], width) for _ in range(2)) if told else None
+        self.when = nn.Embedding(len(AHEAD), width)
+        self.block = Block(width, width // 64, 4 * width, ffn="own")
+        self.norm = nn.LayerNorm(width)
+        # Of a pad only the time until it's back is news, where it lies follows from the car.
+        self.sizes = [width] * 5 if kind == "latents" else [26, 22, 9, 7, 34]
+        self.out = nn.ModuleList(nn.Linear(width, size) for size in self.sizes)
+
+    def forward(self, tokens, k, pressed):
+        """k [n]: which of the times in AHEAD. pressed [n, 2, 15, 8]: the controls of the own and the other car in every decision until
+        then, zeros after it."""
+        x = tokens + self.when(k)[:, None]
+        if self.presses:
+            own, other = (layer(p.flatten(1)) for layer, p in zip(self.presses, pressed.unbind(1)))
+            x = x + F.pad(torch.stack([own, other], 1), (0, 0, 0, 3))
+        x = self.norm(self.block(x))
+        return [layer(x[:, i]) for i, layer in enumerate(self.out)]
+
+    def target(self, tokens, rows):
+        """What a later moment looks like: its tokens [n, 5, width], or its inputs with mean 0 and spread 1 (rows [n, 234] of them)."""
+        if self.kind == "latents":
+            return F.layer_norm(tokens.detach().float(), tokens.shape[-1:]).unbind(1)
+        *rest, pads = rows.detach().split(DIMS, 1)
+        return *rest, pads[:, 1::5]
+
+    def loss(self, tokens, k, pressed, target, known):
+        """The mean squared error, each entity counting the same. known [n]: whether that later moment is there."""
+        share = known.float() / known.sum().clamp_min(1)
+        return sum(((guess.float() - true) ** 2).mean(1) @ share for guess, true in zip(self(tokens, k, pressed), target)) / len(self.sizes)
+
+
+class Agent(nn.Module):
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own"):
+        super().__init__()
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn}
+        self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
+        del self.net.transformer.blocks[blocks:]
+        self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
+        nn.init.zeros_(self.critic[1].fc2.weight)
+        self.ahead = Ahead(width, foresee, told) if foresee else None
+
+    def tokens(self, x):
+        x = self.net.encoder(*x.split(DIMS, 1))
+        for block in self.net.transformer.blocks:
+            x = block(x)
+        return x
+
+    def moves(self, tokens):
+        return self.net.transformer.policy(self.net.transformer.att_pool(tokens))
+
+    def worth(self, tokens):
+        return self.critic(tokens)[:, 0]
+
+    def scaled(self, rows):
+        """Rows as the network gets them first, every input with mean 0 and spread 1."""
+        sight = self.net.encoder.sight
+        return (rows.float() - sight.mu[:234]) / sight.sd[:234]
+
+    def forward(self, x):
+        return self.moves(self.tokens(x))
+
+
+def spread(tokens):
+    """How much the tokens still tell rows apart. The effective number of directions they use, of `width`, mean of the five
+    entities. Near 1 the network has found the lazy way out: every moment looks the same, so the future is easy to predict."""
+    out = []
+    for x in F.layer_norm(tokens.float(), tokens.shape[-1:]).unbind(1):
+        s = torch.linalg.svdvals((x - x.mean(0)).cpu())
+        p = s ** 2 / (s ** 2).sum().clamp_min(1e-9)
+        out.append(float(torch.exp(-(p * p.clamp_min(1e-12).log()).sum())))
+    return sum(out) / len(out)

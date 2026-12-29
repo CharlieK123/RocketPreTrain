@@ -1,0 +1,160 @@
+"""Checks of the foreseeing bots: the fast simulator against the usual one, the later rows, PPO's sums, and a short run of all of it."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+
+import numpy as np
+import torch
+
+import fast_sim
+
+fast_sim.build()
+
+
+class Simulator(unittest.TestCase):
+    def test_pads_as_stored_rows_have_them(self):
+        """Rows keep only 98 of the 234 inputs. The others, worked out again, are those that the simulator gives."""
+        from bc_loader import load_action_table
+        from every_play import KEPT, unfold
+        sim = fast_sim.Matches(8, 1, load_action_table(), match=True, workers=2)
+        rng = np.random.default_rng(0)
+        for t in range(200):
+            sim.step(rng.integers(279, size=(8, 2)))
+        x = sim.observe().reshape(-1, 234)
+        again = unfold(torch.from_numpy(x[:, KEPT])).numpy()
+        self.assertLess(np.abs(x - again).max(), 2e-3)
+        sim.close()
+
+    def test_a_goal_counts_for_one_side(self):
+        from bc_loader import load_action_table
+        sim = fast_sim.Matches(1, 1, load_action_table(), weights={"goal": .5, "concede": .5, "zero_sum": 1, "gamma": .99})
+        cars, ball, pads, clock = sim.states()
+        ball[0, :6] = 0, 5000, 300, 0, 3000, 0
+        clock[0, 2] = 1
+        sim.put(np.concatenate([v.reshape(1, -1) for v in (cars, ball, pads, clock)], 1))
+        for _ in range(5):
+            sim.step(np.zeros((1, 2), int))
+            if sim.done[0]:
+                break
+        self.assertEqual((sim.done[0], sim.scorer[0]), (1, 0))
+        self.assertEqual(sim.reward[0].tolist(), [1, -1])
+        sim.close()
+
+
+class Foreseeing(unittest.TestCase):
+    """The later rows, in made-up games whose rows say where they are."""
+
+    @classmethod
+    def setUpClass(cls):
+        import foresee_ppo as P
+        from bc_loader import load_action_table
+        cls.P, cls.tmp = P, tempfile.TemporaryDirectory()
+        cls.table = load_action_table()
+        sim = fast_sim.Matches(4, 3, cls.table, match=True)
+        rng, seen, moves = np.random.default_rng(0), [], []
+        for t in range(400):
+            x = sim.observe().copy()
+            x[..., 59] = 1  # as if the ball had been hit, so that the rows aren't a kick-off
+            seen.append(x)
+            moves.append(rng.integers(279, size=(4, 2)))
+            sim.step(moves[-1])
+        sim.close()
+        seen, moves = np.stack(seen), np.stack(moves)  # [rows, games, players]
+        cls.seen, cls.played = seen, moves
+        row, game, player = (v.transpose(1, 2, 0).reshape(-1) for v in np.meshgrid(np.arange(400), np.arange(4), np.arange(2), indexing="ij"))
+        cls.where = game, player, row
+        folder = Path(cls.tmp.name)
+        odds = np.zeros((len(row), 12), np.float16)
+        odds[:, 0] = 1
+        for name, v in dict(inputs=seen[row, game, player][:, P.KEPT].astype(np.float16), moves=np.repeat(moves[row, game, player][:, None], 12, 1).astype(np.int16), odds=odds,
+                            game=game, player=player, row=row, good=np.where(row % 3, 1, 0).astype(np.float32)).items():
+            np.save(folder / f"{name}.npy", v)
+        cls.games = P.Games([folder], "cpu")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.games.__dict__.clear()
+        cls.tmp.cleanup()
+
+    def test_later_rows_and_presses(self):
+        torch.manual_seed(0)
+        g, (game, player, row) = self.games, self.where
+        rows = g.learn[torch.randperm(len(g.learn))[:500]]
+        k, y, pressed, known = g.later(rows, torch.zeros(500, 1, dtype=torch.bool))
+        self.assertGreater(known.float().mean(), .9)
+        for i in range(500):
+            if not known[i]:
+                continue
+            q, steps = int(rows[i]), self.P.AHEAD[k[i]]
+            want = self.P.hide(torch.from_numpy(self.seen[row[q] + steps, game[q], player[q]][None]))[0]
+            self.assertLess(float((y[i] - want).abs().max()), 5e-3)
+            for who, p in enumerate((player[q], 1 - player[q])):
+                want = self.table[self.played[row[q]:row[q] + steps, game[q], p]]
+                np.testing.assert_allclose(pressed[i, who, :steps].numpy(), want, atol=1e-5)
+                self.assertEqual(float(pressed[i, who, steps:].abs().sum()), 0)
+
+    def test_later_in_ppo(self):
+        """The same for rows that the bot played itself. No later row lies behind the end of a play."""
+        agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
+        practice = self.P.Practice(agent, matches=8, length=40, weight=1.)
+        x, move, _, _, _, tokens, reward, done, _ = practice.play()
+        done[7, 4:6] = True
+        k, at, pressed, there = practice.later(done, move)
+        T, M = move.shape
+        for t in range(T):
+            for m in range(M):
+                i = t * M + m
+                if not there[i]:
+                    self.assertTrue(t == T or done[t, m])
+                    continue
+                steps = self.P.AHEAD[k[i]]
+                self.assertEqual(int(at[i]), (t + steps) * M + m)
+                self.assertFalse(bool(done[t:t + steps, m].any()))
+                for who, p in enumerate((m, m ^ 1)):
+                    np.testing.assert_allclose(pressed[i, who, :steps].numpy(), self.table[move[t:t + steps, p].numpy()])
+                    self.assertEqual(float(pressed[i, who, steps:].abs().sum()), 0)
+
+    def test_the_target_gets_no_gradient(self):
+        from model.foresee import Agent
+        agent = Agent(64, 1, "latents")
+        x = torch.randn(32, 234)
+        later = torch.randn(32, 5, 64, requires_grad=True)
+        loss = agent.ahead.loss(agent.tokens(x), torch.zeros(32, dtype=torch.long), torch.zeros(32, 2, 15, 8), agent.ahead.target(later, None), torch.ones(32, dtype=torch.bool))
+        loss.backward()
+        self.assertIsNone(later.grad)
+        self.assertGreater(float(agent.net.encoder.ball_encoder.fc1.weight.grad.abs().sum()), 0)
+
+    def test_hidden_as_in_training(self):
+        from every_play import tell
+        x = torch.randn(16, 234)
+        self.assertTrue(torch.equal(self.P.hide(x), tell(x, torch.full((16,), -1), torch.full((16,), -1), air=False)))
+
+    def test_all_of_it_and_going_on(self):
+        for kind in "", "latents", "inputs":
+            agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee=kind)
+            bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, unseen=self.games, say=lambda s: None)
+            path = Path(self.tmp.name) / f"bot{kind}.pt"
+            self.P.save(bot, path)
+            bot, _ = self.P.load(path)
+            before = {k: v.clone() for k, v in bot.state_dict().items()}
+            practice = self.P.Practice(bot, matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1)
+            first = practice.learn()
+            self.assertEqual(first["decisions"], 0)
+            changed = {name for name, v in bot.state_dict().items() if not torch.equal(v, before[name])}
+            self.assertEqual({name for name in before if name.startswith("critic.")} - {"critic.0.scores.bias"}, changed)  # that one does nothing in a softmax
+            out = practice.learn()
+            self.assertEqual(out["decisions"], 8 * 2 * 32)
+            state = practice.state()
+            again = self.P.Practice(self.P.load(path)[0], matches=8, length=32, size=128, weight=1. if kind else 0., critic_first=1)
+            again.go_on(state)
+            self.assertEqual(again.learn()["decisions"], 2 * 8 * 2 * 32)
+            goals = self.P.duel(bot, bot, 4, steps=60)
+            self.assertEqual(goals.shape, (4, 2))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

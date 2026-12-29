@@ -15,6 +15,7 @@ import threading
 import time
 import types
 import unittest
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -81,7 +82,8 @@ class ColabSmall(unittest.TestCase):
         old = {name: sys.modules.get(name) for name in ("google", "google.colab")}
         sys.modules |= {"google": google, "google.colab": colab}
         self.addCleanup(lambda: [sys.modules.pop(name) if module is None else sys.modules.__setitem__(name, module) for name, module in old.items()])
-        C.DRIVE, C.install, C.WAIT = self.root / "Drive", lambda: None, 12
+        for name, value in dict(DRIVE=self.root / "Drive", install=lambda: None, WAIT=12).items():
+            self.enterContext(mock.patch.object(C, name, value))
 
     def machine(self, *more, until=None, secrets=()):
         """Run all on a new machine. until: the machine goes away once this part is in Drive. Returns what the notebook showed."""
@@ -109,6 +111,72 @@ class ColabSmall(unittest.TestCase):
         self.assertEqual(self.ended, ["flushed", "given back"])
         return screen.text
 
+    def test_drive_does_not_answer(self):
+        """Errno 5 is what Colab's Drive gives in a bad minute. It never costs a finished part."""
+        def list_with(name):
+            folder = self.root / name
+            (folder / "logs").mkdir(parents=True)
+            (folder / "done").mkdir()
+            (folder / "settings.json").write_text("{}")
+            for i in range(20):
+                (folder / f"logs/match_{i}.txt").write_text(f"log {i}")
+                (folder / f"done/match_{i}.json").write_text(json.dumps({"line": f"match {i}"}))
+            return folder
+
+        kept = C.Kept(self.keep, list_with("first"))
+        kept.bring()
+        kept.save()
+        files = {p.name: p.read_bytes() for p in self.keep.iterdir()}
+        self.assertEqual(len(files), 21)
+
+        copyfile, listdir, tries = shutil.copyfile, os.listdir, []
+
+        def bad_until(count, real):
+            def do(source, *more):
+                if str(source).startswith(str(self.keep)):
+                    tries.append(source)
+                    if len(tries) <= count:
+                        raise OSError(5, "Input/output error")
+                return real(source, *more)
+            return do
+
+        with mock.patch.object(C, "PATIENCE", (0, .1, .1)):
+            for name, real in ("copyfile", copyfile), ("listdir", listdir):
+                where = shutil if name == "copyfile" else os
+                tries.clear()
+                with mock.patch.object(where, name, bad_until(10 ** 9, real)):
+                    kept = C.Kept(self.keep, self.root / f"never_{name}")
+                    self.assertRaises(OSError, kept.bring)
+                tries.clear()
+                with mock.patch.object(where, name, bad_until(2, real)):
+                    kept = C.Kept(self.keep, self.root / f"later_{name}")
+                    kept.bring()
+                self.assertEqual(len(list((self.root / f"later_{name}/done").glob("*.json"))), 20)
+                self.assertEqual(len(kept.there), 20)
+                self.assertEqual({p.name: p.read_bytes() for p in self.keep.iterdir()}, files)
+
+        # Drive doesn't take new parts for a while: the list goes on, and they are saved later.
+        kept = C.Kept(self.keep, list_with("second"))
+        for file in self.keep.iterdir():
+            file.unlink()
+        with mock.patch.object(tarfile, "open", side_effect=OSError(5, "Input/output error")):
+            kept.save()
+        self.assertFalse(kept.there)
+        kept.quiet = 0
+        kept.save()
+        self.assertEqual(len(kept.there), 20)
+
+        # Neither do the log and the end of the session stop at it.
+        with mock.patch.object(C, "WORK", self.root):
+            self.assertEqual(C.follow([sys.executable, "-c", "print('hello')"], os.environ, self.root / "no such folder/log.txt"), 0)
+        self.ended.clear()
+
+        def broken():
+            raise OSError(5, "Input/output error")
+        with mock.patch.object(sys.modules["google.colab"].drive, "flush_and_unmount", broken):
+            C.give_back()
+        self.assertEqual(self.ended, ["given back"])
+
     def test_whole_way(self):
         # Without a graphics card it says which machine to pick and gives this one back at once.
         out = self.machine()
@@ -134,7 +202,7 @@ class ColabSmall(unittest.TestCase):
         out = self.machine("--any-machine")
         self.assertEqual(sum(self.stand.asked.values()), before)
         self.assertFalse((C.WORK / "data/gc").exists())
-        self.assertIn(f"{broken} in Drive can't be used", out)
+        self.assertIn(f"{broken} in Drive was cut short", out)
         self.assertNotIn("ended early", out)
         self.assertRegex(out, r"BC with La-JEPA against normal BC, after PPO, 64x2: [+-]\d")
         self.assertEqual({name: (self.keep / name).read_bytes() for name in kept}, kept)

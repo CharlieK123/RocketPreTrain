@@ -31,9 +31,10 @@ KEEP = "MyDrive/RocketPreTrain/small-tests"
 KEYS = "B2_APPLICATION_KEY_ID", "B2_APPLICATION_KEY"
 PACKAGES = "zstandard", "rocketsim==2.2.1", "rlgym-api==2.0.0", "rlgym-rocket-league==2.0.1"
 SHARDS = 0, 1
-NEEDS_KEYS, WRONG_MACHINE = 3, 4  # exit codes
+NEEDS_KEYS, WRONG_MACHINE, NOT_NOW = 3, 4, 5  # exit codes
 CORES = 8  # processor threads that it needs at least. The matches are played on the processor
 LONGEST = 45  # minutes that one bot may take up to 50M decisions. The PC has 30, Colab's processors are slower
+PATIENCE = 0, 10, 30, 60  # seconds before each time that it tries to read Google Drive
 WAIT = 600  # seconds that the machine stays after an error, or waits for the keys
 
 
@@ -75,15 +76,26 @@ def follow(command, env, log):
     """Runs it, shows what it prints and writes that into the log in Drive as well. Returns its exit code."""
     job = subprocess.Popen(command, cwd=WORK, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
                            errors="replace", bufsize=1, start_new_session=True)
+    lines, last = [time.strftime("\n##### %Y-%m-%d %H:%M UTC\n", time.gmtime())], 0.
+
+    def write():
+        try:
+            with open(log, "a", encoding="utf-8") as out:
+                out.writelines(lines)
+            lines.clear()
+        except OSError:
+            pass  # Drive doesn't answer. The lines wait for the next time, and the work goes on
+
     try:
-        with open(log, "a", encoding="utf-8") as out:
-            print(time.strftime("\n##### %Y-%m-%d %H:%M UTC", time.gmtime()), file=out, flush=True)
-            for line in job.stdout:
-                print(line, end="", flush=True)
-                out.write(line)
-                out.flush()
+        for line in job.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+            if time.monotonic() > last + 10:
+                write()
+                last = time.monotonic()
         return job.wait()
     finally:
+        write()
         for how in signal.SIGTERM, signal.SIGKILL:  # with all the processes that it started
             try:
                 os.killpg(job.pid, how)
@@ -96,7 +108,10 @@ def give_back():
     """Waits until everything is in Drive, then ends the session."""
     from google.colab import drive, runtime
     print("Waiting until Google Drive has all files.", flush=True)
-    drive.flush_and_unmount()
+    try:
+        drive.flush_and_unmount()
+    except Exception as e:  # else the machine would go on using units
+        print(f"Google Drive didn't answer ({type(e).__name__}: {e}). What it has already is safe.", flush=True)
     print("The machine is given back now, so it uses no more units.", flush=True)
     time.sleep(3)
     runtime.unassign()
@@ -121,7 +136,7 @@ def go(*more):
                 break
         if code == 0:
             print(f"The list is through. For Claude: the lines above, or log.txt from RocketPreTrain/{keep.name} in your Drive.", flush=True)
-        elif code not in (0, NEEDS_KEYS, WRONG_MACHINE):
+        elif code not in (NEEDS_KEYS, WRONG_MACHINE, NOT_NOW):
             print(f"\nIt ended early (exit code {code}). Please send Claude the last lines above, or log.txt from RocketPreTrain/{keep.name} in your Drive.\n"
                   f"What is finished is in your Drive. The machine is given back in {WAIT // 60} minutes. The stop button keeps it.", flush=True)
             time.sleep(WAIT)
@@ -134,64 +149,92 @@ def go(*more):
 # ---------------------------------------------------------------- the work
 
 class Kept:
-    """The finished parts of the list in Drive, one tar file for each, because Drive is slow with many small files."""
+    """The finished parts of the list in Drive, one tar file for each, because Drive is slow with many small files. Nothing is ever deleted there."""
 
     def __init__(self, keep, folder):
-        self.keep, self.args, self.quiet = keep, SimpleNamespace(folder=folder), 0.
+        self.keep, self.args, self.quiet, self.there = keep, SimpleNamespace(folder=folder), 0., set()  # there: the parts that Drive has
         for place in keep, folder / "done":
             place.mkdir(parents=True, exist_ok=True)
 
-    def bring(self):
-        """Everything that Drive has and this machine doesn't."""
+    def unpack(self, part):
+        """One part from Drive. An OSError says nothing about the file: Drive didn't answer, or this machine's disk. A TarError does."""
         folder = self.args.folder
-
-        def one(file):
-            if (folder / f"done/{file.stem}.json").exists():
-                return True
-            scratch = Path(tempfile.mkdtemp(dir=folder))
+        if (folder / f"done/{part}.json").exists():
+            return
+        scratch = Path(tempfile.mkdtemp(dir=folder))
+        try:
+            shutil.copyfile(self.keep / f"{part}.tar", scratch / "part.tar")
             try:
-                with tarfile.open(file) as saved:
-                    saved.extractall(scratch, filter="data")
-                if not (scratch / f"done/{file.stem}.json").is_file():
+                with tarfile.open(scratch / "part.tar") as saved:
+                    saved.extractall(scratch / "all", filter="data")
+                if not (scratch / f"all/done/{part}.json").is_file():
                     raise tarfile.TarError("its end is missing")
-                for path in sorted((p for p in scratch.rglob("*") if p.is_file()), key=lambda p: p.parent.name == "done"):  # the note last
-                    to = folder / path.relative_to(scratch)
-                    to.parent.mkdir(parents=True, exist_ok=True)
-                    path.replace(to)
-                return True
-            except (OSError, tarfile.TarError) as e:
-                print(f"  {file.name} in Drive can't be used ({type(e).__name__}: {e}). That part is done again.", flush=True)
-                file.unlink(missing_ok=True)
-                return False
-            finally:
-                shutil.rmtree(scratch, ignore_errors=True)
+            except tarfile.TarError as e:
+                print(f"  {part}.tar in Drive was cut short ({type(e).__name__}: {e}). That part is done again.", flush=True)
+                self.there.discard(part)
+                return
+            for path in sorted((p for p in (scratch / "all").rglob("*") if p.is_file()), key=lambda p: p.parent.name == "done"):  # the note last
+                to = folder / path.relative_to(scratch / "all")
+                to.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(to)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
 
-        if (self.keep / "settings.json").is_file() and not (folder / "settings.json").exists():
-            shutil.copyfile(self.keep / "settings.json", folder / "settings.json")
-        files = sorted(self.keep.glob("*.tar"))
-        if files:
-            print(f"Bringing back {len(files)} finished parts from Google Drive.", flush=True)
-        with ThreadPoolExecutor(8) as pool:
-            return sum(pool.map(one, files))
+    def bring(self):
+        """Everything that Drive has and this machine doesn't. OSError if Drive can't be read, also after some patience."""
+        def attempt(part):
+            try:
+                self.unpack(part)
+            except OSError as e:
+                return e
+
+        left = trouble = None
+        for wait in PATIENCE:
+            time.sleep(wait)
+            try:
+                if left is None:
+                    names = os.listdir(self.keep)  # glob would take a Drive that doesn't answer for an empty one
+                    if "settings.json" in names and not (self.args.folder / "settings.json").exists():
+                        self.copy(self.keep / "settings.json", self.args.folder / "settings.json")
+                    left = sorted(name[:-4] for name in names if name.endswith(".tar"))
+                    self.there = set(left)
+                    if left:
+                        print(f"Bringing back {len(left)} finished parts from Google Drive.", flush=True)
+            except OSError as e:
+                trouble = e
+                continue
+            with ThreadPoolExecutor(8) as pool:
+                found = dict(zip(left, pool.map(attempt, left)))
+            left = [part for part, error in found.items() if error]
+            if not left:
+                return
+            trouble = found[left[0]]
+        raise trouble
+
+    @staticmethod
+    def copy(source, to):
+        """The file has its real name only once all of it is written."""
+        shutil.copyfile(source, to.with_suffix(".part"))
+        os.replace(to.with_suffix(".part"), to)
 
     def save(self):
-        """What is new since the last time. A file has its real name only once all of it is written."""
+        """What is new since the last time."""
         from small_tests import made
         if time.monotonic() < self.quiet:
             return
         folder = self.args.folder
         try:
             if (folder / "settings.json").exists() and not (self.keep / "settings.json").exists():
-                shutil.copyfile(folder / "settings.json", self.keep / "settings.json")
+                self.copy(folder / "settings.json", self.keep / "settings.json")
             for note in sorted((folder / "done").glob("*.json"), key=lambda p: p.stat().st_mtime):
-                to = self.keep / f"{note.stem}.tar"
-                if to.exists():
+                if note.stem in self.there:
                     continue
-                part = to.with_suffix(".part")
+                part = self.keep / f"{note.stem}.part"
                 with tarfile.open(part, "w") as out:
                     for file in made(self.args, note.stem.replace("_", " ")):
                         out.add(file, str(file.relative_to(folder)))
-                os.replace(part, to)
+                os.replace(part, self.keep / f"{note.stem}.tar")
+                self.there.add(note.stem)
         except OSError as e:
             print(f"      Google Drive doesn't take the finished parts ({type(e).__name__}: {e}). Is it full? The list goes on, and this is tried again every minute.", flush=True)
             self.quiet = time.monotonic() + 60
@@ -241,8 +284,9 @@ def main():
     args, more = p.parse_known_args()
     from prepare_shards import free_memory
 
+    code = subprocess.run(["git", "-C", str(HERE), "log", "-1", "--format=%h of %cd"], capture_output=True, text=True).stdout.strip()
     cores, (card, memory) = len(os.sched_getaffinity(0)), graphics_card()
-    print(f"This machine: {card or 'no graphics card'}{f' with {memory:.0f} GB' if card else ''}, {cores} processor threads, {free_memory() / 1e9:.0f} GB of free memory, "
+    print(f"Code: {code}. This machine: {card or 'no graphics card'}{f' with {memory:.0f} GB' if card else ''}, {cores} processor threads, {free_memory() / 1e9:.0f} GB of free memory, "
           f"{shutil.disk_usage('.').free / 1e9:.0f} GB of free disk.", flush=True)
     if not args.any_machine and (not card or cores < CORES):
         print("\n>>> This machine is the wrong one" + (f": it has only {cores} processor threads, and the matches are played on the processor" if card else ": it has no graphics card") +
@@ -251,8 +295,12 @@ def main():
     beside = max(1, min(8, cores // 3, int(memory // 3)))
     data = Path("data").resolve()
     folder = data / "processed/small-tests"
-    kept = Kept(args.keep, folder)
-    kept.bring()
+    try:
+        kept = Kept(args.keep, folder)
+        kept.bring()
+    except OSError as e:
+        print(f"\n>>> The finished parts can't be brought back from Google Drive just now ({type(e).__name__}: {e}). Nothing is lost. Press Run all again in a few minutes.\n", flush=True)
+        sys.exit(NOT_NOW)
     if wanted := [i for i in SHARDS if not (folder / f"done/rows_{i}.json").exists()]:
         shards(data, wanted, args.api)
     command = [sys.executable, "-u", str(HERE / "small_tests.py"), "--data", str(data), "--longest", str(LONGEST), "--beside", str(beside), *more]
@@ -262,8 +310,8 @@ def main():
         time.sleep(1)
     kept.quiet = 0
     kept.save()
-    lost = [note.stem for note in (folder / "done").glob("*.json") if not (args.keep / f"{note.stem}.tar").exists()]
-    print(f"\n{len(list(args.keep.glob('*.tar')))} finished parts are in Google Drive, in {'/'.join(args.keep.parts[-2:])}." + (f" These {len(lost)} aren't: {', '.join(lost)}." if lost else ""), flush=True)
+    lost = [note.stem for note in (folder / "done").glob("*.json") if note.stem not in kept.there]
+    print(f"\n{len(kept.there)} finished parts are in Google Drive, in {'/'.join(args.keep.parts[-2:])}." + (f" These {len(lost)} aren't: {', '.join(lost)}." if lost else ""), flush=True)
     sys.exit(job.returncode or bool(lost))
 
 

@@ -400,11 +400,16 @@ def find_bot():
 
 
 def faster(model):
-    """The same network, for moves one at a time. The weights of the separate feed-forward networks are put together once, here, and no
+    """The same network, for moves one at a time. The weights of layers that each entity has for itself are put together once, here, and no
     longer for every move, which takes half of its time. Then every step is worked out beforehand, where PyTorch still can (2.16 can't)."""
     import torch
     from compare_bots import DIMS
+    from model.entity import Own
     from model.modules import EntityFFN
+
+    def together(part):
+        weight, bias = (torch.stack([getattr(one, name) for one in part.each]) for name in ("weight", "bias"))
+        return lambda x: torch.baddbmm(bias[:, None], x, weight.mT)
 
     def once(part):
         up, bias, down, last = (torch.stack([getattr(layers[i], name) for i in part.whose]) for layers in (part.up, part.down) for name in ("weight", "bias"))
@@ -419,6 +424,8 @@ def faster(model):
         for part in model.eval().modules():
             if isinstance(part, EntityFFN) and not part.bodies:
                 part.forward = once(part)
+            if isinstance(part, Own):
+                part.forward = together(part)
         if hasattr(torch.jit, "freeze"):
             model = torch.jit.freeze(torch.jit.trace(model, torch.zeros(1, sum(DIMS)).split(DIMS, -1), check_trace=False))
     return model

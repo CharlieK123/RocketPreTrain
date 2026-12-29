@@ -311,18 +311,18 @@ class TestRocketLeague(unittest.TestCase):
         R.report(driver)
 
     def test_faster(self):
-        """The network that plays is the one of the scored matches: the same odds in every row, for the big run bot's kind and the one with separate networks."""
+        """The network that plays is the one of the scored matches: the same odds in every row, for the big run bot's kind, the one with separate networks and the one fitted to the game."""
         import torch
         from compare_bots import DIMS
-        from main import Model
+        from model.entity import network
 
         rng, match, rows = np.random.default_rng(1), nexto_bc.Match(), []
         match.new_game()
         for _ in range(400):
             rows.append(match.observation())
             match.step(np.stack([chaser(row, rng) for row in rows[-1]]))
-        for kind in "shared", "own":
-            model = Model(sight=True, fine=True, ffn=kind).eval()
+        for kind in {}, {"ffn": "own"}, {"fitted": 3}:
+            model = network(**kind).eval()
             fast = R.faster(copy.deepcopy(model))
             with torch.inference_mode():
                 for row in np.concatenate(rows):

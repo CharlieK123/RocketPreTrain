@@ -67,7 +67,7 @@ class SmallTests(unittest.TestCase):
         run, lines = subprocess.Popen(self.command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=ENV), []
         for line in run.stdout:
             lines.append(line)
-            if ", loss on unseen games" in line:
+            if ", training 1, 64x2:" in line and ", loss on unseen games" in line:  # several bots learn at once, and which one is first is luck
                 break
         run.kill()
         run.stdout.close()
@@ -75,10 +75,10 @@ class SmallTests(unittest.TestCase):
         print("".join(lines), flush=True)
         self.assertIn("Alone on this computer", "".join(lines))
         before = {p: p.read_bytes() for p in (self.folder / "done").glob("*.json")}
-        self.assertTrue(any(p.name.startswith("copy") for p in before))
         # One bot is broken: everything that doesn't need it still gets done.
-        bot = next((self.folder / "bots").glob("*-0-64x2.pt"))
-        whole, kind = bot.read_bytes(), bot.name.split("-")[0]
+        kind = next(p.stem.split("_")[1] for p in before if p.match("copy_*_0_64x2.json"))
+        bot = self.folder / f"bots/{kind}-0-64x2.pt"
+        whole = bot.read_bytes()
         bot.write_bytes(whole[:1000])
         out = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8", env=ENV)
         print(out.stdout[-3000:], flush=True)

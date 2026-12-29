@@ -49,7 +49,7 @@ FROZEN, STILL, PREPARE = 5, 4, 8  # rounds that only teach the critic's head bef
 NEVER = 10 ** 9
 ALONE = "clock", "look"  # parts that nothing else may run beside, because they measure times or need much memory
 ROOM = 8e9  # bytes of the disk that have to be free
-SECONDS = {"rows": 150, "kicks": 30, "clock": 120, "look": 180}  # a guess, for the time that is left
+SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "look": 180}  # a guess, for the time that is left
 
 
 def stop(text):
@@ -156,6 +156,8 @@ def clock(args, *sizes):
             for steps in few, few, 4 * few:  # the first one only warms up
                 start = time.perf_counter()
                 bot, _ = teach(args, plays, kind, 0, size, steps, say=lambda line: None)
+                if cuda:
+                    torch.cuda.synchronize()
                 took.append(time.perf_counter() - start)
             ms[kind] = 1000 * max(took[2] - took[1], 1e-4) / (3 * few)
         seconds = {}
@@ -276,7 +278,8 @@ DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, 
 
 def plan(args):
     """The parts by name, in the order in which they're wanted: what each needs first."""
-    parts = {**{f"rows {i}": [] for i in args.shards}, "kicks": []}
+    parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other, each needs 4.5 GB of memory
+    parts["kicks"] = []
     ready = f"clock {' '.join(args.sizes)}"
     parts[ready] = list(parts)
 

@@ -129,14 +129,40 @@ def ffn_of(kind, dim, hidden, drop=0.0):
     return EntityFFN(dim, hidden, {"own": 0, "bodies_first": 0, "bodies": hidden // 4}[kind])
 
 
+class EntityAttention(nn.Module):
+    """Attention in which each of the five entities has queries, keys, values and an output of its own. With the same weights for
+    all it's nn.MultiheadAttention."""
+
+    def __init__(self, dim, heads, entities=5):
+        super().__init__()
+        self.heads = heads
+        self.look = nn.ModuleList(nn.Linear(dim, 3 * dim) for _ in range(entities))  # query, key and value
+        self.out = nn.ModuleList(nn.Linear(dim, dim) for _ in range(entities))
+        for layer in self.look:
+            nn.init.xavier_uniform_(layer.weight)
+        for layer in (*self.look, *self.out):
+            nn.init.zeros_(layer.bias)
+
+    def forward(self, x):
+        """x [rows, entities, dim]"""
+        def own(layers, x):
+            return torch.baddbmm(torch.stack([one.bias for one in layers])[:, None], x, torch.stack([one.weight for one in layers]).mT)
+
+        rows, entities, dim = x.shape
+        seen = own(self.look, x.transpose(0, 1)).view(entities, rows, 3, self.heads, -1)
+        heard = F.scaled_dot_product_attention(*seen.permute(2, 1, 3, 0, 4))  # each [rows, heads, entities, dim / heads]
+        return own(self.out, heard.permute(2, 0, 1, 3).reshape(entities, rows, dim)).transpose(0, 1)
+
+
 class Block(nn.Module):
-    def __init__(self, dim, att_heads, ffn_hidden, drop=0.0, ffn="shared"):
-        """ffn: ffn_of. With bodies_first both cars and the ball pass one small network, the same for all three, and what comes
+    def __init__(self, dim, att_heads, ffn_hidden, drop=0.0, ffn="shared", attention="shared"):
+        """attention: shared, or own for weights of its own for each entity (EntityAttention).
+        ffn: ffn_of. With bodies_first both cars and the ball pass one small network, the same for all three, and what comes
         out goes through each one's own. Game and pads pass only their own."""
         super().__init__()
 
         self.norm1 = nn.LayerNorm(dim, eps=1e-6)
-        self.att = nn.MultiheadAttention(dim, att_heads, dropout=drop, batch_first=True, bias=True)
+        self.att = EntityAttention(dim, att_heads) if attention == "own" else nn.MultiheadAttention(dim, att_heads, dropout=drop, batch_first=True, bias=True)
 
         self.norm2 = nn.LayerNorm(dim, eps=1e-6)
         self.fwd = ffn_of(ffn, dim, ffn_hidden, drop)
@@ -144,7 +170,7 @@ class Block(nn.Module):
 
     def forward(self, x):
         z = self.norm1(x)
-        x = x + self.att(z, z, z, need_weights=False)[0]
+        x = x + (self.att(z) if isinstance(self.att, EntityAttention) else self.att(z, z, z, need_weights=False)[0])
 
         if self.first:
             bodies, rest = x[:, :3], x[:, 3:]

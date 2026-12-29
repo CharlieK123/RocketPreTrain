@@ -80,27 +80,29 @@ Every kind of looking ahead in BC beats normal BC after PPO, in every pair playe
 ## Do the 1-second version (L) and the high-level one (F) teach the same thing? (Charlie's question)
 For the high-level side yes, and L also teaches details that F doesn't. The yardstick is always two bots of the same kind with other seeds.
 
-**What the network knows after BC.** Its tokens are frozen, small readers learn from 300,000 rows of the training games and answer on 80,000 rows of 40 unseen ones. Means of N 2, L 4, F 2 and Z 2 bots. The first five are areas under the ROC curve. "Moves" is the share of the variance of the way that is explained. "Kind" is F's own task, log loss.
+**What the network knows after BC.** Its tokens are frozen, small readers learn from 300,000 rows of the training games and answer on 80,000 rows of 40 unseen ones. Means of 2 N, 4 L, 4 F, 3 G and 2 Z bots. G is F with kinds that no bot had a hand in: k-means of where the ball and both cars are (13,450 steps too). The first five are areas under the ROC curve. "Moves" is the share of the variance of the way that is explained. "Kind" is F's own task, log loss.
 
-| | N | L | F | Z | two L | two F | L and F |
-|---|---|---|---|---|---|---|---|
-| I go back, 4 s | .846 | .929 | .931 | .936 | .937 | .936 | .937 |
-| the other goes back, 4 s | .814 | .915 | .915 | .926 | .928 | .926 | .930 |
-| I challenge, 4 s | .777 | .828 | .828 | .836 | .836 | .834 | .837 |
-| who scores, goal 5 to 10 s away | .720 | .799 | .808 | .826 | .818 | .821 | .822 |
-| ball in my half in 6 s | .720 | .800 | .808 | .810 | .807 | .812 | .812 |
-| ball moves, 1 s | .434 | .769 | .590 | .781 | .820 | .721 | .807 |
-| other car moves, 1 s | .327 | .589 | .453 | .605 | .686 | .567 | .687 |
-| ball moves, 10 s | .294 | .509 | .408 | .513 | .531 | .481 | .529 |
-| kind in 3 s (lower is better) | 4.613 | 3.964 | 3.871 | 3.809 | 3.876 | 3.806 | 3.815 |
-| kind in 10 s | 4.161 | 4.049 | 4.027 | 4.023 | 4.036 | 4.020 | 4.023 |
+| | N | L | F | G | Z | two L | two F | L and F | L and G |
+|---|---|---|---|---|---|---|---|---|---|
+| I go back, 4 s | .846 | .929 | .931 | .932 | .936 | .937 | .937 | .937 | .938 |
+| the other goes back, 4 s | .814 | .915 | .916 | .923 | .926 | .928 | .927 | .930 | .931 |
+| I challenge, 4 s | .777 | .828 | .828 | .828 | .836 | .836 | .834 | .837 | .837 |
+| who scores, goal 5 to 10 s away | .720 | .799 | .810 | .814 | .826 | .818 | .823 | .823 | .821 |
+| ball in my half in 6 s | .720 | .800 | .807 | .809 | .810 | .807 | .812 | .812 | .813 |
+| ball moves, 1 s | .434 | .769 | .614 | .626 | .781 | .820 | .732 | .807 | .814 |
+| other car moves, 1 s | .327 | .589 | .472 | .500 | .605 | .686 | .592 | .687 | .699 |
+| ball moves, 10 s | .294 | .509 | .422 | .429 | .513 | .531 | .488 | .529 | .530 |
+| kind in 3 s (lower is better) | 4.613 | 3.964 | 3.872 | 3.890 | 3.809 | 3.876 | 3.802 | 3.815 | 3.813 |
+| kind in 10 s | 4.161 | 4.049 | 4.029 | 4.026 | 4.023 | 4.036 | 4.020 | 4.023 | 4.023 |
 
-- On the big questions L and F are level, and the two side by side know no more than two of a kind.
-- L gets 84 to 87% of the way from N to F in F's own task, without having learned it. F gets less than half of the way from N to L in where things are in a second.
+- On the big questions L, F and G are level within about .01, and L side by side with F or G knows at most .007 more than two L.
+- L gets 84 to 88% of the way from N to F in F's own task, without having learned it. F gets about half of the way from N to L in where things are in a second.
 - F's tokens can be worked out from L's by a linear map as well as from another F's (62% of the variance for both), L's from F's less well than from another L's (66 and 75%).
-- So what F knows lies inside what L knows. A caution: F's kinds were made from the thoughts of L_2, which may make the two more alike.
+- So what F knows lies inside what L knows. It isn't because F's kinds were made from the thoughts of L_2: G comes out the same.
 
-**How they play after the same PPO** (3M decisions, 128 games each against NN_2 at 3M, 3 N, 5 L, 2 F, 5 Z): none of 27 measures tells L and F apart beyond chance. Goals for and against a game: N 4.6 and 4.5, L 6.1 and 3.9, F 5.8 and 4.0, Z 6.1 and 3.9. On the same places the likeliest move is the same in 56% (L and F), 56% (two L), 57% (two F), 55% (N and L). The moves of L and F do lie about 1 point further apart than those of two bots of a kind. Tables: `same_play.md`, `same_knowledge.txt` in the lab's folder.
+**How they play after the same PPO** (3M decisions, 128 games each against NN_2 at 3M, 3 N, 5 L, 4 F, 5 Z): over 28 measures together L and F lie no further apart than chance gives (20 in 100), L and N do (the smallest share possible, 1 in 56). Goals for and against a game: N 4.6 and 4.5, L 6.1 and 3.9, F 5.7 and 4.1, Z 6.1 and 3.9. On the same places the likeliest move is the same in about 56% for L and F as for two bots of a kind. Beyond the seed L and F lie 1.1 points apart before PPO and 0.7 after it, L and N 1.2 to 1.4. Tables: `same_play.md`, `same_knowledge.txt` in the lab's folder.
+
+**Foreseeing plain positions instead of latents** (P, the same predictor, the later inputs as its target, two bots): after 3M of PPO +0.89 and +0.61 against N, and 0.7 to 2.2 behind the L bots, so less than half of the gain.
 
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:

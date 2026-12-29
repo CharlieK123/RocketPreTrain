@@ -377,7 +377,7 @@ def title(path, name=NAME):
     return f"{name}{f' {len(shards)} shards' if shards else ''} {rows_seen(path) / 1e6:.0f}M rows"
 
 
-def main():
+def parse(words=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--all", action="store_true", help="Learn from all shards but one, for a night, instead of from the first ten")
     p.add_argument("--scores", action="store_true", help="No training and no viewer: wait for the bot, then play its matches")
@@ -400,14 +400,28 @@ def main():
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--device", default="cuda")
-    args = p.parse_args()
+    args = p.parse_args(words)
     if args.plain and not args.nexto:
         p.error("--plain is for --nexto")
     if args.width % 64 or args.quick and (args.width != WIDTH or FFNS[args.ffn]):
         p.error("--width is a multiple of 64, and --quick goes with neither --width nor --ffn")
     args.size = f"quick {args.quick}" if args.quick else (f"{args.width} wide " * (args.width != WIDTH) + FFNS[args.ffn]).strip()
+    return args
 
+
+def name_of(args):
+    """The bot's name, without the size of its network."""
+    return " ".join(word for word in (NAME, args.fix, "with Nexto" * bool(args.nexto), "plain" * args.plain, str(args.nexto) if args.nexto not in (0, NEXTO) else "") if word)
+
+
+def checkpoints(home, name, what, count):
+    return [home / f"checkpoint_v4_{name.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
+
+
+def main():
     from retrain_v4 import find_data
+
+    args = parse()
 
     C.stage("Rows the older bots learned from, repeats included")
     data = find_data()
@@ -418,16 +432,13 @@ def main():
     if not before:
         C.stop("the bot that this one is compared with is missing (no spin on time after 4 passes, job 007).")
 
-    def checkpoints(name, what, count):
-        return [home / f"checkpoint_v4_{name.replace(' ', '-')}_{what}-mean_{n}.pt" for n in range(1, count + 1)]
-
-    name = " ".join(word for word in (NAME, args.fix, "with Nexto" * bool(args.nexto), "plain" * args.plain, str(args.nexto) if args.nexto not in (0, NEXTO) else "") if word)
-    big = checkpoints(name, "all", args.passes * PIECES)
+    name = name_of(args)
+    big = checkpoints(home, name, "all", args.passes * PIECES)
     name = f"{name} {args.size}".strip()
     called = name if not args.all else f"quick bot {args.quick}" if args.quick else f"{BIG} {args.size}".strip()
-    paths = checkpoints(name, "all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
+    paths = checkpoints(home, name, "all" if args.all else args.shards, args.passes * PIECES if args.all else PIECES)
     older = f"{NAME} {args.before}".strip()
-    ten = checkpoints(older, args.shards, PIECES)[-1]
+    ten = checkpoints(home, older, args.shards, PIECES)[-1]
     if ten != paths[-1] and ten.exists():
         before = title(ten, BEST if args.all else older)
         files[before] = ten

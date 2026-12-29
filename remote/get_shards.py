@@ -13,6 +13,7 @@ program: they are not saved, not printed, and not in any error message. A key th
 """
 import argparse
 import base64
+import getpass
 import hashlib
 import http.client
 import importlib
@@ -68,7 +69,7 @@ def trust():
 
 
 class Backblaze:
-    """Signing in, listing and reading. Messages name the call and the answer, never the keys."""
+    """Signing in, listing, reading and adding files. Messages name the call and the answer, never the keys."""
 
     def __init__(self, key_id, key, api=API):
         self.api, self.context, self.lock, self.token = api, trust(), threading.Lock(), None
@@ -78,11 +79,11 @@ class Backblaze:
     def __repr__(self):
         return "Backblaze"
 
-    def connect(self, url):
+    def connect(self, url, patience=30):
         where = urllib.parse.urlsplit(url)
         if where.scheme == "https":
-            return http.client.HTTPSConnection(where.netloc, timeout=30, context=self.context)
-        return http.client.HTTPConnection(where.netloc, timeout=30)
+            return http.client.HTTPSConnection(where.netloc, timeout=patience, context=self.context, blocksize=CHUNK)
+        return http.client.HTTPConnection(where.netloc, timeout=patience, blocksize=CHUNK)
 
     def ask(self, base, call, login, **what):
         for wait in (1, 2, 4, 8, 16, None):
@@ -111,14 +112,53 @@ class Backblaze:
             about = answer["apiInfo"]["storageApi"]
             self.account, self.calls, self.files, self.token = answer["accountId"], about["apiUrl"], about["downloadUrl"], answer["authorizationToken"]
             self.bucket = {b["name"]: b["id"] for b in about["allowed"].get("buckets") or []}.get(BUCKET)  # for a key of one bucket
+            self.may = about["allowed"]["capabilities"]
 
-    def list(self, folder=None):
-        """{name: (size, SHA-1 or None)} of the files right in this folder of the bucket, or of all files in it."""
+    def find_bucket(self):
         if self.bucket is None:
             found = self.ask(self.calls, "b2_list_buckets", self.token, accountId=self.account, bucketName=BUCKET)["buckets"]
             if not found:
                 raise Refused(f"These keys cannot see the bucket {BUCKET}")
             self.bucket = found[0]["bucketId"]
+
+    def add(self, path, name):
+        """A new file in the bucket. Whoever calls this has made sure that the bucket has none of that name. A file that is gone gives a FileNotFoundError."""
+        self.find_bucket()
+        sha1, size = sha1_of(path), path.stat().st_size
+        for wait in (1, 2, 4, 8, 16, 30, 60, 60, None):
+            token, why = self.token, ""
+            try:
+                where = self.ask(self.calls, "b2_get_upload_url", token, bucketId=self.bucket)
+                link = self.connect(where["uploadUrl"], 300)
+                try:
+                    with open(path, "rb") as f:
+                        link.request("POST", urllib.parse.urlsplit(where["uploadUrl"]).path, f, {
+                            "Authorization": where["authorizationToken"], "X-Bz-File-Name": urllib.parse.quote(name), "X-Bz-Content-Sha1": sha1,
+                            "Content-Type": "application/octet-stream", "Content-Length": str(size)})
+                        answer = link.getresponse()
+                        why, text = answer.status, answer.read()
+                finally:
+                    link.close()
+                if why == 200:
+                    return
+                if "cap_exceeded" in code_of(text) or why in (400, 403):
+                    raise Refused(f"Backblaze doesn't take {name} ({why} {code_of(text)}). A limit of the account is set at secure.backblaze.com under Caps & Alerts")
+            except Refused as e:
+                if "auth_token" not in str(e):
+                    raise
+                self.sign_in(token)
+                why = "the sign-in was over"
+            except FileNotFoundError:
+                raise
+            except (OSError, http.client.HTTPException) as e:
+                why = type(e).__name__
+            if wait is None:
+                raise Refused(f"Backblaze didn't take {name}, the last time because of {why}")
+            time.sleep(wait)
+
+    def list(self, folder=None):
+        """{name: (size, SHA-1 or None)} of the files right in this folder of the bucket, or of all files in it."""
+        self.find_bucket()
         out, start, where = {}, "", {"prefix": ""} if folder is None else {"prefix": folder + "/", "delimiter": "/"}
         while True:
             answer = self.ask(self.calls, "b2_list_file_names", self.token, bucketId=self.bucket, maxFileCount=10000, startFileName=start, **where)
@@ -154,10 +194,10 @@ class File:
 class Download:
     """All pieces of all files, in order, over as many connections as pay off.
 
-    done(shard) is called when all files of a shard are there and right."""
+    done(shard) is called when all files of a shard are there and right. room(shard) says whether there is room for one more yet."""
 
-    def __init__(self, store, files, done=lambda shard: None, reserve=10e9, connections=CONNECTIONS, say=SAY):
-        self.store, self.done, self.reserve, self.connections, self.say = store, done, reserve, connections, say
+    def __init__(self, store, files, done=lambda shard: None, reserve=10e9, connections=CONNECTIONS, say=SAY, room=lambda shard: True):
+        self.store, self.done, self.reserve, self.connections, self.say, self.room = store, done, reserve, connections, say, room
         self.lock, self.pieces, self.missing = threading.Lock(), deque(), {}
         self.size, self.bytes, self.reading, self.writing = 0, 0, 0., 0.
         self.failed, self.stopped, self.last, self.fair = {}, None, time.monotonic(), 0
@@ -181,7 +221,11 @@ class Download:
         """The next piece, or None when there is nothing left to begin."""
         with self.lock:
             while self.pieces and not self.stopped:
-                file, start = self.pieces.popleft()
+                file, start = self.pieces[0]
+                if file.shard not in self.failed and not self.room(file.shard):
+                    self.last = time.monotonic()
+                    return None
+                self.pieces.popleft()
                 if file.shard in self.failed:
                     continue
                 if start == 0:
@@ -395,8 +439,10 @@ def rename(old, new, patience=300):
 def paste(what):
     """A line that is typed or pasted into the window. Windows doesn't show it there."""
     print(f"\n>>> Paste the Backblaze {what} and press Enter. The window doesn't show it: ", end="", flush=True)
-    if os.name != "nt" or not sys.stdin.isatty():
+    if not sys.stdin.isatty():
         return input().strip()
+    if os.name != "nt":
+        return getpass.getpass("").strip()
     import ctypes
     from ctypes import wintypes
     kernel, mode = ctypes.WinDLL("kernel32"), wintypes.DWORD()
@@ -434,12 +480,12 @@ def sign_in(api=API):
     return None
 
 
-def choose(store, data, count):
-    """The files of the first `count` shards after the ten old ones that Backblaze has with their labels."""
+def choose(store, data, count, first=OLD, states=STATES):
+    """The files of `count` shards, from this one on, that Backblaze has with their labels."""
     there = {**store.list(f"v2-15hz/{RANK}"), **store.list(f"v2-15hz-idm-v2/{RANK}")}
-    shards, i, most = [], OLD, max((int(name.rsplit("_", 1)[1][:5]) for name in there if name.endswith(LABELS[0])), default=0)
+    shards, i, most = [], first, max((int(name.rsplit("_", 1)[1][:5]) for name in there if name.endswith(LABELS[0])), default=0)
     while len(shards) < count and i <= most:
-        names = [(f"v2-15hz/{RANK}/shard_{i:05d}{e}", data / RANK / "states" / f"shard_{i:05d}{e}") for e in STATES]
+        names = [(f"v2-15hz/{RANK}/shard_{i:05d}{e}", data / RANK / "states" / f"shard_{i:05d}{e}") for e in states]
         names += [(f"v2-15hz-idm-v2/{RANK}/shard_{i:05d}{e}", data / RANK / "labels" / f"shard_{i:05d}{e}") for e in LABELS]
         if all(remote in there for remote, _ in names):
             shards.append([File(i, remote, path, *there[remote]) for remote, path in names])

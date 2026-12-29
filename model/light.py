@@ -74,6 +74,9 @@ def network_of(weights):
         from model.quick import Quick
         width, size = weights["net.0.weight"].shape
         return (Quick if size == Quick.SIZE else Light)(width, len(weights["net.9.weight"]))
+    if "path_up.each.0.weight" in weights:
+        from model.entity import EntityModel
+        return EntityModel(len(weights["policy.fc2.weight"]), len(weights["encoders.0.fc2.weight"]), sum(name.endswith(".norm1.weight") for name in weights))
     from main import Model
     marks = {"split": "fwd.shared.fc1", "bodies_first": "first.0", "bodies": "fwd.common_up", "own": "fwd.up.0", "corrected": "fwd.up.0.0"}
     ffn = next((kind for kind, name in marks.items() if f"transformer.blocks.0.{name}.weight" in weights), "shared")

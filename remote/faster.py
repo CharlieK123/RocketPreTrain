@@ -13,6 +13,8 @@ usual network and for the one with an FFN for each entity:
 All start from the same weights and learn the same rows in the same order. So the loss after 60 steps has to be the same, but
 for rounding. If it isn't, that way is no good, however fast. The last two come at the very end.
 
+--fitted does all that for the network of model/entity.py with 4 and 8 blocks instead, next to the one with own FFNs.
+
 Then networks with 2, 3, 4, 6 and 8 blocks: how many moves a second they play, as they are and recorded as a CUDA graph, and
 how many they learn. PPO plays with 64 to a few thousand cars at once.
 
@@ -47,6 +49,7 @@ TRITON = {"2.11": "3.6.0.post26", "2.16": "3.9.0.post30"}  # what goes with the 
 WAYS = {"as it is": {}, "plain attention": {"plain": True}, "Muon in one go": {"one_go": True}, "CUDA graphs": {"record": True},
         "torch.compile": {"compile_model": True}, "both": {"compile_model": "reduce-overhead"}}  # what Optimise is told
 NETWORKS = {"usual, 8 blocks": {}, "own FFNs, 8 blocks": {"ffn": "own"}}
+FITTED = {f"fitted, {k} blocks": {"fitted": k} for k in (2, 3, 4, 8)}  # model/entity.py
 BLOCKS = 2, 3, 4, 6, 8
 CARS = 64, 1024, 4096  # moves in one go
 SAME = .02  # as far as rounding may take the loss after the first steps
@@ -96,6 +99,7 @@ def main():
     p.add_argument("--seconds", type=float, default=6, help="that a way of training is measured for")
     p.add_argument("--warm", type=int, default=60, help="Steps before that")
     p.add_argument("--rows", type=int, default=0, help="Another size of batch, for testing only")
+    p.add_argument("--fitted", action="store_true", help="The network of model/entity.py next to the one with own FFNs")
     p.add_argument("--ways", nargs="+", choices=WAYS, default=list(WAYS))
     args = p.parse_args()
 
@@ -116,7 +120,7 @@ def main():
     import clean_shards as C
     from learned_kick_offs import rows
     from loader import OBJ_LENGTHS
-    from main import Model
+    from model.entity import network as made_of
     from model.train import Optimise
     from same_training import falling
 
@@ -137,7 +141,7 @@ def main():
 
     def network(kind):
         torch.manual_seed(67)
-        return Model(sight=True, fine=True, **kind).scale_to(inputs).to(args.device)
+        return made_of(**kind).scale_to(inputs).to(args.device)
 
     def learn(kind, seconds, plain=False, **way):
         """The seconds a step takes, the loss after the first ones, the memory it takes and the minutes until all runs."""
@@ -172,11 +176,14 @@ def main():
         found["memory"] = torch.cuda.max_memory_reserved() / 1e9 if cuda else 0
         return found
 
+    own = {"own FFNs, 8 blocks": {"ffn": "own"}}
+    networks = {**own, **{name: FITTED[name] for name in ("fitted, 4 blocks", "fitted, 8 blocks")}} if args.fitted else NETWORKS
+    depths = {**own, **FITTED} if args.fitted else {"usual, 8 blocks": {}, **{f"own FFNs, {k} blocks": {"ffn": "own", "blocks": k} for k in BLOCKS}}
     usual, best = {}, {}
 
     def compare(ways):
         """A table for each network: how fast it learns in each of these ways."""
-        for name, kind in NETWORKS.items():
+        for name, kind in networks.items():
             C.stage(f"Learning, {name}, {sum(w.numel() for w in network(kind).parameters()) / 1e6:.1f}M weights, batches of {batch:,}")
             print(f"{'':18}{'rows a second':>15}{'':>9}{'loss after':>12}{'memory':>10}{'ready after':>13}{'a big run takes':>17}", flush=True)
             for way in ways:
@@ -236,7 +243,7 @@ def main():
     C.stage("What each block costs: moves a second")
     ways = [(cars, record) for record in ((False, True) if cuda else (False,)) for cars in CARS]
     print(f"{'':20}{'weights':>9}" + "".join(f"{f'plays {cars:,}':>14}" + "*" * record for cars, record in ways) + f"{f'learns {batch:,}':>15}{'a big run takes':>17}", flush=True)
-    for name, kind in {"usual, 8 blocks": {}, **{f"own FFNs, {k} block{'s' * (k > 1)}": {"ffn": "own", "blocks": k} for k in BLOCKS}}.items():
+    for name, kind in depths.items():
         net, line = network(kind).eval(), []
         for cars, record in ways:
             try:
@@ -249,9 +256,10 @@ def main():
     print("* recorded as a CUDA graph" * cuda, flush=True)
 
     if cuda:
-        C.stage("What the graphics card spends its time on, own FFNs, 8 blocks")
+        name, kind = list(networks.items())[1]
+        C.stage(f"What the graphics card spends its time on, {name}")
         try:
-            print(where_to(network({"ffn": "own"}), same, Optimise), flush=True)
+            print(where_to(network(kind), same, Optimise), flush=True)
         except Exception:
             traceback.print_exc()
 

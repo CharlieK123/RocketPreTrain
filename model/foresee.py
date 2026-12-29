@@ -91,25 +91,35 @@ class Far(nn.Module):
 
 class Agent(nn.Module):
     def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0):
-        """eye: the critic and the predictor don't share the network of the moves, they look with one of their own that starts as a copy of it
-        (look() makes it from a bot without one). What they learn then can't move the policy. rival: it also has a head that guesses the other player's move of now, as odds over the same 279 moves. Like the
-        predictor, that's only for training."""
+        """eye: the critic and the predictor don't share the network of the moves, they look with one of their own, so what they learn can't move
+        the policy. True: as large as that of the moves. (width, blocks): of its own size, and a small one costs a big bot next to nothing.
+        look() gives one to a bot that has none. rival: it also has a head that guesses the other player's move of now, as odds over the same
+        279 moves. Like the predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": eye, "far": far}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": False, "far": far}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
-        self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
-        nn.init.zeros_(self.critic[1].fc2.weight)
-        self.ahead = Ahead(width, foresee, told, times) if foresee else None
+        self.judges(width)
         self.rival = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 279)) if rival else None
         self.far = Far(width, far) if far else None  # how many kinds of situation it tells apart
         self.eye = None
         if eye:
-            self.look()
+            self.look(self if eye is True else Agent(*eye, ffn=ffn))
 
-    def look(self):
-        self.about["eye"] = True
-        self.eye = copy.deepcopy(nn.ModuleList([self.net.encoder, self.net.transformer.blocks]))
+    def judges(self, width):
+        self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
+        nn.init.zeros_(self.critic[1].fc2.weight)
+        about = self.about
+        self.ahead = Ahead(width, about["foresee"], about["told"], about["times"]) if about["foresee"] else None
+
+    def look(self, like=None):
+        """From now on the critic and the predictor look with a copy of the network of `like`, any agent, or of this one."""
+        like = like or self
+        width, blocks = like.about["width"], like.about["blocks"]
+        self.about["eye"] = [width, blocks] if like is not self else True
+        self.eye = copy.deepcopy(nn.ModuleList([like.net.encoder, like.net.transformer.blocks]))
+        if width != self.about["width"]:
+            self.judges(width)
 
     def tokens(self, x):
         x = self.net.encoder(*x.split(DIMS, 1))

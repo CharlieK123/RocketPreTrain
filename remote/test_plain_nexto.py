@@ -91,10 +91,13 @@ def play(nexto, steps, seed=0):
     torch.manual_seed(seed)
     match, x, did, odds = nexto_bc.Match(), [], [], []
     match.new_game()
-    for step in range(steps):
+    still = 0
+    for _ in range(steps):
         if match.done:
             match.new_game()
-        if step == 20:  # the stand-in wouldn't hit the ball, so it falls on a car
+        still = 0 if match.hit else still + 1
+        if still == 20:  # the stand-in wouldn't hit the ball at a kick-off, nor at the one after a goal, so it falls on a car
+            still = 0
             ball = match.engine._arena.ball.get_state()
             ball.pos = match.engine._arena.get_cars()[0].get_state().pos
             match.engine._arena.ball.set_state(ball)
@@ -134,6 +137,10 @@ class TestPlainNexto(unittest.TestCase):
             self.assertGreater((own.argmax(1) == odds.argmax(1)).mean(), .98)
             for a in range(0, len(x) - 250, 250):  # as few as more_nexto.py keeps to check with
                 self.assertTrue(nexto.fits(x[a:a + 250], did[a:a + 250], .95)[2])
+            waiting = x[:250].copy()
+            waiting[:, 59] = 0  # a kick-off that nobody takes
+            with self.assertRaisesRegex(RuntimeError, "Too few rows"):
+                nexto.fits(waiting, did[:250], .95)
             for name, part, a, b in (("nexto_exact_v3", "train/part_0000", 0, 1200), ("nexto_exact_v3", "validation/part_0000", 1200, 1900), ("nexto_exact_more", "train/part_0000", 1900, None)):
                 part = data / name / part
                 part.mkdir(parents=True)

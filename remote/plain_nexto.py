@@ -102,7 +102,7 @@ class PlainNexto(nexto_bc.Teacher):
             question[:, 0, 24:] = last
         with torch.inference_mode():
             z, _ = self.actor(tuple(map(torch.from_numpy, (question, seen, mask))))
-            return (z.reshape(len(rows), -1) * float(np.log((1 + beta) / (1 - beta)) / np.log(3))).softmax(-1).numpy()
+            return (z.reshape(len(rows), len(self.table)) * float(np.log((1 + beta) / (1 - beta)) / np.log(3))).softmax(-1).numpy()
 
     def fits(self, x, did, beta):
         """How likely this Nexto finds the moves that were played, how likely it finds its own on average, and whether the two

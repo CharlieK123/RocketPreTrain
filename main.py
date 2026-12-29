@@ -9,7 +9,7 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279, sight=False, fine=False, width=256, ffn="shared"):
+    def __init__(self, action_space=279, sight=False, fine=False, width=256, ffn="shared", blocks=8):
         """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
         fine: with sight, also both cars and the ball magnified.
         width: numbers per token. A head of attention always has 64 of them, so a wider network has more heads.
@@ -26,7 +26,7 @@ class Model(nn.Module):
 
         self.transformer = Transformer(
             dim=width,
-            num_blocks=8,
+            num_blocks=blocks,
             att_heads=width // 64,
             ffn_hidden=4 * width,
             pool_heads=4,

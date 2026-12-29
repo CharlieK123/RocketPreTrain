@@ -80,4 +80,5 @@ def network_of(weights):
     if ffn == "own" and (first := sum(name.endswith("fwd.up.0.weight") for name in weights) - sum(name.endswith("fwd.up.4.weight") for name in weights)):
         ffn = f"first{first}"
     return Model(len(weights["transformer.policy.fc2.weight"]), sight="encoder.sight.mu" in weights,
-                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]), ffn=ffn)
+                 fine=weights["encoder.ball_encoder.fc1.weight"].shape[1] > 9, width=len(weights["encoder.ball_encoder.fc2.weight"]), ffn=ffn,
+                 blocks=sum(name.endswith(".norm1.weight") for name in weights))

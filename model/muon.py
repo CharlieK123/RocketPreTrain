@@ -8,6 +8,7 @@ import math
 from collections import defaultdict
 
 import torch
+import torch.nn.functional as F
 
 
 def orthogonal(update, steps=5):
@@ -23,9 +24,22 @@ def orthogonal(update, steps=5):
     return x.to(update.dtype)
 
 
+def as_one(updates):
+    """The same for matrices of all shapes in one go. Each is filled up with zeros to the size of the largest, which changes
+    neither its norm nor anything in the steps: rows and columns of zeros stay zeros."""
+    wide = [u if u.shape[0] <= u.shape[1] else u.mT for u in updates]
+    rows, columns = (max(u.shape[k] for u in wide) for k in (0, 1))
+    x = orthogonal(torch.stack([F.pad(u, (0, columns - u.shape[1], 0, rows - u.shape[0])) for u in wide]))
+    x = [one[:u.shape[0], :u.shape[1]] for one, u in zip(x.unbind(), wide)]
+    return [one if w is u else one.mT for one, w, u in zip(x, wide, updates)]
+
+
 class Muon(torch.optim.Optimizer):
-    def __init__(self, params, lr=1e-2, momentum=.95, weight_decay=.01, betas=(.9, .999), eps=1e-8):
-        """weight_decay: only for the matrices. betas and eps: only for the rest."""
+    def __init__(self, params, lr=1e-2, momentum=.95, weight_decay=.01, betas=(.9, .999), eps=1e-8, one_go=False):
+        """weight_decay: only for the matrices. betas and eps: only for the rest.
+        one_go: turn the matrices of all shapes together. More arithmetic, but a tenth of the calls, so a card that waits for
+        the processor is faster with it. The result is the same but for rounding."""
+        self.one_go = one_go
         params = list(params)
         both = [[p for p in params if (p.ndim == 2) == matrices] for matrices in (True, False)]
         super().__init__([{"params": group, "matrices": matrices} for group, matrices in zip(both, (True, False)) if group],
@@ -49,6 +63,9 @@ class Muon(torch.optim.Optimizer):
         torch._foreach_add_(means, grads)
         updates = torch._foreach_add(grads, means, alpha=momentum)
         torch._foreach_mul_(params, 1 - lr * group["weight_decay"])
+        if self.one_go:
+            torch._foreach_add_(params, torch._foreach_mul(as_one(updates), [-lr * .2 * math.sqrt(max(p.shape)) for p in params]))
+            return
         alike = defaultdict(list)  # matrices of one shape go through together, which a GPU does much faster
         for p, update in zip(params, updates):
             alike[p.shape].append((p, update))

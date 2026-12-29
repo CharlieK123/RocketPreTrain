@@ -10,6 +10,7 @@ Close to the ball a few units decide, and in a row, where places are divided by 
 
 None of it says what to do. That is still learned from people only.
 """
+import functools
 import math
 
 import torch
@@ -27,6 +28,14 @@ GRAVITY = 650.
 BOUNCE = .6  # of its speed that it keeps
 SIZE = 135
 FINE = 51, 30, 30  # what own car, other car and ball bring once more, magnified
+
+
+@functools.lru_cache(None)
+def constant(values, like, device):
+    """These numbers as a tensor that stays on the device. Bringing them there for every batch takes time, and a recorded
+    CUDA graph can't do it. like: the type."""
+    with torch.inference_mode(False):
+        return torch.tensor(values, dtype=like, device=device)
 
 
 def heights(z, speed, t):
@@ -51,7 +60,7 @@ def roll_on(place, speed, times=TIMES):
     stepping, so it costs next to nothing. On real rows where nobody touches the ball, half of the forecasts are within
     131 units after a second, as with small steps (130). If it flew straight on: 363.
     """
-    t = place.new_tensor(times)[None]
+    t = constant(tuple(times), place.dtype, place.device)[None]
     slowed = t - .015 * t ** 2
     (x, y, z), (to_side, to_end, up) = place.split(1, 1), speed.split(1, 1)
     side, end = 4096 - RADIUS, 5120 - RADIUS
@@ -89,13 +98,14 @@ def sights(x):
     def from_car(v):
         return torch.einsum("nij,ntj->nti", axes, v)
 
+    field, times, goal = (constant(v, x.dtype, x.device) for v in (FIELD, TIMES, GOAL))
     here = 1 - x[:, 46:47]  # 0 while the other car is demolished
-    me, my_speed = x[:, :3] * x.new_tensor(FIELD), on_field(x[:, 3:6]) * FAST
+    me, my_speed = x[:, :3] * field, on_field(x[:, 3:6]) * FAST
     other, its_speed = me + on_field(x[:, 26:29]) * FAR, my_speed + on_field(x[:, 29:32]) * FAST
     ball, ball_speed = me + on_field(x[:, 48:51]) * FAR, my_speed + on_field(x[:, 51:54]) * FAST
 
     # The ball a moment later, seen from where the car would then be if it just carried on
-    path, later = roll_on(ball, ball_speed), x.new_tensor(TIMES)[None, :, None]
+    path, later = roll_on(ball, ball_speed), times[None, :, None]
 
     def carried_on(place, speed, wheels):
         there = place[:, None] + speed[:, None] * later
@@ -108,8 +118,7 @@ def sights(x):
              distance(miss)[..., 0], distance(other_miss)[..., 0] * here]
 
     # The moment seen from the field, and from a car that stands level
-    goal = x.new_tensor(GOAL)
-    home = goal * goal.new_tensor([1., -1., 1.])
+    home = constant((GOAL[0], -GOAL[1], GOAL[2]), x.dtype, x.device)
     to_ball, to_goal, to_home, its_way = unit(ball - me), unit(goal - ball), unit(home - ball), unit(ball - other)
     flat = unit(F.pad(nose[:, :2], (0, 1)) + 1e-6)
     side = torch.stack([-flat[:, 1], flat[:, 0], torch.zeros_like(flat[:, 0])], 1)
@@ -117,7 +126,7 @@ def sights(x):
     def level(v):
         return torch.cat([dot(v, flat), dot(v, side), v[:, 2:]], 1)
 
-    moment = [my_speed / FAST, ball / x.new_tensor(FIELD), ball_speed / FAST, other / x.new_tensor(FIELD) * here,
+    moment = [my_speed / FAST, ball / field, ball_speed / FAST, other / field * here,
               its_speed / FAST * here, on_field(x[:, 35:38]),
               distance(ball - me), distance(ball - other) * here, distance(other - me) * here, distance(ball - goal),
               distance(ball - home), distance(me - home), distance(other - goal) * here,

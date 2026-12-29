@@ -80,6 +80,28 @@ class TestLessons(unittest.TestCase):
         # An epoch that is longer than a pass goes on with the next one.
         self.assertEqual(len(list(A.lessons(Pass(), 9 * size)(0))), 9 * size)
 
+    def test_tidy(self):
+        """Every part removes those before it, but the last of a pass. One that is open elsewhere, which Windows refuses, goes with the next."""
+        import all_improvements as A
+
+        def left(*, open_until, all_shards):
+            with tempfile.TemporaryDirectory() as tmp:
+                paths, unlink, parts = [Path(tmp) / f"bot_{n}.pt" for n in range(1, 7)], Path.unlink, []
+
+                def refuse(path, **how):
+                    if path == paths[1] and len(parts) < open_until:
+                        raise PermissionError(13, "used by another process")
+                    unlink(path, **how)
+                for n, path in enumerate(paths):
+                    path.touch()
+                    with mock.patch.object(Path, "unlink", refuse):
+                        A.tidy(paths[:n], all_shards)
+                    parts.append([int(p.stem[4:]) for p in sorted(Path(tmp).iterdir())])
+                return parts
+        self.assertEqual(left(open_until=0, all_shards=True), [[1], [2], [3], [4], [4, 5], [4, 6]])
+        self.assertEqual(left(open_until=4, all_shards=True), [[1], [2], [2, 3], [2, 4], [4, 5], [4, 6]])
+        self.assertEqual(left(open_until=3, all_shards=False), [[1], [2], [2, 3], [4], [5], [6]])
+
     def test_fetch(self):
         """The furthest checkpoint in the Downloads folder is taken, unless this PC is as far."""
         import all_improvements as A

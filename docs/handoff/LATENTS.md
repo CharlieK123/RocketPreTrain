@@ -75,7 +75,19 @@ The same bots against one that stands still, NN_2 after 3M decisions, 128 games 
 | W v L | +0.15 (0.20) | -0.52 (0.20) | +0.27 (0.21) | | | -0.03 | 0.25 |
 | Z v W | +0.57 (0.21) | +1.11 (0.19) | -0.65 (0.17) | | | +0.34 | 0.52 |
 
-Every kind of looking ahead in BC beats normal BC after PPO, in every pair played. Which kind is best isn't known: two trainings of the same kind differ by 0.5 or more. After two pairs Z looked better than L and the kinds of situation looked like the reason, the third pair took both back. Before pairs 4 and 5 were played it was settled that Z counts as better only if the mean of all five is above 2.8 of its standard errors. It's 2.0, so that isn't shown. Z's and F's kinds need a finished L bot as the teacher, which isn't in their time.
+Every kind of looking ahead in BC beats normal BC after PPO, in every pair played. After two pairs Z looked better than L and the kinds of situation looked like the reason, the third pair took both back. Before pairs 4 and 5 were played it was settled that Z counts as better only if the mean of all five is above 2.8 of its standard errors. It's 2.0, so that isn't shown. Z's and F's kinds need a finished L bot as the teacher, which isn't in their time.
+
+**LN_0 is a weak bot of its kind**, about 1.2 goals below the other four L bots, so every match of a pair 0 above flatters whatever plays against L. Therefore each bot after 3M decisions also against all five L bots, 128 games a match, the error from the spread of the trainings on both sides:
+
+| Kind | Bots | Against L |
+|---|---|---|
+| Z, latents and kinds of situation | 5 | +0.36 (0.35) |
+| W, latents and goals | 3 | -0.15 (0.36) |
+| F, kinds alone | 4 | -0.37 (0.27) |
+| V, who scores next, alone | 2 | -0.59 (0.26) |
+| P, plain later positions instead of latents | 2 | **-1.77 (0.24)** |
+
+So V is probably somewhat behind L, not level as the two pairs above said. Z, W and F can't be told apart from L. Foreseeing plain positions is clearly worse.
 
 ## Do the 1-second version (L) and the high-level one (F) teach the same thing? (Charlie's question)
 For the high-level side yes, and L also teaches details that F doesn't. The yardstick is always two bots of the same kind with other seeds.
@@ -102,7 +114,7 @@ For the high-level side yes, and L also teaches details that F doesn't. The yard
 
 **How they play after the same PPO** (3M decisions, 128 games each against NN_2 at 3M, 3 N, 5 L, 4 F, 5 Z): over 28 measures together L and F lie no further apart than chance gives (20 in 100), L and N do (the smallest share possible, 1 in 56). Goals for and against a game: N 4.6 and 4.5, L 6.1 and 3.9, F 5.7 and 4.1, Z 6.1 and 3.9. On the same places the likeliest move is the same in about 56% for L and F as for two bots of a kind. Beyond the seed L and F lie 1.1 points apart before PPO and 0.7 after it, L and N 1.2 to 1.4. Tables: `same_play.md`, `same_knowledge.txt` in the lab's folder.
 
-**Foreseeing plain positions instead of latents** (P, the same predictor, the later inputs as its target, two bots): after 3M of PPO +0.89 and +0.61 against N, and 0.7 to 2.2 behind the L bots, so less than half of the gain.
+**Foreseeing plain positions instead of latents** (P, the same predictor, the later inputs as its target, two bots): after 3M of PPO +0.89 and +0.61 against N, and 1.77 (0.24) behind the five L bots, so less than half of the gain.
 
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:

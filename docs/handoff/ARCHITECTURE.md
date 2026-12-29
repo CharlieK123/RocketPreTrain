@@ -57,5 +57,18 @@ Minimum achievable soft CE is target entropy H(q), since CE=H(q)+KL(q||p); sampl
 
 **How low the loss can get (28 Dec 2026).** With the labels that all_improvements.py learns from, over their 12 likeliest moves and after the first touch: people's (V2, 198,143 best plays of shard 0) have an entropy of 1.13, Nexto's (`--plain`, 89,760 rows of the lab's own) 1.45. Nexto's depend only on what the bot sees, so 1.45 can be reached in principle. People's can't: two players in the same place do different things. Where that ends isn't known. Two trainings of the usual network with the same recipe, 38.8M and 760M rows, gave 3.262 and 3.099 for people and 2.528 and 2.236 for Nexto. If the rest above the floor shrinks as a power of the rows, the floor for people lies at 2.66 with the exponent that would bring Nexto's to its 1.45 (0.106), at 2.90 with 0.2 and at 2.99 with 0.3. So about 2.7 to 3.0, from two points only. `remote/top_moves.py` prints the entropy on the very rows of the training's loss lines, and how often the played move is among a bot's 1, 3, 5 and 16 likeliest.
 
+Its result on the PC (29 Dec 2026, `results/037-top-moves-and-count.txt` on `claude/pc-results`, code `fa7379c`). "Played" is the likeliest move of the label. The entropy of the labels is 1.1082 on these 120,655 rows of people and 1.4195 on 119,608 rows of Nexto.
+
+| Bot | Whose play | Loss | Played move in the top 1 / 3 / 5 / 16 | Odds that the bot gives those, as learned | The same at temperature 0.5, as in matches |
+|---|---|---|---|---|---|
+| ten shards with Nexto's rows, 39M rows | people | 3.2819 | 27.4 / 48.9 / 59.1 / 80.0% | 23.9 / 42.8 / 52.8 / 75.4% | 50.5 / 74.6 / 83.3 / 95.4% |
+| big run bot | people | 3.0994 | 30.2 / 52.8 / 63.3 / 83.4% | 25.7 / 45.8 / 56.0 / 78.3% | 51.8 / 76.3 / 84.8 / 96.2% |
+| big run bot own FFNs | people | 3.0737 | 30.5 / 53.4 / 63.8 / 83.8% | 26.4 / 46.8 / 57.1 / 79.2% | 52.3 / 76.9 / 85.3 / 96.4% |
+| ten shards with Nexto's rows, 39M rows | Nexto | 2.7294 | 36.5 / 60.5 / 70.3 / 90.1% | 26.3 / 45.4 / 55.3 / 80.6% | 48.9 / 71.5 / 80.2 / 95.0% |
+| big run bot | Nexto | 2.2355 | 50.4 / 75.1 / 83.5 / 96.3% | 36.4 / 58.8 / 69.7 / 92.3% | 57.0 / 79.7 / 87.9 / 98.8% |
+| big run bot own FFNs | Nexto | 2.1952 | 52.8 / 77.0 / 84.6 / 96.5% | 38.9 / 61.8 / 72.7 / 94.0% | 58.8 / 81.3 / 89.3 / 99.1% |
+
+The labels themselves give their likeliest move 61.3% for people and 50.9% for Nexto, their top 3 83.2 and 73.5%.
+
 ## Future PPO
 Preserve exact observations/API and output action parser. For discrete policy use categorical distribution over matching table, critic may share encoder or separate network (measure). User previously wrote custom PPO with multiprocessing, GAE-like advantage rollout, entropy/learning-rate schedules, EMA, observed LunarLander learning. No production integration with this transformer yet. Validate observation/action/rollout shape and logprob consistency, model eval vs train, no inadvertent stochastic layers, exact tick cadence. Test scratch vs BC initialisation using matched PPO budget and fixed evaluation. JEPA/SSL, recurrent history, larger transformer, distillation are future hypotheses, not prerequisites.

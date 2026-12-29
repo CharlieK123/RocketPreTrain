@@ -16,7 +16,7 @@ Jobs `036-big-run-own` (code `d8321ad`, from quarter 17 on `3d5057e`) and `036-b
 | after pass 4 (608M) | big run bot after pass 4 | 114-30-112 | -0.01 (0.21) |
 | finished (760M) | the finished big run bot | 128-36-92 | **+0.60 (0.20)** |
 | finished | the ten-shard bot with Nexto's rows (39M) | 211-17-28 | **+3.27 (0.19)** |
-| finished | the real Nexto | 73-29-154 | **-1.43** (no SE in the log yet) |
+| finished | the real Nexto | 73-29-154 | **-1.43 (0.21)** |
 | finished, at temperature 0.3 | the real Nexto | 52-35-169 | worse, as with the big run bot |
 
 - **It is the best bot now**, by a small step: 0.60 goals a game over the big run bot, about as much as the 0.32 (0.20) after 39M rows in job 033 promised. Four of the five matches say the same, the one after pass 4 was level. It's one training of each kind, and a match's standard error doesn't hold how much two trainings of the same kind differ.
@@ -24,7 +24,8 @@ Jobs `036-big-run-own` (code `d8321ad`, from quarter 17 on `3d5057e`) and `036-b
 - **Loss on unseen games** is lower than the big run bot's (in brackets) and fell to the end: people 3.0736 (3.0993), Nexto's play 2.1951 (2.2356). The person's move is the likeliest in 30.5% of the rows. On Nexto's play it rose at quarters 15 and 16, from 2.2177 to 2.2304, and fell again as the learning rate fell. So the larger network learned nothing by heart that shows.
 - **Against the real Nexto** it scores 4.15 and concedes 5.58 a game. The big run bot scored 4.14 and conceded 5.97, so what it gained is in defence, if it isn't chance: the two results differ by 0.40, and the error of such a difference is about 0.28. Within 6 s of a kick-off it's ahead, 0.80 to 0.32. Nexto's touches bring the ball 650 towards the goal, the bot's 254, so the gap in open play has the same form as before.
 - **Style** hardly changed (match against the big run bot, that one's number second): shots 2.95 and 2.63 a minute, touches off the ground 50 and 52%, boost used 340 and 337 a minute (people 433 to 567), near the ball 15 and 14% of the time (6 to 12), at top speed 9 and 9% (12 to 22), how unlike the average person 1.25 and 1.23 (people among themselves 0.78). So it uses too little boost, is too slow and stays too close to the ball, just like the one before.
-- The match with both views against the real Nexto wasn't in the log when this was written.
+- The match with both views against the real Nexto isn't in the log, the window was closed before it ended.
+- **How often the played move is among its likeliest** (job `037-top-moves-and-count`, unseen games): people's 30.5% for the likeliest, 53.4% for the top 3, 63.8% for the top 5, 83.8% for the top 16. Nexto's 52.8, 77.0, 84.6 and 96.5%. More in ARCHITECTURE.md, "How low the loss can get".
 - In PPO it's 15% slower to train than the usual network (job 033).
 
 ## Earlier result: feed-forward networks per entity (jobs 033 and 035, 28 Dec 2026)

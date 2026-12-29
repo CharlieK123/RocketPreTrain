@@ -1,9 +1,8 @@
 {
-  "id": "037-top-moves",
-  "about": "How often the move that was played is among the bot's top 3, 5 and 16, and the new bot's score against the real Nexto once more. A minute or two. It asks for nothing",
+  "id": "032-play-big-run",
+  "about": "Play against the big run bot yourself, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
+  "repeat": true,
   "command": [
-    "remote/in_turn.py",
-    "remote/top_moves.py",
-    "remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all"
+    "remote/rocket_league.py"
   ]
 }

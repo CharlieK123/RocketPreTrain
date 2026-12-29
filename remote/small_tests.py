@@ -3,17 +3,18 @@
 A small bot (0.5M weights) learns in minutes what the big one needs a night for, so ideas can be compared several times over before
 one of them is worth a long training. On this list:
 
-  1. What a bot learns beside people's moves, for the same time of training, before PPO starts
+  1. What a bot learns in BC beside people's moves, for the same time of training, before PPO starts
        normal     only the moves
        latents    also to predict what it will think 4, 8 or 15 decisions later (model/foresee.py, after La-JEPA)
        goals      also who scores within 3.5, 7 and 11 seconds, if anyone
      Then all of them get the same normal PPO: matches against themselves in the simulator, only goals count.
-  2. normal and latents again with a network of about eight times the weights, because what helps a small one may not help a big one
+     Normal and latents go on up to 50M decisions, without anything that holds them near their start: does the difference stay?
+  2. normal and latents again with a network of about seven times the weights, because what helps a small one may not help a big one
   3. How much of who scores next the critic of the best bot (24M weights) can tell, with the bot's own network or a small one beside it.
      Minutes only, and the best bot stays as it is
-  4. Preparing a finished normal bot in its own matches before PPO, with its moves held where they are. Its preparing counts as time
-       critic     the whole network learns who scores next
-       both       that, and latents
+  4. A warm-up of a finished bot in its own matches before PPO, with its moves held where they are. It counts as time
+       critic     the whole network learns who scores next. For bots of both kinds, normal and latents
+       both       that, and latents. For normal ones
 
 The rows are every play of two shards, prepared here and kept in data/processed/small-tests. The prepared shards of the big run don't do,
 because they only hold the best plays, and what comes after a play is often missing. Before the first training it measures how long
@@ -40,6 +41,7 @@ import numpy as np
 
 BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
 KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}}
+WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next"}
 WAYS = {"ppo": (False, False), "critic": (True, False), "both": (True, True)}  # prepared, and with latents
 TIMES = 4, 8, 15
 SMALL, BIGGER = "64x2", "128x4"
@@ -183,15 +185,15 @@ def clock(args, *sizes):
             if way in seconds:  # as many rounds fewer as its preparing took
                 count[way] = max(1, round(count["ppo"] + (FROZEN * seconds["frozen"] - STILL * seconds["frozen"] - PREPARE * seconds[way]) / seconds["ppo"]))
         out[size] = dict(ms=ms, steps=steps, seconds=seconds, rounds=count, playing=playing, weights=sum(v.numel() for v in bot.net.parameters()))
-        text.append(f"{size} ({out[size]['weights'] / 1e6:.1f}M weights): one copying run takes {args.steps * ms['normal'] / 60000:.1f} minutes ({', '.join(f'{kind} {v:.1f} ms a step, {steps[kind]:,} steps' for kind, v in ms.items())}). "
+        text.append(f"{size} ({out[size]['weights'] / 1e6:.1f}M weights): one BC training takes {args.steps * ms['normal'] / 60000:.1f} minutes ({', '.join(f'{kind} {v:.1f} ms a step, {steps[kind]:,} steps' for kind, v in ms.items())}). "
                     f"One PPO takes {count['ppo'] * seconds['ppo'] / 60:.1f} minutes for {count['ppo'] * each / 1e6:.1f}M decisions, {each / seconds['ppo']:,.0f} a second. {playing:.0%} of that time goes into the matches, "
-                    f"which the simulator plays on the processor" + (f". Preparing takes {PREPARE * seconds['critic']:.0f} seconds, with latents {PREPARE * seconds['both']:.0f}" if "critic" in seconds else ""))
+                    f"which the simulator plays on the processor" + (f". The warm-up takes {PREPARE * seconds['critic']:.0f} seconds, with La-JEPA {PREPARE * seconds['both']:.0f}" if "critic" in seconds else ""))
     need = {}
     if cuda:
         most = torch.cuda.max_memory_reserved() + 5e8  # what the driver keeps for every program
         need = {"copy": most, "ppo": most - held, "match": most - held}
-        text.append(f"A copying run needs {most / 1e9:.1f} GB of the graphics card's memory and PPO {need['ppo'] / 1e9:.1f}. {free / 1e9:.1f} GB are there for them, so up to "
-                    f"{max(1, min(args.beside, int(free / most)))} copying runs or {max(1, min(args.beside, int(free / need['ppo'])))} times PPO at once")
+        text.append(f"A BC training needs {most / 1e9:.1f} GB of the graphics card's memory and PPO {need['ppo'] / 1e9:.1f}. {free / 1e9:.1f} GB are there for them, so up to "
+                    f"{max(1, min(args.beside, int(free / most)))} BC trainings or {max(1, min(args.beside, int(free / need['ppo'])))} times PPO at once")
     return "Alone on this computer:\n    " + "\n    ".join(text), {"sizes": out, "need": need, "free": free}
 
 
@@ -212,21 +214,43 @@ def copy(args, kind, seed, size):
     steps, start = measured(args)["sizes"][size]["steps"][kind], time.perf_counter()
     bot, log = teach(args, games(args), kind, int(seed), size, steps, unseen=games(args, "unseen"), say=lambda line: print(line, flush=True))
     P.save(bot, file_of(args, f"{kind}-{seed}-{size}"), log=log)
-    return f"copied people, {kind}, training {int(seed) + 1}, {size}: {steps:,} steps, loss on unseen games {log[-1]['unseen']:.4f}, {(time.perf_counter() - start) / 60:.1f} minutes", {"log": log}
+    return f"{WORDS[kind]}, training {int(seed) + 1}, {size}: {steps:,} steps, loss on unseen games {log[-1]['unseen']:.4f}, {(time.perf_counter() - start) / 60:.1f} minutes", {"log": log}
+
+
+def onward(args):
+    """After how many decisions the bots that go on are saved, by name. Fewer if this computer would need more than --longest minutes for one."""
+    speed = 2 * args.matches * args.length / measured(args)["sizes"][SMALL]["seconds"]["ppo"]
+    share = min(1, args.longest * 60 * speed / (args.onward[-1] * 1e6))
+    return {f"{mark:g}M": mark * 1e6 * share for mark in args.onward}
 
 
 def ppo(args, name, way):
+    import torch
     import foresee_ppo as P
     kind, seed, size = name.split("-")
-    p, log = practice(args, P.load(file_of(args, name))[0], way, 10 + int(seed)), []
-    for _ in range(p.critic_first + measured(args)["sizes"][size]["rounds"][way]):
+    marks, log = onward(args), []
+    if way in marks:
+        ways = ["ppo", *marks]
+        k = ways.index(way)
+        before = file_of(args, f"{name}+{ways[k - 1]}")
+        p = practice(args, P.load(before)[0], "ppo", 1000 * k + 10 + int(seed), tether=0.)
+        p.go_on(torch.load(before.with_suffix(".state"), map_location="cpu", weights_only=True))
+    else:
+        p = practice(args, P.load(file_of(args, name))[0], way, 10 + int(seed))
+        rounds = p.critic_first + measured(args)["sizes"][size]["rounds"][way]
+    while p.done < marks[way] if way in marks else p.round < rounds:
         log.append(p.learn())
         print(json.dumps(log[-1]), flush=True)
-    P.save(p.agent, file_of(args, f"{name}+{way}"), log=log)
-    last = log[-1]
-    prepared = f"prepared ({way}), then " if WAYS[way][0] else ""
-    return (f"{prepared}PPO from {kind}, training {int(seed) + 1}, {size}: {last['decisions'] / 1e6:.1f}M decisions, {sum(p.spent.values()) / 60:.1f} minutes, critic explains {last['foresight']:.0%} (after its first {p.critic_first} rounds "
-            f"{log[p.critic_first - 1]['foresight']:.0%}), KL from the start {last['away']:.2f}"), {"log": log}
+    file = file_of(args, f"{name}+{way}")
+    P.save(p.agent, file, log=log)
+    torch.save(p.state(start=False), file.with_suffix(".state"))
+    warm = f"warm-up ({'critic and La-JEPA' if WAYS[way][1] else 'critic'}), then " if way in WAYS and WAYS[way][0] else ""
+    text = f"{warm}PPO after {WORDS[kind]}, training {int(seed) + 1}, {size}: {p.done / 1e6:.3g}M decisions, {sum(p.spent.values()) / 60:.1f} minutes"
+    if log:
+        text += f", critic explains {log[-1]['foresight']:.0%}"
+    if way not in marks:
+        text += f" (after its first {p.critic_first} rounds {log[p.critic_first - 1]['foresight']:.0%}), KL from the start {log[-1]['away']:.2f}"
+    return text, {"log": log}
 
 
 def match(args, a, b, count):
@@ -235,7 +259,7 @@ def match(args, a, b, count):
     bots = [P.load(file_of(args, name), args.device)[0].eval() for name in (a, b)]
     start, seed = time.perf_counter(), 100 + sum(map(ord, a + b))
     r = P.result(P.duel(*bots, int(count), seed=seed, device=args.device, steps=args.play, simulator=Matches))
-    return f"{against(a, b)}, training {int(a.split('-')[1]) + 1}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
+    return f"{against(args, a, b)}, training {int(a.split('-')[1]) + 1}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
 
 
 def look(args, name):
@@ -245,7 +269,7 @@ def look(args, name):
     from ppo_test import SETTINGS, first_bot, new_agent
     about, weights, tanks, _ = first_bot(args.best)
     out, text = {}, []
-    for kind in "its own network", f"the network of {name} beside it":
+    for kind in "its own network", "a small one beside it":
         agent = new_agent(about, weights, "", 0)
         if kind != "its own network":
             agent.look(P.load(file_of(args, name))[0])
@@ -263,12 +287,15 @@ def look(args, name):
     return f"how much of who scores next the best bot's critic explains, early, in the middle and late in its first {args.look} rounds: {'; '.join(text)}", out
 
 
-def against(a, b):
-    """Two bots of the same size and training in words, such as normal-0-64x2+critic and normal-0-64x2+ppo."""
+def against(args, a, b):
+    """Two bots in words, such as normal-0-64x2+critic and normal-0-64x2+ppo."""
     def words(name):
         bot, _, way = name.partition("+")
-        return bot.split("-")[0] + {"critic": " prepared (critic)", "both": " prepared (critic and latents)"}.get(way, "")
-    return f"{words(a)} against {words(b)}, {'after' if '+' in a else 'before'} PPO, {a.partition('+')[0].split('-')[2]}"
+        when = f"after {marks[way] / 1e6:.3g}M decisions of PPO" if way in marks else "after PPO" if way else "before PPO"
+        return WORDS[bot.split("-")[0]] + {"critic": " + warm-up (critic)", "both": " + warm-up (critic and La-JEPA)"}.get(way, ""), when
+    marks, size = onward(args), a.partition("+")[0].split("-")[2]
+    (a, when), (b, then) = words(a), words(b)
+    return f"{a} against {b}, {when}, {size}" if when == then else f"{a} {when} against the same bot for all, {b} {then}, {size}"
 
 
 DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, look=look)
@@ -280,33 +307,50 @@ def plan(args):
     """The parts by name, in the order in which they're wanted: what each needs first."""
     parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other, each needs 4.5 GB of memory
     parts["kicks"] = []
-    ready = f"clock {' '.join(args.sizes)}"
+    ready = f"clock {SMALL} {BIGGER}"
     parts[ready] = list(parts)
+
+    marks, half = [f"{mark:g}M" for mark in args.onward], max(2, args.games // 2)
 
     def bot(name):
         """The parts that make this bot, and the last of them."""
         start, _, way = name.partition("+")
-        first = f"copy {start.replace('-', ' ')}"
-        parts.setdefault(first, [ready])
-        if way:
-            parts.setdefault(f"ppo {start} {way}", [first])
-        return f"ppo {start} {way}" if way else first
+        last = f"copy {start.replace('-', ' ')}"
+        parts.setdefault(last, [ready])
+        for way in ["ppo", *marks[:marks.index(way) + 1]] if way in marks else [way] if way else []:
+            parts.setdefault(f"ppo {start} {way}", [last])
+            last = f"ppo {start} {way}"
+        return last
 
     def match(a, b, count):
         parts[f"match {a} {b} {count}"] = [bot(a), bot(b)]
 
-    half = max(2, args.games // 2)
-    for size in args.sizes:
-        for seed in range(args.trainings if size == SMALL else min(2, args.trainings)):
-            for a, b in (("latents", "normal"), ("goals", "normal"), ("latents", "goals")) if size == SMALL else (("latents", "normal"),):
-                match(f"{a}-{seed}-{size}+ppo", f"{b}-{seed}-{size}+ppo", args.games)
-            for a in ("latents", "goals") if size == SMALL else ("latents",):
-                match(f"{a}-{seed}-{size}", f"normal-{seed}-{size}", half)
-            if size == SMALL and seed == 0 and args.best.is_file():
-                parts[f"look latents-0-{SMALL}"] = [bot(f"latents-0-{SMALL}")]
-    for seed in range(args.trainings if SMALL in args.sizes else 0):
+    def go_on(seed):
+        for k, mark in enumerate(marks):
+            match(f"latents-{seed}-{SMALL}+{mark}", f"normal-{seed}-{SMALL}+{mark}", args.games)
+            for kind in ("latents", "normal") if k % 2 else ():
+                match(f"{kind}-{seed}-{SMALL}+{mark}", f"normal-0-{SMALL}+ppo", half)
+
+    for seed in range(args.trainings):
+        match(f"latents-{seed}-{SMALL}+ppo", f"normal-{seed}-{SMALL}+ppo", args.games)
+        match(f"latents-{seed}-{SMALL}+critic", f"normal-{seed}-{SMALL}+critic", args.games)  # is there still a difference after the same warm-up?
+        if seed < 2:
+            go_on(seed)
+        match(f"goals-{seed}-{SMALL}+ppo", f"normal-{seed}-{SMALL}+ppo", args.games)
+        match(f"latents-{seed}-{SMALL}+ppo", f"goals-{seed}-{SMALL}+ppo", args.games)
+        for kind in "latents", "goals":
+            match(f"{kind}-{seed}-{SMALL}", f"normal-{seed}-{SMALL}", half)
+        if seed < 2:
+            match(f"latents-{seed}-{BIGGER}+ppo", f"normal-{seed}-{BIGGER}+ppo", args.games)
+            match(f"latents-{seed}-{BIGGER}", f"normal-{seed}-{BIGGER}", half)
+    if args.best.is_file():
+        parts[f"look latents-0-{SMALL}"] = [bot(f"latents-0-{SMALL}")]
+    for seed in range(args.trainings):
         for a, b in ("critic", "ppo"), ("both", "ppo"), ("both", "critic"):
             match(f"normal-{seed}-{SMALL}+{a}", f"normal-{seed}-{SMALL}+{b}", args.games)
+        match(f"latents-{seed}-{SMALL}+critic", f"latents-{seed}-{SMALL}+ppo", args.games)
+    for seed in range(2, args.trainings):
+        go_on(seed)
     return parts
 
 
@@ -325,6 +369,10 @@ def guess(args, name):
     about = sizes[(words[2] if what == "copy" else words[0].partition("+")[0].split("-")[2])]
     if what == "copy":
         return 15 + about["ms"][words[0]] * about["steps"][words[0]] / 1000
+    if what == "ppo" and words[1] not in WAYS:
+        marks = onward(args)
+        before = {"0": args.decisions, **marks}
+        return 15 + max(0, marks[words[1]] - list(before.values())[list(before).index(words[1]) - 1]) / (2 * args.matches * args.length) * about["seconds"]["ppo"]
     if what == "ppo":
         return 15 + (PREPARE * about["seconds"][words[1]] if WAYS[words[1]][0] else 0) + about["rounds"][words[1]] * about["seconds"]["ppo"] + FROZEN * about["seconds"]["frozen"]
     return 15 + int(words[2]) * args.play / (args.matches * args.length) * about["seconds"]["ppo"] * about["playing"]
@@ -404,7 +452,7 @@ def summary(args):
     for name in args.parts:
         if name.startswith("match") and note(args, name).exists():
             _, a, b, _ = name.split()
-            found[against(a, b)].append(known(args, name)["ahead"])
+            found[against(args, a, b)].append(known(args, name)["ahead"])
     for words, ahead in found.items():
         spread = f"(standard error {np.std(ahead, ddof=1) / len(ahead) ** .5:.2f})" if len(ahead) > 1 else "(one training)"
         print(f"  {words}: {np.mean(ahead):+.2f} {spread}, each {', '.join(f'{v:+.2f}' for v in ahead)}", flush=True)
@@ -418,11 +466,12 @@ def main():
     p.add_argument("--shards", type=int, nargs="+", default=[0, 1])
     p.add_argument("--rows", type=int, default=4_200_000, help="of a shard, at most")
     p.add_argument("--kicks", type=int, default=20_000)
-    p.add_argument("--sizes", nargs="+", default=[SMALL, BIGGER], choices=[SMALL, BIGGER])
     p.add_argument("--trainings", type=int, default=3, help="of each kind, the bigger network at most 2")
     p.add_argument("--steps", type=int, default=17_500, help="of a normal copying run, the others get the same time")
     p.add_argument("--batch", type=int, default=1024)
     p.add_argument("--decisions", type=int, default=4_000_000, help="of a normal PPO, the others get the same time")
+    p.add_argument("--onward", type=float, nargs="+", default=[10, 20, 35, 50], help="up to how many million decisions normal and latents go on")
+    p.add_argument("--longest", type=float, default=30, help="minutes that one of them may take, else all go on for less")
     p.add_argument("--matches", type=int, default=256, help="at once in PPO")
     p.add_argument("--length", type=int, default=96)
     p.add_argument("--size", type=int, default=4096)
@@ -450,7 +499,7 @@ def main():
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     for name in "done", "logs", "bots", "rows":
         (args.folder / name).mkdir(parents=True, exist_ok=True)
-    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "best", "beside", "device", "trainings", "sizes")}
+    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "best", "beside", "device", "trainings")}
     file = args.folder / "settings.json"
     if file.exists() and json.loads(file.read_text()) != settings:
         stop(f"{args.folder.name} was begun with other settings: {file.read_text()}")
@@ -460,7 +509,7 @@ def main():
     count = defaultdict(int)
     for name in args.parts:
         count[name.split()[0]] += 1
-    print(f"On the list: {count['copy']} copying runs, {count['ppo']} times PPO and {count['match']} matches, each kind trained up to {args.trainings} times. First it prepares the rows and measures how long everything takes.\n"
+    print(f"On the list: {count['copy']} BC trainings, {count['ppo']} times PPO and {count['match']} matches, each kind trained up to {args.trainings} times. First it prepares the rows and measures how long everything takes.\n"
           "Close this window whenever you like. The next double-click goes on, only the parts that were running start again.", flush=True)
     start = time.monotonic()
     stage("The list")

@@ -17,7 +17,7 @@ from test_ppo_test import small_best_bot, some_rows  # noqa: E402
 from test_prepare_shards import lifelike  # noqa: E402
 from test_retrain import drive, write_shard  # noqa: E402
 
-FEW = ["--device", "cpu", "--kicks", "200", "--steps", "12", "--batch", "64", "--decisions", "1000", "--matches", "8", "--length", "24", "--size", "128", "--games", "8", "--play", "30", "--trainings", "1", "--look", "4"]
+FEW = ["--device", "cpu", "--kicks", "200", "--steps", "12", "--batch", "64", "--decisions", "1000", "--matches", "8", "--length", "24", "--size", "128", "--games", "8", "--play", "30", "--trainings", "1", "--look", "4", "--onward", ".002", ".003"]
 ENV = {**os.environ, "PYTHONUTF8": "1", "OMP_NUM_THREADS": "1"}
 
 
@@ -65,7 +65,7 @@ class SmallTests(unittest.TestCase):
         run, lines = subprocess.Popen(self.command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=ENV), []
         for line in run.stdout:
             lines.append(line)
-            if "copied people" in line:
+            if ", loss on unseen games" in line:
                 break
         run.kill()
         run.stdout.close()
@@ -83,19 +83,25 @@ class SmallTests(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertRegex(out.stdout + out.stderr, f"STOPPED: \\d parts failed twice: .*ppo {kind}-0-64x2 ppo")
         self.assertIn("Traceback", out.stdout)
-        self.assertIn("latents against normal, after PPO, 128x4, training 1", out.stdout)
+        self.assertIn("BC with La-JEPA against normal BC, after PPO, 128x4, training 1", out.stdout)
         bot.write_bytes(whole)
         out = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8", env=ENV)
         print(out.stdout[-6000:], flush=True)
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         self.assertEqual({p: p.read_bytes() for p in before}, before)  # nothing is done twice
         done = {p.stem for p in (self.folder / "done").glob("*.json")}
-        self.assertEqual(sum(name.startswith("match") for name in done), 3 + 2 + 3 + 1 + 1)
+        self.assertEqual(sum(name.startswith("match") for name in done), 2 + 4 + 2 + 2 + 2 + 4)
         self.assertEqual(sum(name.startswith("copy") for name in done), 3 + 2)
-        self.assertEqual(sum(name.startswith("ppo") for name in done), 3 + 2 + 2)
-        self.assertRegex(out.stdout, r"latents against normal, after PPO, 64x2: [+-]\d")
-        self.assertRegex(out.stdout, r"normal prepared \(critic and latents\) against normal prepared \(critic\), after PPO, 64x2: [+-]\d")
-        self.assertRegex(out.stdout, r"best bot's critic explains.* with its own network -?\d+%.*; with the network of latents-0-64x2 beside it -?\d+%")
+        self.assertEqual(sum(name.startswith("ppo") for name in done), 3 + 4 + 2 + 3)
+        self.assertRegex(out.stdout, r"BC with La-JEPA against normal BC, after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"normal BC \+ warm-up \(critic and La-JEPA\) against normal BC \+ warm-up \(critic\), after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"best bot's critic explains.* with its own network -?\d+%.*; with a small one beside it -?\d+%")
+        self.assertRegex(out.stdout, r"BC with La-JEPA \+ warm-up \(critic\) against normal BC \+ warm-up \(critic\), after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"BC with La-JEPA against normal BC, after 0.003M decisions of PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"normal BC after 0.003M decisions of PPO against the same bot for all, normal BC after PPO, 64x2: [+-]\d")
+        far = [json.loads((self.folder / f"done/ppo_normal-0-64x2_{way}.json").read_text())["log"] for way in ("ppo", "0.002M", "0.003M")]
+        self.assertEqual([r["round"] for log in far for r in log], list(range(1, 1 + sum(map(len, far)))))  # each goes on where the one before ended
+        self.assertGreaterEqual(far[2][-1]["decisions"], 3000)
         prepared = json.loads((self.folder / "done/ppo_normal-0-64x2_both.json").read_text())["log"]
         self.assertEqual([r["drift"] > 0 for r in prepared[:13]], [False] * 4 + [True] * 8 + [False])
         self.assertGreater(prepared[5]["ahead"], 0)

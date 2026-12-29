@@ -1,0 +1,102 @@
+status: ok
+exit code: 0
+code: da03d6d310f6abad6edf68f7d7817a1700a442ed
+seconds: 416
+
+Fetching triton_windows-3.6.0.post26-cp312-cp312-win_amd64.whl (47 MB) from PyPI into ~\AppData\Local\Temp\rocket-triton-3.6.0.post26
+torch.compile has what it needs.
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060
+
+=== Learning, usual, 8 blocks, 7.1M weights, batches of 2,048
+                    rows a second           loss after    memory  ready after  a big run takes
+as it is                   26,282   x 1.00      4.5842    1.2 GB      0.1 min          8.0 h
+plain attention            24,333   x 0.93      4.5842    1.4 GB      0.1 min          8.7 h
+Muon in one go             23,967   x 0.91      4.5842    1.3 GB      0.1 min          8.8 h
+~\RocketPreTrain\.venv\Lib\site-packages\torch\autograd\graph.py:869: UserWarning: The AccumulateGrad node's stream does not match the stream of the node that produced the incoming gradient. This may incur unnecessary synchronization and break CUDA graph capture if the AccumulateGrad node's stream is the default stream. This mismatch is caused by an AccumulateGrad node created prior to the current iteration being kept alive. This can happen if the autograd graph is still being kept alive by tensors such as the loss, or if you are using DDP, which will stash a reference to the node. To resolve the mismatch, delete all references to the autograd graph or ensure that DDP initialization is performed under the same stream as subsequent forwards. If the mismatch is intentional, you can use torch.autograd.graph.set_warn_on_accumulate_grad_stream_mismatch(False) to suppress this warning. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\input_buffer.cpp:250.)
+  return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+CUDA graphs                28,170   x 1.07      4.5842    1.5 GB      0.1 min          7.5 h
+
+=== Learning, own FFNs, 8 blocks, 23.9M weights, batches of 2,048
+                    rows a second           loss after    memory  ready after  a big run takes
+as it is                   21,491   x 1.00      4.3688    1.7 GB      0.1 min          9.8 h
+plain attention            20,191   x 0.94      4.3689    1.7 GB      0.1 min         10.5 h
+Muon in one go             18,035   x 0.84      4.3690    2.1 GB      0.1 min         11.7 h
+CUDA graphs                22,863   x 1.06      4.3688    1.9 GB      0.1 min          9.2 h
+
+=== What each block costs: moves a second
+                      weights      plays 64   plays 1,024   plays 4,096      plays 64*   plays 1,024*   plays 4,096*   learns 2,048  a big run takes
+usual, 8 blocks          7.1M         6,650        68,696       103,239        35,792        100,223        114,552          26,026            8.1 h
+own FFNs, 2 blocks       6.6M         9,333       122,104       266,530        48,953        274,304        352,999          61,088            3.5 h
+own FFNs, 3 blocks       9.5M         8,544       106,849       205,491        41,756        205,077        253,346          45,787            4.6 h
+own FFNs, 4 blocks      12.4M         7,930        93,514       166,394        35,416        163,589        197,924          37,137            5.7 h
+own FFNs, 6 blocks      18.1M         6,946        75,577       122,711        27,843        115,883        136,789          27,438            7.7 h
+own FFNs, 8 blocks      23.9M         6,204        61,929        95,231        22,811         89,394        104,728          21,469            9.8 h
+* recorded as a CUDA graph
+
+=== What the graphics card spends its time on, own FFNs, 8 blocks
+~\RocketPreTrain\.venv\Lib\site-packages\torch\profiler\profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+195.8 ms a step
+  11.1%       1 calls  Optimizer.step#Muon.step
+   8.0%     870 calls  aten::copy_
+   8.0%     223 calls  aten::bmm
+   5.5%       8 calls  aten::_efficient_attention_backward
+   5.5%       8 calls  _Z41fmha_cutlassB_bf16_aligned_64x64_k64_sm80N22PyTorchMemEffAttention23AttentionBackwardK
+   3.2%      26 calls  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_tn
+   3.2%      63 calls  aten::mm
+   3.1%     115 calls  _ZN2at6native18elementwise_kernelILi128ELi4EZNS0_22gpu_kernel_impl_nocastIZZZNS0_23direct_
+   3.0%      31 calls  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn
+   2.5%     113 calls  _ZN2at6native29vectorized_elementwise_kernelILi4ENS0_15CUDAFunctor_addIN3c108BFloat16EEESt
+   2.4%     191 calls  aten::add
+   2.1%     294 calls  aten::add_
+   2.0%      32 calls  aten::baddbmm
+   2.0%       8 calls  aten::_efficient_attention_forward
+   2.0%       8 calls  _Z40fmha_cutlassF_bf16_aligned_64x64_rf_sm80N22PyTorchMemEffAttention15AttentionKernelIN7c
+   2.0%      64 calls  _ZN2at6native18elementwise_kernelILi128ELi4EZNS0_22gpu_kernel_impl_nocastINS0_15CUDAFuncto
+   1.6%      18 calls  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nt
+   1.5%     139 calls  _ZN2at6native27unrolled_elementwise_kernelIZZZNS0_23direct_copy_kernel_cudaERNS_18TensorIt
+
+=== Learning, usual, 8 blocks, 7.1M weights, batches of 2,048
+                    rows a second           loss after    memory  ready after  a big run takes
+W1229 17:30:58.623000 5160 Lib\site-packages\torch\_inductor\utils.py:1731] [0/0] Not enough SMs to use max_autotune_gemm mode
+~\RocketPreTrain\.venv\Lib\site-packages\torch\_inductor\lowering.py:7836: UserWarning: 
+Online softmax is disabled on the fly since Inductor decides to
+split the reduction. Cut an issue to PyTorch if this is an
+important use case and you want to speed it up with online
+softmax.
+
+  warnings.warn(
+torch.compile              34,427   x 1.31      4.5841    1.3 GB      1.2 min          6.1 h
+~\RocketPreTrain\.venv\Lib\site-packages\torch\_inductor\lowering.py:7836: UserWarning: 
+Online softmax is disabled on the fly since Inductor decides to
+split the reduction. Cut an issue to PyTorch if this is an
+important use case and you want to speed it up with online
+softmax.
+
+  warnings.warn(
+both                       35,317   x 1.34      4.5841    1.4 GB      0.4 min          6.0 h
+
+=== Learning, own FFNs, 8 blocks, 23.9M weights, batches of 2,048
+                    rows a second           loss after    memory  ready after  a big run takes
+~\RocketPreTrain\.venv\Lib\site-packages\torch\_inductor\lowering.py:7836: UserWarning: 
+Online softmax is disabled on the fly since Inductor decides to
+split the reduction. Cut an issue to PyTorch if this is an
+important use case and you want to speed it up with online
+softmax.
+
+  warnings.warn(
+torch.compile              27,283   x 1.27      4.3688    2.5 GB      0.6 min          7.7 h
+~\RocketPreTrain\.venv\Lib\site-packages\torch\_inductor\lowering.py:7836: UserWarning: 
+Online softmax is disabled on the fly since Inductor decides to
+split the reduction. Cut an issue to PyTorch if this is an
+important use case and you want to speed it up with online
+softmax.
+
+  warnings.warn(
+both                       27,900   x 1.30      4.3691    1.9 GB      0.5 min          7.6 h
+
+=== Summary
+usual, 8 blocks: fastest is 'both', 35,317 rows a second.
+own FFNs, 8 blocks: fastest is 'both', 27,900 rows a second.

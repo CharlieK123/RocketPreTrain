@@ -19,7 +19,7 @@ on with the last two, and --rounds 2 does all of it again from other random weig
 training can be off by some tenths of a goal. --trial first3 split takes two more kinds, in which cars and ball share
 something in another way. The first plays own FFNs, the second that one and own FFNs. --fitted does the same with the
 network of model/entity.py, in which attention, inputs and the last block are fitted to the game too: with 4 blocks,
-17.2M weights, and with 8, 36.0M.
+17.1M weights, and with 8, 35.7M.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.

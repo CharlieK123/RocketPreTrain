@@ -42,41 +42,65 @@ Along the way, after the same number of decisions, 256 games each:
 Repeated in RocketSim 2.2.1 with other PPO seeds, 128 games: pair 0 +1.91 (0.23) and pair 1 +1.81 (0.25) after 1M decisions, pair 1 +1.60 (0.27) after 2M.
 
 ### With more PPO, does the lead stay? (Charlie's question)
-Pairs 0 and 1 again, the same PPO without the tether from about 3.5M decisions on (`tether=0`), LNX against NNX, 256 games each:
+Yes, up to 32M decisions. Pairs 0 and 1 again, the same PPO without the tether from about 3.5M decisions on (`tether=0`), LNX against NNX at 58 saves, one per million decisions (128 games, or 256 at 5, 8, 12, 16, 20, 24, 28 and 32M). Means over the saves, in brackets the error by their scatter:
 
 | Decisions | Pair 0 | Pair 1 | Mean |
 |---|---|---|---|
-| 5M | +2.40 (0.20) | +2.79 (0.20) | +2.59 |
-| 8M | +1.45 (0.19) | +2.92 (0.21) | +2.19 |
-| 12M | +1.48 (0.20) | +2.28 (0.20) | +1.88 |
-| 16M | +1.68 (0.20) | +1.40 (0.22) | +1.54 |
-| 20M | +1.91 (0.20) | +1.04 (0.20) | +1.48 |
+| 4M to 8M | +1.76 (0.23) | +2.82 (0.07) | +2.29 |
+| 9M to 14M | +2.31 (0.23) | +1.92 (0.15) | +2.11 |
+| 15M to 20M | +1.79 (0.08) | +1.43 (0.17) | +1.61 |
+| 21M to 26M | +2.30 (0.19) | +2.50 (0.12) | +2.40 |
+| 27M to 32M | +2.45 (0.27) | +2.74 (0.24) | +2.59 |
+
+A straight line through all of them: level +2.20 (0.08), slope +0.17 (0.09) per 10M decisions. One save lies 0.6 from the line, twice what 128 games explain, so a trend can't be read from single saves: at 20M (+1.91, +1.04) it looked like a slow fade, and that was told to Charlie and taken back. At 20M all four runs were stopped and went on from their full state, only the matches in progress began anew.
 
 The same bots against one that stands still, NN_2 after 3M decisions, 128 games each (0.3):
 
 | Decisions | LNX_0 | NNX_0 | LNX_1 | NNX_1 |
 |---|---|---|---|---|
 | 5M | +4.55 | +1.93 | +4.12 | +1.09 |
-| 8M | +4.52 | +2.04 | +4.95 | +2.60 |
 | 12M | +4.49 | +2.77 | +5.41 | +3.98 |
-| 16M | +5.02 | +3.77 | +5.85 | +4.89 |
 | 20M | +5.47 | +4.45 | +5.45 | +4.89 |
-
-The lead shrinks in the mean but is still 1.5 goals at 20M. The pairs disagree: in pair 1 it falls clearly, in pair 0 it has been level since 8M. The normal bot needs 20M (pair 0) and 12M (pair 1) decisions for what L plays at 5M, so it looks like a head start. Whether it ends at zero isn't known, the runs go on to 32M.
+| 32M | +6.53 | +5.86 | +7.04 | +4.47 |
 
 ### The other kinds after 3M decisions (256 games each)
-| Match | Pair 0 | Pair 1 | Pair 3 | Mean | Error by the pairs |
-|---|---|---|---|---|---|
-| L v N | +1.55 (0.19) | +2.17 (0.19) | +1.67 (0.19) | +1.80 | 0.19 |
-| V v N | +1.79 (0.18) | +1.40 (0.17) | | +1.59 | |
-| F v N | +2.31 (0.19) | +1.92 (0.18) | | +2.11 | |
-| V v L | +0.52 (0.19) | -0.82 (0.20) | | -0.15 | |
-| F v L | +0.65 (0.19) | -0.79 (0.20) | | -0.07 | |
-| Z v L | +0.73 (0.19) | +0.78 (0.22) | -0.20 (0.20) | +0.44 | 0.32 |
-| W v L | +0.15 (0.20) | -0.52 (0.20) | +0.27 (0.21) | -0.03 | 0.25 |
-| Z v W | +0.57 (0.21) | +1.11 (0.19) | -0.65 (0.17) | +0.34 | 0.52 |
+| Match | Pair 0 | Pair 1 | Pair 3 | Pair 4 | Pair 5 | Mean | Error by the pairs |
+|---|---|---|---|---|---|---|---|
+| L v N | +1.55 (0.19) | +2.17 (0.19) | +1.67 (0.19) | | | +1.80 | 0.19 |
+| V v N | +1.79 (0.18) | +1.40 (0.17) | | | | +1.59 | |
+| F v N | +2.31 (0.19) | +1.92 (0.18) | | | | +2.11 | |
+| V v L | +0.52 (0.19) | -0.82 (0.20) | | | | -0.15 | |
+| F v L | +0.65 (0.19) | -0.79 (0.20) | | | | -0.07 | |
+| Z v L | +0.73 (0.19) | +0.78 (0.22) | -0.20 (0.20) | +0.12 (0.2) | +0.38 (0.2) | +0.36 | 0.19 |
+| W v L | +0.15 (0.20) | -0.52 (0.20) | +0.27 (0.21) | | | -0.03 | 0.25 |
+| Z v W | +0.57 (0.21) | +1.11 (0.19) | -0.65 (0.17) | | | +0.34 | 0.52 |
 
-Every kind of looking ahead in BC beats normal BC after PPO, in every pair played. Which kind is best isn't known: two trainings of the same kind differ by 0.5 or more. After two pairs Z looked better than L and the kinds of situation looked like the reason, the third pair took both back. Pairs 4 and 5 of Z v L are in training, and Z counts as better only if the mean of all five is above 2.8 of its standard errors (settled before they were played). Z's and F's kinds need a finished L bot as the teacher, which isn't in their time.
+Every kind of looking ahead in BC beats normal BC after PPO, in every pair played. Which kind is best isn't known: two trainings of the same kind differ by 0.5 or more. After two pairs Z looked better than L and the kinds of situation looked like the reason, the third pair took both back. Before pairs 4 and 5 were played it was settled that Z counts as better only if the mean of all five is above 2.8 of its standard errors. It's 2.0, so that isn't shown. Z's and F's kinds need a finished L bot as the teacher, which isn't in their time.
+
+## Do the 1-second version (L) and the high-level one (F) teach the same thing? (Charlie's question)
+For the high-level side yes, and L also teaches details that F doesn't. The yardstick is always two bots of the same kind with other seeds.
+
+**What the network knows after BC.** Its tokens are frozen, small readers learn from 300,000 rows of the training games and answer on 80,000 rows of 40 unseen ones. Means of N 2, L 4, F 2 and Z 2 bots. The first five are areas under the ROC curve. "Moves" is the share of the variance of the way that is explained. "Kind" is F's own task, log loss.
+
+| | N | L | F | Z | two L | two F | L and F |
+|---|---|---|---|---|---|---|---|
+| I go back, 4 s | .846 | .929 | .931 | .936 | .937 | .936 | .937 |
+| the other goes back, 4 s | .814 | .915 | .915 | .926 | .928 | .926 | .930 |
+| I challenge, 4 s | .777 | .828 | .828 | .836 | .836 | .834 | .837 |
+| who scores, goal 5 to 10 s away | .720 | .799 | .808 | .826 | .818 | .821 | .822 |
+| ball in my half in 6 s | .720 | .800 | .808 | .810 | .807 | .812 | .812 |
+| ball moves, 1 s | .434 | .769 | .590 | .781 | .820 | .721 | .807 |
+| other car moves, 1 s | .327 | .589 | .453 | .605 | .686 | .567 | .687 |
+| ball moves, 10 s | .294 | .509 | .408 | .513 | .531 | .481 | .529 |
+| kind in 3 s (lower is better) | 4.613 | 3.964 | 3.871 | 3.809 | 3.876 | 3.806 | 3.815 |
+| kind in 10 s | 4.161 | 4.049 | 4.027 | 4.023 | 4.036 | 4.020 | 4.023 |
+
+- On the big questions L and F are level, and the two side by side know no more than two of a kind.
+- L gets 84 to 87% of the way from N to F in F's own task, without having learned it. F gets less than half of the way from N to L in where things are in a second.
+- F's tokens can be worked out from L's by a linear map as well as from another F's (62% of the variance for both), L's from F's less well than from another L's (66 and 75%).
+- So what F knows lies inside what L knows. A caution: F's kinds were made from the thoughts of L_2, which may make the two more alike.
+
+**How they play after the same PPO** (3M decisions, 128 games each against NN_2 at 3M, 3 N, 5 L, 2 F, 5 Z): none of 27 measures tells L and F apart beyond chance. Goals for and against a game: N 4.6 and 4.5, L 6.1 and 3.9, F 5.8 and 4.0, Z 6.1 and 3.9. On the same places the likeliest move is the same in 56% (L and F), 56% (two L), 57% (two F), 55% (N and L). The moves of L and F do lie about 1 point further apart than those of two bots of a kind. Tables: `same_play.md`, `same_knowledge.txt` in the lab's folder.
 
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:

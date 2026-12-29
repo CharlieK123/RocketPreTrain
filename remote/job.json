@@ -1,10 +1,9 @@
 {
-  "id": "037-top-moves-and-count",
-  "about": "Three short checks, about five minutes. How often the move that was played is among the bot's top 3, 5 and 16. The scores of the new bot against the real Nexto once more. How many games Backblaze has: for that one it asks for both Backblaze keys, please paste them into this window",
+  "id": "037-top-moves",
+  "about": "How often the move that was played is among the bot's top 3, 5 and 16, and the new bot's score against the real Nexto once more. A minute or two. It asks for nothing",
   "command": [
     "remote/in_turn.py",
     "remote/top_moves.py",
-    "remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all",
-    "remote/count_games.py"
+    "remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all"
   ]
 }

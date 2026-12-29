@@ -78,6 +78,7 @@ import learned_kick_offs
 import more_nexto
 from equal_training import BATCH, line_up, rows_seen
 from every_play import KEPT, PART, TOP, Plays, unfold
+from faster import bring_triton
 from plain_nexto import answers
 from prepare_shards import FOLDER, free_memory
 from tanks import HIT
@@ -238,22 +239,41 @@ def own_parts(path, batches):
 
 
 def try_out(train, plays, muon, steps):
-    """The first steps, saved and loaded again. Returns the seconds a step takes."""
+    """The first steps, saved and loaded again. Returns the seconds a step takes, from the second half of them: the first ones
+    on a graphics card take longer, above all with a network that is compiled."""
     import torch
     from model.light import network_of
 
-    batches = list(itertools.islice(plays(0), steps))
+    batches, clock = list(itertools.islice(plays(0), steps)), []
+    half = len(batches) // 2
+
+    def timed(epoch):
+        for batch in batches:
+            clock.append(time.perf_counter())
+            yield batch
+        clock.append(time.perf_counter())
+
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        train(1, lambda epoch: batches[:5], f"{tmp}/first", muon)  # the first steps on a graphics card take longer
-        start = time.perf_counter()
-        train(1, lambda epoch: batches, f"{tmp}/try", muon, log_every=20)
-        took = time.perf_counter() - start
+        train(1, timed, f"{tmp}/try", muon, log_every=max(1, half))  # it waits for the graphics card whenever it logs
         saved = torch.load(f"{tmp}/try_1.pt", map_location="cpu", weights_only=True)
     for weights in saved["model"], saved["average"]:
         network_of(weights).load_state_dict(weights)
         if not all(torch.isfinite(v).all() for v in weights.values()):
             raise FloatingPointError("the short training test gave weights that aren't numbers")
-    return took / len(batches)
+    return (clock[-1] - clock[half]) / (len(batches) - half)
+
+
+def compiled(args):
+    """How the network is compiled for the training: 1.3 times as fast on the PC's RTX 3060, with the same loss (remote/faster.py)."""
+    if args.device != "cuda" or args.ffn == "split":
+        return False
+    try:
+        missing = bring_triton()
+    except Exception as error:
+        missing = f"triton can't be fetched: {error!r}"
+    if missing:
+        print(f"The network isn't compiled, so the training takes longer: {missing}", flush=True)
+    return False if missing else "reduce-overhead"
 
 
 def ready(args, data, last):
@@ -284,6 +304,7 @@ def train(args, data, prefix, paths):
     print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
           + (f"{'The big run took about 8 hours, remote/speed.py measures how long this network takes.' if args.size else 'It takes about 8 hours once they are prepared.'} To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
              else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
+    fast = compiled(args)  # before PyTorch compiles anything, because it looks for triton only once
     done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
     last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
 
@@ -305,13 +326,21 @@ def train(args, data, prefix, paths):
 
     def run(epochs, batches, to, muon, go_on=None, log_every=1000):
         Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device, args.quick, args.width, args.ffn), device=args.device, log_every=log_every,
-                 checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon,
+                 checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon, compile_model=fast,
                  lr=(QUICK_RATE if args.quick else RATE) if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})})
 
     C.stage("Short training test")
     few = min(40, steps)
     try:
-        took = try_out(run, plays, muon, few)
+        try:
+            took = try_out(run, plays, muon, few)
+        except Exception:
+            if not fast:
+                raise
+            traceback.print_exc()
+            print("The compiled network doesn't run here, so the training goes on without that and takes longer.", flush=True)
+            fast = False
+            took = try_out(run, plays, muon, few)
     except Exception:
         if done:
             raise

@@ -22,6 +22,18 @@ from test_watch import FAKE
 NEW, NEXTO, BEFORE = "all improvements 0M rows", "Nexto bot 15M rows", "no spin on time 39M rows"
 COOL, FLICKS = " network alone at temperature 0.5", " lively with flicks and recorded kick-offs"
 BOTH = " network alone with both views at temperature 0.5"
+NO_COMPILER = """
+import sys
+sys.path.insert(0, %r)
+import torch
+import all_improvements as A
+
+def broken(*_, **__):
+    raise RuntimeError("no compiler here")
+
+A.compiled, torch.compile = lambda args: "reduce-overhead", broken
+A.main()
+""" % str(REPO / "remote")
 
 
 class TestLessons(unittest.TestCase):
@@ -99,6 +111,20 @@ class TestLessons(unittest.TestCase):
                 (there / paths[n].name).write_text(f"there {n}")
             A.fetch(paths)
             self.assertEqual(sorted(p.read_text() for p in here.iterdir()), ["here 1", "here 3", "there 6"])
+
+    def test_compiled(self):
+        """The network is only compiled where that can work, and nothing that goes wrong with it stops a training."""
+        from argparse import Namespace
+        import all_improvements as A
+        with mock.patch.object(A, "bring_triton", return_value="") as bring:
+            self.assertEqual(A.compiled(Namespace(device="cuda", ffn="own")), "reduce-overhead")
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="split")))
+            self.assertFalse(A.compiled(Namespace(device="cpu", ffn="own")))
+            self.assertEqual(bring.call_count, 1)
+            bring.return_value = "no triton is known to go with PyTorch 9"
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="own")))
+            bring.side_effect = OSError("no network")
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="own")))
 
     def test_nexto(self):
         """A quarter of every batch is Nexto's play: what it saw, the same move by its number in our table, and learned kick-offs too."""
@@ -404,7 +430,12 @@ class TestAllImprovements(unittest.TestCase):
 
             plain_labels(pc.root / "data")
             self.assertIn("--plain is for --nexto", pc.run("--plain", code=2))
+            usual, pc.command = pc.command, [sys.executable, "-c", NO_COMPILER, *pc.command[2:]]
             out = pc.run("--nexto", "--plain", "--no-viewer")  # its labels say that 12 moves are as likely: nobody foresees more
+            pc.command = usual
+            self.assertIn("no compiler here", out)
+            self.assertIn("goes on without that and takes longer", out)
+            self.assertNotIn("AdamW", out)
             self.assertGreater(float(re.findall(r"On Nexto's play in matches that it hasn't seen: loss (\d+\.\d+)", out)[-1]), 2.4)
             self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto-plain_2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
             after = pc.files()

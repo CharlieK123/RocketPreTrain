@@ -105,6 +105,34 @@ def sort_into_kinds(x, kinds, turns=25):
     return centers
 
 
+def sort(teacher, folders, kinds, device, name="far"):
+    """Writes NAME.npz into each folder. The first folder makes the kinds, the others are sorted into them."""
+    teacher, fit, centers = teacher.to(device).eval(), None, None
+    for folder in folders:
+        inputs, hit, end, goal = stretches(folder)
+        z, fit = thoughts(teacher, inputs, device, fit)
+        total, end, hit, goal, n = summed(z), torch.from_numpy(end), torch.from_numpy(hit), torch.from_numpy(goal), len(inputs)
+        del z
+        if centers is None:
+            some = torch.nonzero(hit)[:, 0]
+            mean, there = means(total, end, some[torch.randperm(len(some), generator=torch.Generator().manual_seed(1))[:100_000]])
+            centers = sort_into_kinds(mean[there], kinds)
+            inside = float(((mean[there] - centers[nearest(mean[there], centers)]) ** 2).sum(1).mean() / mean[there].var(0).sum())
+        kind = torch.full((n, len(AFTER)), -1, dtype=torch.int16)
+        for at in torch.arange(n).split(500_000):  # all at once is too much for the memory
+            mean, there = means(total, end, at)
+            over = ~there & hit[at, None] & (goal[at, None] != 0)
+            there &= hit[at, None]
+            part = torch.full(there.shape, -1, dtype=torch.int16)
+            part[there] = nearest(mean[there], centers).to(torch.int16)
+            part[over] = torch.where(goal[at, None].expand_as(over)[over] > 0, kinds, kinds + 1).to(torch.int16)
+            kind[at] = part
+        np.savez(folder / f"{name}.npz", kinds=kind.numpy(), centers=centers.numpy(), count=kinds)
+        share = [round(float((kind[:, i] == k).float().mean()), 3) for i in range(3) for k in (-1, kinds, kinds + 1)]
+        used = [len(kind[:, i].unique()) for i in range(3)]
+        print(folder, n, "rows. Unknown, own goal scored, other goal scored per horizon:", share, "different ones:", used, "spread left inside a kind:", round(inside, 3), flush=True)
+
+
 def main():
     ask = argparse.ArgumentParser()
     ask.add_argument("teacher")
@@ -114,31 +142,9 @@ def main():
     ask.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ask.parse_args()
     foresee_ppo.HALF_ON_CPU = a.half_on_cpu
-    teacher, fit, centers = load(a.teacher, a.device)[0].eval(), None, None
+    sort(load(a.teacher, a.device)[0], a.folders, a.kinds, a.device)
     for folder in a.folders:
-        inputs, hit, end, goal = stretches(folder)
-        z, fit = thoughts(teacher, inputs, a.device, fit)
-        total, end, hit, goal, n = summed(z), torch.from_numpy(end), torch.from_numpy(hit), torch.from_numpy(goal), len(inputs)
-        del z
-        if centers is None:
-            some = torch.nonzero(hit)[:, 0]
-            mean, there = means(total, end, some[torch.randperm(len(some), generator=torch.Generator().manual_seed(1))[:100_000]])
-            centers = sort_into_kinds(mean[there], a.kinds)
-            inside = float(((mean[there] - centers[nearest(mean[there], centers)]) ** 2).sum(1).mean() / mean[there].var(0).sum())
-        kind = torch.full((n, len(AFTER)), -1, dtype=torch.int16)
-        for at in torch.arange(n).split(500_000):  # all at once is too much for the memory
-            mean, there = means(total, end, at)
-            over = ~there & hit[at, None] & (goal[at, None] != 0)
-            there &= hit[at, None]
-            part = torch.full(there.shape, -1, dtype=torch.int16)
-            part[there] = nearest(mean[there], centers).to(torch.int16)
-            part[over] = torch.where(goal[at, None].expand_as(over)[over] > 0, a.kinds, a.kinds + 1).to(torch.int16)
-            kind[at] = part
-        np.savez(folder / "far.npz", kinds=kind.numpy(), centers=centers.numpy(), count=a.kinds)
-        np.savez(folder / "goals.npz", kinds=np.where(kind < 0, -1, np.maximum(kind.numpy() - a.kinds + 1, 0)).astype(np.int16), count=1)
-        share = [round(float((kind[:, i] == k).float().mean()), 3) for i in range(3) for k in (-1, a.kinds, a.kinds + 1)]
-        used = [len(kind[:, i].unique()) for i in range(3)]
-        print(folder, n, "rows. Unknown, own goal scored, other goal scored per horizon:", share, "different ones:", used, "spread left inside a kind:", round(inside, 3), flush=True)
+        goals(folder)
 
 
 if __name__ == "__main__":

@@ -498,7 +498,7 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False, eve
     plays are put. value_of(count): who is likely to score next, for that many rows of it. Jumps and flips are pressed
     where the car's body shows them (on_time.py), the places of cars and ball don't jump (smooth_rows.py), and flips at the
     ball also come as extra rows from their exact moment (flips.py). as_before: rows as more_shards.keep_plays makes them.
-    every: all plays instead, in time order and without extra rows, by the names that foresee_ppo.Games reads.
+    every: all plays instead, in time order and without extra rows, by the names that foresee_ppo.Games reads. Their inputs are room[order].
     """
     usable_rows = labels["valid"] & L.countdown_mask(raw)
     ids = np.where(labels["valid"][:, None], labels["top1"], 65535).astype(np.uint16)
@@ -567,8 +567,9 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False, eve
         return moves[:, :TOP].astype(np.int16), odds[:, :TOP].astype(np.float16)
 
     if every:
-        moves, odds = label(row, view, force)
-        return {"inputs": room[order], "moves": moves, "odds": odds, "game": game[order].astype(np.int32), "player": view, "row": row.astype(np.int32), "good": good}, count
+        some = [slice(a, a + 250_000) for a in range(0, len(row), 250_000)]  # all at once needs 2 GB more
+        moves, odds = (np.concatenate(v) for v in zip(*(label(row[s], view[s], force) for s in some)))
+        return {"order": order, "moves": moves, "odds": odds, "game": game[order].astype(np.int32), "player": view, "row": row.astype(np.int32), "good": good}, count
     kept = {"inputs": room[order], "plans": np.stack([tank, touch], 1)[order].astype(np.int8), "how_good": good, "row": row.astype(np.int32),
             "perspective": view}
     if not as_before:

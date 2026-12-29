@@ -68,7 +68,8 @@ def Optimise(
     needs heat, held and weight.
 
     Three ways to go faster that change nothing but rounding. How much each wins depends on the card (remote/faster.py):
-    compile_model: True or "reduce-overhead", for torch.compile. It needs triton, which PyTorch for Windows doesn't bring.
+    compile_model: True or "reduce-overhead", for torch.compile. It needs triton, which PyTorch for Windows doesn't bring:
+    faster.bring_triton gets it. Whatever else this program has compiled is compiled again when it's next used.
     record: the network's way there and back as two CUDA graphs, which the processor starts with one call each.
     one_go: Muon turns the matrices of all shapes together.
     Batches of another size than minibatch_size go through the plain network.
@@ -99,6 +100,7 @@ def Optimise(
         raise ValueError("record goes neither with compile_model nor with a network that has a SplitFFN")
     fast = model
     if compile_model:
+        torch.compiler.reset()  # a training in pieces compiles a new network for each. PyTorch gives up after a few that share their code
         fast = torch.compile(model, mode=compile_model if isinstance(compile_model, str) else "default")
     if record:
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16, cache_enabled=False):

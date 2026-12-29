@@ -2,6 +2,7 @@
 
 RLBot's own Python package is used on both sides. Not tested here: the real RLBotServer, and Rocket League itself.
 """
+import copy
 import os
 import random
 import select
@@ -261,6 +262,22 @@ class TestRocketLeague(unittest.TestCase):
         self.assertGreater(seen.min(), .01)
         self.assertGreater(waits, 100)
 
+    def test_pad_taken_again(self):
+        """A car stands on a pad as it comes back, and takes it in the same tick: it's never there, and gone for 10 more seconds."""
+        game = Game()
+        eyes, timers = R.Eyes(game.field()), game.match.state.boost_pad_timers
+        big = game.order[[size for *_, size in game.pads].index(True)]
+        for tick in range(3000):
+            timers[big] = 10 - tick % 1200 / 120
+            packet = game.packet()
+            eyes.see(packet)
+            self.assertAlmostEqual(float(eyes.state(packet).boost_pad_timers.max()), 10 - tick % 1200 / 120, places=3)
+            game.frame += 1
+        timers[big] = 0
+        packet = game.packet()
+        eyes.see(packet)
+        self.assertEqual(eyes.state(packet).boost_pad_timers.max(), 0)
+
     def test_same_match(self):
         """Over the connection the bot does what it does in the simulator: the same moves from the kick-off on, each for 8 ticks."""
         random.seed(5)
@@ -306,7 +323,7 @@ class TestRocketLeague(unittest.TestCase):
             match.step(np.stack([chaser(row, rng) for row in rows[-1]]))
         for kind in "shared", "own":
             model = Model(sight=True, fine=True, ffn=kind).eval()
-            fast = R.faster(model)
+            fast = R.faster(copy.deepcopy(model))
             with torch.inference_mode():
                 for row in np.concatenate(rows):
                     x = torch.from_numpy(row[None]).split(DIMS, -1)

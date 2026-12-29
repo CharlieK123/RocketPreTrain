@@ -163,6 +163,7 @@ class Eyes:
             C.stop("this arena's boost pads aren't those of a standard one.")
         self.order, self.builder._sim_pad_order = far.argmin(1), np.arange(34)
         self.taken = np.full(34, -1)  # the frame in which each pad was picked up, -1 while it's there
+        self.gone = np.zeros(34)  # RLBot's seconds since then
         self.floor = {}  # the last frame in which each car stood on its wheels
         self.touches, self.hit = None, False
 
@@ -170,8 +171,9 @@ class Eyes:
         from rlbot.flat import AirState, MatchPhase
 
         frame = packet.match_info.frame_num
-        there = np.array([pad.is_active for pad in packet.boost_pads])[self.order]
-        self.taken = np.where(there, -1, np.where(self.taken < 0, frame, self.taken))
+        there, gone = (np.array([getattr(pad, name) for pad in packet.boost_pads])[self.order] for name in ("is_active", "timer"))
+        again = gone < self.gone - 1  # a car stood on it as it came back, so it was gone again at once
+        self.taken, self.gone = np.where(there, -1, np.where((self.taken < 0) | again, frame, self.taken)), gone
         for car in packet.players:
             if car.air_state == AirState.OnGround:
                 self.floor[car.player_id] = frame
@@ -398,14 +400,28 @@ def find_bot():
 
 
 def faster(model):
-    """The same network for one row at a time, with every step worked out beforehand. As it is, it puts the weights of the five separate
-    feed-forward networks together anew for every move, which takes as long as the rest."""
+    """The same network, for moves one at a time. The weights of the separate feed-forward networks are put together once, here, and no
+    longer for every move, which takes half of its time. Then every step is worked out beforehand, where PyTorch still can (2.16 can't)."""
     import torch
     from compare_bots import DIMS
+    from model.modules import EntityFFN
 
-    with warnings.catch_warnings(), torch.inference_mode():
+    def once(part):
+        up, bias, down, last = (torch.stack([getattr(layers[i], name) for i in part.whose]) for layers in (part.up, part.down) for name in ("weight", "bias"))
+
+        def forward(x):
+            x = torch.baddbmm(bias[:, None], x.transpose(0, 1), up.mT)
+            return torch.baddbmm(last[:, None], torch.nn.functional.gelu(x), down.mT).transpose(0, 1)
+        return forward
+
+    with torch.inference_mode(), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return torch.jit.freeze(torch.jit.trace(model.eval(), torch.zeros(1, sum(DIMS)).split(DIMS, -1), check_trace=False))
+        for part in model.eval().modules():
+            if isinstance(part, EntityFFN) and not part.bodies:
+                part.forward = once(part)
+        if hasattr(torch.jit, "freeze"):
+            model = torch.jit.freeze(torch.jit.trace(model, torch.zeros(1, sum(DIMS)).split(DIMS, -1), check_trace=False))
+    return model
 
 
 def load(path):

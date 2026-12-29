@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3d5057ea29d8f7fde024f7d429dd8761fee12122
-seconds: 615
+seconds: 1305
 
 
 === Rows the older bots learned from, repeats included
@@ -96,3 +96,9 @@ Saved ~\AppData\Local\Temp\tmpvm74nfg4\try_1.pt
 BF16: True | Compiled: False | Muon
 Epoch 17 | Step 1,000 | Loss: 2.6108 | Acc: 40.99% | 10,080 samples/s
 Epoch 17 | Step 2,000 | Loss: 2.6141 | Acc: 40.91% | 10,069 samples/s
+Epoch 17 | Step 3,000 | Loss: 2.6146 | Acc: 40.94% | 10,070 samples/s
+Epoch 17 | Step 4,000 | Loss: 2.6125 | Acc: 41.00% | 11,531 samples/s
+Epoch 17 | Step 5,000 | Loss: 2.6129 | Acc: 40.99% | 12,689 samples/s
+Epoch 17 | Step 6,000 | Loss: 2.6129 | Acc: 41.00% | 13,597 samples/s
+Epoch 17 | Step 7,000 | Loss: 2.6130 | Acc: 41.01% | 14,335 samples/s
+Epoch 17 | Step 8,000 | Loss: 2.6124 | Acc: 41.03% | 14,943 samples/s

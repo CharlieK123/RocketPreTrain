@@ -1,22 +1,17 @@
 {
-  "id": "036-big-run-own",
-  "about": "The new big run: the same 109 shards as the big run bot, but every entity has a feed-forward network of its own. About 11 hours. You can close both windows at any time, the next double-click goes on, at most half an hour further back. The second window plays the matches",
+  "id": "038-watch-own-FFNs",
+  "about": "Watch the finished big run bot with separate FFNs against the finished big run bot. Press a key in this window to stop a match, then Enter for the next one or a number. With q and Enter it goes on to the same bot against the real Nexto. This one runs on every double-click",
+  "repeat": true,
   "command": [
-    "remote/all_improvements.py",
-    "--all",
-    "--nexto",
-    "--plain",
-    "--before",
-    "with-Nexto",
-    "--ffn",
-    "own"
+    "remote/in_turn.py",
+    "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch",
+    "remote/real_nexto.py --fix with-Nexto-plain-own-FFNs --all"
   ],
   "beside": {
     "id": "036-big-run-own-scores",
-    "about": "Watch the new big run bot as it is now, its newest half-hour's save, against the finished big run bot. Press a key in this window to stop a match. q and Enter ends the viewer, and then this window plays the matches of the new bot: at the end against the finished big run bot, the bot before that one and the real Nexto. It waits for the training, so please leave it open after that",
+    "about": "The matches of the new big run: after each of the five passes against the big run bot after the same pass, and at the end also against the bot before that one and the real Nexto. It waits for the training, please leave it open",
     "command": [
       "remote/in_turn.py",
-      "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch",
       "remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4",
       "remote/real_nexto.py --scores --workers 6 --fix with-Nexto-plain-own-FFNs --all"
     ]

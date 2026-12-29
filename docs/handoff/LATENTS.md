@@ -30,6 +30,14 @@ L against N at equal time -0.03 (0.10), against a normal bot with L's number of 
 | 2 | 177-24-55, +1.82 (0.19) |
 | mean | **+2.00**, 0.19 between trainings |
 
+Along the way, after the same number of decisions, 256 games each:
+
+| Decisions | Pair 0 | Pair 1 |
+|---|---|---|
+| 1.5M | +1.72 (0.19) | +2.03 (0.17) |
+| 3M | +1.55 (0.19) | +2.17 (0.19) |
+| end, about 3.8M | +1.79 (0.18) | +2.39 (0.20) |
+
 Repeated in RocketSim 2.2.1 with other PPO seeds, 128 games: pair 0 +1.91 (0.23) and pair 1 +1.81 (0.25) after 1M decisions, pair 1 +1.60 (0.27) after 2M.
 
 ## What explains it
@@ -44,6 +52,6 @@ Repeated in RocketSim 2.2.1 with other PPO seeds, 128 games: pair 0 +1.91 (0.23)
 | ball in my half in 6 s | 0.70 | 0.74 | 0.79 | 0.81 |
 
 - **The critic profits first.** A new critic on the still trunk, unseen matches of the bots: log loss 0.563 (L_0) v 0.604 (N_0), 0.618 v 0.674 (pair 1).
-- **Other repairs work too.** Preparing a finished N in its own games for 8 rounds (whole trunk learns who scores next, moves held by a KL) gives +0.3 to +0.6 at equal total time, with latents +0.6 to +1.1, the difference isn't significant. A critic with a network of its own (side test, one pair) gives +1.84 (0.17) after the same 1.5M decisions, but -0.27 (0.20) at equal time, because it doubles the work of so small a bot. L is still ahead of it by +0.61 (0.19) at equal decisions.
+- **Other repairs work too.** Preparing a finished N in its own games for 8 rounds (whole trunk learns who scores next, moves held by a KL) gives +0.3 to +0.6 at equal total time, with latents +0.6 to +1.1, the difference isn't significant. A critic with a network of its own (side test) gives +1.84 (0.17) and +0.80 (0.19) after the same 1.5M decisions, but -0.27 (0.20) at equal time (one pair), because it doubles the work of so small a bot. L is still ahead of it by +0.61 (0.19) at equal decisions.
 - **Latents only during PPO don't help.** From a normal bot: weight 0.3 +0.59 and -0.22, weight 1 -0.93 and +0.01, weight 3 -1.66, weight 10 -4.98 (0.3 each). The prediction moves the policy through the shared trunk. The gradients don't fight (cosine +0.1 to +0.2).
 

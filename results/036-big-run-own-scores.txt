@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: a6f72a37531583dbebb722475d18ea6330e3803d
-seconds: 3627
+seconds: 5213
 
 
 ##### Job 1 of 3: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch
@@ -82,3 +82,84 @@ FINAL  Blue 7 - 10 Orange  (0:00 left)
   15  old V4 (blue) vs Nexto bot (orange)
 Add g, such as 15g, to make bots without such a word always play their most likely move.
 Press Enter for match 2, or type another number and press Enter, or q to finish: 
+
+##### Job 2 of 3: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+
+big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
+
+big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
+big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 v big run bot 109 shards 456M rows network alone at temperature 0.5 won 129, drew  36, lost  91, goals per game +0.66 (SE 0.20), -0.04 of it within 6 s of a kick-off, unlike people 1.39 v 1.38
+
+big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
+big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 v big run bot 109 shards 456M rows network alone at temperature 0.5 won 129, drew  36, lost  91, goals per game +0.66 (SE 0.20), -0.04 of it within 6 s of a kick-off, unlike people 1.39 v 1.38
+big run bot own FFNs 109 shards 608M rows network alone at temperature 0.5 v big run bot 109 shards 608M rows network alone at temperature 0.5 won 114, drew  30, lost 112, goals per game -0.01 (SE 0.21), -0.01 of it within 6 s of a kick-off, unlike people 1.45 v 1.32
+
+=== Matches
+
+big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5 vs big run bot 109 shards 760M rows network alone at temperature 0.5: 256 games, won 128, drew 36, lost 92
+Goal difference per game: +0.60 (95% interval +0.20 to +1.00)
+                                               big run bot 109 shards 760M rows network alone at temperature 0.5  big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5
+  goals per game                                                                                            4.79                                                                        5.39
+    within 6 s of a kick-off                                                                                0.14                                                                        0.18
+  ball touches per minute                                                                                   43.6                                                                        47.1
+  flips per minute                                                                                          13.0                                                                        12.7
+  full boost tanks per minute                                                                                3.3                                                                         3.4
+  clean landings                                                                                           78.5%                                                                       78.1%
+  time with wheels down                                                                                    63.6%                                                                       64.3%
+  time driving on walls                                                                                     3.9%                                                                        4.0%
+  time stuck on roof or side                                                                                1.1%                                                                        1.1%
+  average speed (uu/s)                                                                                      1358                                                                        1361
+  average speed towards ball                                                                                 477                                                                         489
+  average boost                                                                                               42                                                                          42
+
+                                              8 of 10 people           big run bot 109 shards 760M rows network alone at temperature 0.5  big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                                       20.5                                                                        21.1 
+    with the other car close by                   4.7 to 9.0                                                                        9.8*                                                                        9.5*
+  shots on goal per minute                      1.89 to 4.30                                                                       2.63                                                                        2.95 
+  touches with wheels off the ground              49% to 71%                                                                        52%                                                                         50% 
+  speed when touching the ball                  1352 to 1601                                                                       1280*                                                                       1291*
+  speed the ball gains towards the goal           289 to 672                                                                        454                                                                         439 
+  flips per minute                              10.1 to 15.1                                                                       10.4                                                                        10.0*
+  full boost tanks per minute                     3.2 to 5.3                                                                        3.6                                                                         3.7 
+  small boost pads per minute                    8.8 to 14.0                                                                        7.4*                                                                        7.8*
+  boost used per minute                           433 to 567                                                                        337*                                                                        340*
+  boost in the tank                                 36 to 49                                                                         44                                                                          45 
+  time behind the ball                            69% to 81%                                                                        72%                                                                         72% 
+  time nearer to the ball than the other          41% to 58%                                                                        49%                                                                         51% 
+  time within 250 units of the ball                6% to 12%                                                                        14%*                                                                        15%*
+  distance to the ball                          1133 to 1556                                                                       1203                                                                        1150 
+  time with wheels down                           49% to 64%                                                                        66%*                                                                        67%*
+  time driving on walls                             4% to 9%                                                                         4%                                                                          4% 
+  time at top speed                               12% to 22%                                                                         9%*                                                                         9%*
+  speed                                         1402 to 1593                                                                       1334*                                                                       1336*
+  speed towards the ball                          355 to 584                                                                        374                                                                         388 
+  how unlike the average person                        0.78                                                                        1.23                                                                        1.25 
+  (8.6 minutes)
+
+big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5 vs current best 39M rows network alone at temperature 0.5: 256 games, won 211, drew 17, lost 28

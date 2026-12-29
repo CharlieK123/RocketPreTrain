@@ -83,6 +83,7 @@ class SmallTests(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertRegex(out.stdout + out.stderr, f"STOPPED: \\d parts failed twice: .*ppo {kind}-0-64x2 ppo")
         self.assertIn("Traceback", out.stdout)
+        self.assertNotIn("      \n      \n", out.stdout)
         self.assertIn("BC with La-JEPA against normal BC, after PPO, 128x4, training 1", out.stdout)
         bot.write_bytes(whole)
         out = subprocess.run(self.command, capture_output=True, text=True, encoding="utf-8", env=ENV)

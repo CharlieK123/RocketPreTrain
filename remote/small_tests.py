@@ -384,7 +384,7 @@ def work(args, name):
         multiprocessing.parent_process().join()
         os._exit(1)
     threading.Thread(target=watch, daemon=True).start()
-    log = os.open(log_of(args, name), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+    log = os.open(log_of(args, name), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0))  # else Windows doubles every line end
     for screen, out in (1, sys.stdout), (2, sys.stderr):
         os.dup2(log, screen)
         out.reconfigure(encoding="utf-8", line_buffering=True)

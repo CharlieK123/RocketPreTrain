@@ -47,8 +47,10 @@ class SmallTests(unittest.TestCase):
         raw = np.frombuffer(L.decompress(states), "<f2").reshape(meta["shape"])
         y = L.read_targets(labels, len(raw), source=states.name, replays=len(meta["replays"]))
         room, luck = np.empty((2 * len(raw), 98), np.float16), np.random.default_rng(0).normal(size=2 * len(raw)).astype(np.float32)
-        (best, count), (every, _) = (best_plays(raw, meta["replays"], y, Tools(), room, lambda n: luck[:n], every=v) for v in (False, True))
+        later = np.empty_like(room)
+        (best, count), (every, _) = (best_plays(raw, meta["replays"], y, Tools(), at, lambda n: luck[:n], every=v) for v, at in ((False, room), (True, later)))
         self.assertEqual(len(every["row"]), count)
+        every["inputs"] = later[every["order"]]
         key = (every["game"].astype(int) * 2 + every["player"]) * 100_000 + every["row"]
         self.assertTrue((np.diff(key) > 0).all())
         starts = np.array([r["start"] for r in meta["replays"]])[every["game"]]

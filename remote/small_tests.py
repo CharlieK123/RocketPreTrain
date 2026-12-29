@@ -19,7 +19,7 @@ one of them is worth a long training. On this list:
 
 The rows are every play of two shards, prepared here and kept in data/processed/small-tests. The prepared shards of the big run don't do,
 because they only hold the best plays, and what comes after a play is often missing. Before the first training it measures how long
-everything takes and gives all kinds the same time. Several parts run at once, as many as the graphics card's memory allows.
+everything takes and gives all kinds the same time. Several parts run at once, as many as the memory of the graphics card and the computer allows.
 
 It can be closed at any time. Every finished part is kept, and a double-click goes on with the next. It ends by itself.
 """
@@ -53,6 +53,8 @@ FROZEN, STILL, PREPARE = 5, 4, 8  # rounds that only teach the critic's head bef
 NEVER = 10 ** 9
 ALONE = "clock", "tick", "look"  # parts that nothing else may run beside, because they measure times or need much memory
 ROOM = 8e9  # bytes of the disk that have to be free
+MEMORY = {"rows": 2.5e9, "kinds": 2.5e9, "clock": 2.5e9, "tick": 2.5e9, "copy": 2.5e9, "look": 2.5e9, "kicks": 1.5e9, "ppo": 1.5e9, "match": 1.5e9}  # bytes of the computer's that a part needs, about
+SETTLED = 30  # seconds after which a part has taken its memory
 SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "tick": 60, "look": 180, "kinds": 60}  # a guess, for the time that is left
 
 
@@ -80,23 +82,32 @@ def rows(args, number):
     meta = L.read_meta(states)
     raw = np.frombuffer(L.decompress(states), "<f2").reshape(meta["shape"])
     y = L.read_targets(labels, len(raw), source=states.name, replays=len(meta["replays"]))
-    room, judge = np.empty((2 * len(raw), 98), np.float16), Value.load().to(args.device)
+    home = args.folder / "rows" / f"shard_{int(number):05d}"
+    home.mkdir(parents=True, exist_ok=True)
+    # On the disk, because the computer may have only 4 GB of memory free.
+    room, judge = np.lib.format.open_memmap(home / "room.npy", "w+", np.float16, (2 * len(raw), 98)), Value.load().to(args.device)
 
     def value_of(count):
         with torch.inference_mode():
             return np.concatenate([judge(unfold(torch.from_numpy(x).to(args.device).float()).half().float()).cpu().numpy() for x in np.split(room[:count], range(65536, count, 65536))])
 
     kept, _ = best_plays(raw, meta["replays"], y, Tools(), room, value_of, every=True)
-    checks = kept["game"] % 25 == 0
+    del raw, y
+    order, checks = kept.pop("order"), kept["game"] % 25 == 0
     enough = np.arange(len(checks)) < args.rows
     text = []
     for split, some in ("train", ~checks & enough), ("unseen", checks & enough):
-        folder = args.folder / "rows" / f"shard_{int(number):05d}" / split
+        folder = home / split
         scratch = folder.with_name(split + ".partial")
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir(parents=True)
         for name, values in kept.items():
             np.save(scratch / f"{name}.npy", values[some])
+        mine = order[some]
+        inputs = np.lib.format.open_memmap(scratch / "inputs.npy", "w+", np.float16, (len(mine), 98))
+        for a in range(0, len(mine), 100_000):
+            inputs[a:a + 100_000] = room[mine[a:a + 100_000]]
+        del inputs
         goals(scratch)
         shutil.rmtree(folder, ignore_errors=True)
         scratch.replace(folder)
@@ -104,6 +115,8 @@ def rows(args, number):
         key = (game * 2 + player) * (1 << 24) + row
         text.append(f"{some.sum():,} rows of {len(np.unique(game)):,} games {'to learn from' if split == 'train' else 'to check on'}, "
                     f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later")
+    del room
+    (home / "room.npy").unlink()
     return f"every play of shard {number}: {', and '.join(text)}", {}
 
 
@@ -342,7 +355,7 @@ DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, 
 
 def plan(args):
     """The parts by name, in the order in which they're wanted: what each needs first."""
-    parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other, each needs 4.5 GB of memory
+    parts = {f"rows {i}": [f"rows {before}"] if before is not None else [] for before, i in zip([None, *args.shards], args.shards)}  # one after the other
     parts["kicks"] = []
     ready = f"clock {SMALL} {BIGGER}"
     parts[ready] = list(parts)
@@ -455,22 +468,25 @@ def log_of(args, name):
 
 def run(args, beside):
     """All parts that aren't done, several at once. Returns those that failed."""
+    from prepare_shards import free_memory
     new, running, failed = multiprocessing.get_context("spawn"), {}, []
     done = {name for name in args.parts if note(args, name).exists()}
     begun = last = time.monotonic()
     worked = 0  # seconds that the finished parts would have taken alone, since `begun`
     while True:
-        about = measured(args)
+        about, now = measured(args), time.monotonic()
+        free = free_memory() - sum(MEMORY[other.split()[0]] for other, (_, since) in running.items() if now - since < SETTLED)
         for name, needs in args.parts.items():
             if name in done or name in running or name in failed or not done.issuperset(needs):
                 continue
             if any(other.split()[0] in ALONE for other in running) or name.split()[0] in ALONE and running:
                 break  # nothing else starts until it's its turn
             room = about["free"] - sum(about["need"].get(other.split()[0], 0) for other in running)
-            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room):
+            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room and MEMORY[name.split()[0]] <= free):
                 process = new.Process(target=work, args=(args, name), daemon=True)
                 process.start()
                 running[name] = process, time.monotonic()
+                free -= MEMORY[name.split()[0]]
         if not running:
             return failed
         time.sleep(.1)
@@ -538,13 +554,13 @@ def main():
 
     stage("Checks before anything is written")
     import torch
-    from prepare_shards import files_of
+    from prepare_shards import files_of, free_memory
     if args.device == "cuda" and not torch.cuda.is_available():
         stop("PyTorch cannot see the GPU.")
     if lost := [i for i in args.shards if not all(f.is_file() for f in files_of(args.data, i))]:
         stop(f"shards {lost} or their labels aren't here.")
     free = shutil.disk_usage(args.data).free
-    print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 3.", flush=True)
+    print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 3. {free_memory() / 1e9:.1f} GB of the computer's memory are free. Each part takes about 1.5 to 2.5, so with little of it fewer run at once.", flush=True)
     if free < ROOM:
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     for name in "done", "logs", "bots", "rows":

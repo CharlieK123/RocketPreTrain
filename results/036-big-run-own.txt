@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: 3d5057ea29d8f7fde024f7d429dd8761fee12122
-seconds: 8692
+seconds: 8696
 
 
 === Rows the older bots learned from, repeats included

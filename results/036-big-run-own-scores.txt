@@ -1,10 +1,10 @@
 status: running
 exit code: 
-code: 3d5057ea29d8f7fde024f7d429dd8761fee12122
-seconds: 826
+code: a6f72a37531583dbebb722475d18ea6330e3803d
+seconds: 3627
 
 
-##### Job 1 of 2: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --scores --workers 4
+##### Job 1 of 3: remote/all_improvements.py --all --nexto --plain --before with-Nexto --ffn own --watch
 
 === Rows the older bots learned from, repeats included
   no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
@@ -27,15 +27,58 @@ seconds: 826
   Nexto bot 10M rows            10,076,160  epoch_002.pt
   Nexto bot 15M rows            15,114,240  epoch_003.pt
 
-big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
+=== The viewer
+The bots pick their moves as in the scored matches. calm: a bot steers by the average of what it would do, and
+presses a button only once it is sure. No such word: it draws every move by chance.
+Loading...
 
-big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
-big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
+BLUE = big run bot own FFNs 109 shards 722M rows network alone at temperature 0.5    ORANGE = big run bot 109 shards 760M rows network alone at temperature 0.5
+FAIR MATCH. Both sides: the network alone, no rules of ours.
+Press any key in THIS window to stop the match.
+GOAL   Blue 1 - 0 Orange  (4:48 left)
+GOAL   Blue 1 - 1 Orange  (4:36 left)
+GOAL   Blue 2 - 1 Orange  (4:12 left)
+GOAL   Blue 2 - 2 Orange  (3:59 left)
+FLICK by orange   Blue 2 - 2 Orange  (3:46 left)
+FLICK by orange   Blue 2 - 2 Orange  (3:40 left)
+FLICK by blue   Blue 2 - 2 Orange  (3:34 left)
+GOAL   Blue 2 - 3 Orange  (3:12 left)
+FLICK by blue   Blue 2 - 3 Orange  (3:04 left)
+GOAL   Blue 3 - 3 Orange  (3:00 left)
+FLICK by orange   Blue 3 - 3 Orange  (2:53 left)
+GOAL   Blue 3 - 4 Orange  (2:48 left)
+FLICK by orange   Blue 3 - 4 Orange  (2:28 left)
+GOAL   Blue 3 - 5 Orange  (2:18 left)
+GOAL   Blue 3 - 6 Orange  (2:13 left)
+FLICK by blue   Blue 3 - 6 Orange  (2:03 left)
+GOAL   Blue 3 - 7 Orange  (1:59 left)
+GOAL   Blue 3 - 8 Orange  (1:45 left)
+FLICK by blue   Blue 3 - 8 Orange  (1:36 left)
+GOAL   Blue 4 - 8 Orange  (1:34 left)
+FLICK by blue   Blue 4 - 8 Orange  (1:24 left)
+GOAL   Blue 5 - 8 Orange  (1:19 left)
+GOAL   Blue 5 - 9 Orange  (1:15 left)
+GOAL   Blue 5 - 10 Orange  (0:43 left)
+FLICK by blue   Blue 5 - 10 Orange  (0:35 left)
+GOAL   Blue 6 - 10 Orange  (0:32 left)
+GOAL   Blue 7 - 10 Orange  (0:22 left)
+FINAL  Blue 7 - 10 Orange  (0:00 left)
 
-big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 v big run bot 109 shards 152M rows network alone at temperature 0.5 won 127, drew  35, lost  94, goals per game +0.52 (SE 0.19), -0.02 of it within 6 s of a kick-off, unlike people 1.43 v 1.46
-big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 v big run bot 109 shards 304M rows network alone at temperature 0.5 won 143, drew  22, lost  91, goals per game +0.76 (SE 0.19), -0.05 of it within 6 s of a kick-off, unlike people 1.43 v 1.47
-big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 v big run bot 109 shards 456M rows network alone at temperature 0.5 won 129, drew  36, lost  91, goals per game +0.66 (SE 0.20), -0.04 of it within 6 s of a kick-off, unlike people 1.39 v 1.38
-
-=== Matches
-
-big run bot own FFNs 109 shards 608M rows network alone at temperature 0.5 vs big run bot 109 shards 608M rows network alone at temperature 0.5: 256 games, won 114, drew 30, lost 112
+=== Watch another match
+   1  big run bot own FFNs 109 shards 722M rows network alone at temperature 0.5 (blue) vs big run bot 109 shards 760M rows network alone at temperature 0.5 (orange)
+   2  big run bot own FFNs 109 shards 722M rows network alone at temperature 0.5 (blue) vs current best 39M rows network alone at temperature 0.5 (orange)
+   3  big run bot own FFNs 109 shards 608M rows network alone at temperature 0.5 (blue) vs big run bot 109 shards 608M rows network alone at temperature 0.5 (orange). In 256 games blue won 114, drew 30, lost 112
+   4  big run bot own FFNs 109 shards 456M rows network alone at temperature 0.5 (blue) vs big run bot 109 shards 456M rows network alone at temperature 0.5 (orange). In 256 games blue won 129, drew 36, lost 91
+   5  big run bot own FFNs 109 shards 304M rows network alone at temperature 0.5 (blue) vs big run bot 109 shards 304M rows network alone at temperature 0.5 (orange). In 256 games blue won 143, drew 22, lost 91
+   6  big run bot own FFNs 109 shards 152M rows network alone at temperature 0.5 (blue) vs big run bot 109 shards 152M rows network alone at temperature 0.5 (orange). In 256 games blue won 127, drew 35, lost 94
+   7  no spin calm (blue) vs Nexto bot calm (orange). In 256 games blue won 173, drew 36, lost 47
+   8  best plays calm (blue) vs Nexto bot (orange). In 256 games blue won 221, drew 17, lost 18
+   9  V2 labels calm (blue) vs Nexto bot (orange). In 256 games blue won 208, drew 24, lost 24
+  10  no spin calm (blue) vs today's V4 calm (orange). In 256 games blue won 154, drew 40, lost 62
+  11  today's V4 calm (blue) vs today's V4 (orange). In 256 games blue won 246, drew 8, lost 2
+  12  today's V4 (blue) vs today's V4 (orange)
+  13  today's V4 (blue) vs old V4 (orange)
+  14  today's V4 (blue) vs Nexto bot (orange)
+  15  old V4 (blue) vs Nexto bot (orange)
+Add g, such as 15g, to make bots without such a word always play their most likely move.
+Press Enter for match 2, or type another number and press Enter, or q to finish: 

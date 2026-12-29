@@ -286,11 +286,13 @@ class Practice:
     tether: what it costs to move away from the bot it was at the start (KL of its odds from that bot's), so that it still plays like
     people. weight: what the foreseen moments count. rival: what the guess of the other car's move counts. critic_first: so many rounds only teach the critic, with everything else as it was.
     simulator: what makes the matches, fast_sim or many_matches. tanks: the small network of a bot that is told of full tanks. target: how far the
-    bot should move in a round (KL). The learning rate then follows that, from lr on. warm: the first rounds also teach the predictor."""
+    bot should move in a round (KL). The learning rate then follows that, from lr on. warm: the first rounds also teach the predictor.
+    phase: PPO doesn't foresee, instead every so many rounds have one pass of their own for it, which holds the moves where they are
+    (Phasic Policy Gradient, arXiv 2009.04416). hold: what moving away in that pass costs (KL)."""
 
     def __init__(self, agent, seed=0, matches=256, length=96, lr=2e-4, epochs=2, size=4096, clip=.2, entropy=.003, gamma=.995, lam=.95, tether=.03,
                  weight=0., rival=0., critic=.5, critic_first=10, rewards=None, workers=1, device="cpu", total=5_000_000,
-                 simulator=None, tanks=None, target=0., warm=False):
+                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1.):
         self.agent, self.device, self.rng = agent.to(device), torch.device(device), torch.Generator(device).manual_seed(seed + 77)
         self.start = cloning.deepcopy(self.agent).eval().requires_grad_(False)
         self.matches, self.length, self.lr, self.epochs, self.size, self.clip = matches, length, lr, epochs, size, clip
@@ -302,10 +304,16 @@ class Practice:
         about = dict(longest=450, idle=225)
         self.sim = simulator(matches, seed * 131 + 17, load_action_table(), **about) if simulator else Matches(matches, seed * 131 + 17, load_action_table(), weights=rewards, workers=workers, **about)
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
-        self.target, self.warm, self.rate = target, warm, lr
+        self.target, self.warm, self.rate, self.phase, self.hold = target, warm, lr, phase, hold
         self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival)]
         self.optim = torch.optim.Adam(self.weights, lr=lr, eps=1e-5, fused=self.device.type == "cuda")
+        self.apart = torch.optim.Adam(self.weights, lr=lr, eps=1e-5, fused=self.device.type == "cuda") if phase else None
         self.spent = {"play": 0., "learn": 0.}
+
+    @property
+    def joint(self):
+        """Whether this round's steps of PPO (or of the critic, in the first rounds) also teach to foresee."""
+        return bool(self.weight) and (self.warm if self.round < self.critic_first else not self.phase)
 
     def wait(self):
         if self.device.type == "cuda":
@@ -322,7 +330,7 @@ class Practice:
         x = torch.empty((T + 1, M, 234), device=device)
         move, chance, value = torch.empty((T, M), dtype=torch.long, device=device), torch.empty((T, M), device=device), torch.empty((T + 1, M), device=device)
         old = torch.empty((T, M, 279), dtype=torch.float16, device=device)
-        tokens = torch.empty((T + 1, M, 5, width), dtype=torch.bfloat16, device=device) if self.weight and agent.ahead.kind == "latents" else None
+        tokens = torch.empty((T + 1, M, 5, width), dtype=torch.bfloat16, device=device) if self.joint and agent.ahead.kind == "latents" else None
         reward, done, bonus = np.zeros((T, M), np.float32), np.zeros((T, M), bool), torch.zeros((T, M), device=device)
         for t in range(T + 1):
             x[t] = self.see(self.sim.observe(), self.new)
@@ -394,7 +402,8 @@ class Practice:
         theirs = move.unflatten(1, (-1, 2)).flip(2).flatten()  # the two cars of a match lie next to each other
         everything, move, chance, old = x.flatten(0, 1), move.flatten(), chance.flatten(), old.flatten(0, 1)
         n, first = len(move), self.round < self.critic_first
-        if self.weight:
+        joint = self.joint
+        if joint:
             k, at, pressed, there = self.later(done, move.unflatten(0, done.shape))
             tokens = tokens.flatten(0, 1) if tokens is not None else None
         sums, count = torch.zeros(7, device=self.device), 0
@@ -432,7 +441,7 @@ class Practice:
                         more = F.cross_entropy(guess.float(), theirs[r])
                         loss, sums[6] = loss + self.rival * more, sums[6] + more.detach()
                     sums[3:6] += torch.stack([unsure.detach(), ((ratio - 1) - change).mean().detach(), ((ratio - 1).abs() > self.clip).float().mean()])
-                if self.weight and (self.warm or not first):
+                if joint:
                     with half(self.device):
                         what = self.agent.ahead.target(tokens[at[r]] if tokens is not None else None, self.agent.scaled(everything[at[r]]))
                         more = self.agent.ahead.loss(z, k[r], pressed[r], what, there[r])
@@ -442,6 +451,9 @@ class Practice:
                 torch.nn.utils.clip_grad_norm_(self.weights, .5)
                 self.optim.step()
                 count += 1
+        drift = 0.
+        if self.phase and not first and (self.round - self.critic_first + 1) % self.phase == 0:
+            drift, sums[2] = self.foresee(everything, goal, done, move, rate, count)
         self.wait()
         self.spent["learn"] += time.perf_counter() - played
         self.round += 1
@@ -451,18 +463,54 @@ class Practice:
         if self.target and not first:
             self.rate = min(max(self.rate * (1 / 1.5 if moved > 1.5 * self.target else 1.5 if moved < self.target / 1.5 else 1), self.lr / 30), self.lr * 10)
         out = dict(round=self.round, decisions=self.done, seconds=round(sum(self.spent.values())), play=round(self.spent["play"]), goals_a_minute=round(float((reward.abs() > .5).sum()) / 2 / (n / 2 / MINUTE), 2),
-                   critic=round(critic, 4), foresight=round(known, 3), away=round(away, 4), ahead=round(ahead, 4), rival=round(rival, 3), unsure=round(unsure, 3), moved=round(moved, 4), clipped=round(clipped, 3), rate=rate)
+                   critic=round(critic, 4), foresight=round(known, 3), away=round(away, 4), ahead=round(ahead, 4), rival=round(rival, 3), unsure=round(unsure, 3), moved=round(moved, 4), clipped=round(clipped, 3), rate=rate, drift=round(drift, 5))
         if not all(math.isfinite(v) for v in out.values()):
             raise FloatingPointError(f"PPO went wrong: {out}")
         return out
 
+    def foresee(self, everything, goal, done, move, rate, count):
+        """One pass over the round's rows that teaches to foresee and the critic, and holds the moves. Returns how far they moved all the same, and
+        the error of the foreseen moments times count."""
+        latents = self.weight and self.agent.ahead.kind == "latents"
+        with torch.no_grad(), half(self.device):
+            before = [(z.to(torch.bfloat16) if latents else None, (self.agent.moves(z).float() / HEAT).log_softmax(1).half()) for z in map(self.agent.tokens, everything.split(8192))]
+        tokens, old = torch.cat([z for z, _ in before]) if latents else None, torch.cat([odds for _, odds in before])
+        if self.weight:
+            k, at, pressed, there = self.later(done, move.unflatten(0, done.shape))
+        for group in self.apart.param_groups:
+            group["lr"] = rate
+        sums, steps = torch.zeros(2, device=self.device), 0
+        for r in torch.randperm(len(move), device=self.device).split(self.size):
+            if len(r) < self.size // 2:
+                continue
+            with half(self.device):
+                z = self.agent.tokens(everything[r])
+                worth, odds = self.agent.worth(z), self.agent.moves(z)
+            was = old[r].float()
+            drift = (was.exp() * (was - (odds.float() / HEAT).log_softmax(1))).sum(1).mean()
+            loss = self.critic * F.mse_loss(worth.float(), goal[r]) + self.hold * drift
+            sums[0] += drift.detach()
+            if self.weight:
+                with half(self.device):
+                    what = self.agent.ahead.target(tokens[at[r]] if latents else None, self.agent.scaled(everything[at[r]]))
+                    more = self.agent.ahead.loss(z, k[r], pressed[r], what, there[r])
+                loss, sums[1] = loss + self.weight * more, sums[1] + more.detach()
+            self.apart.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.weights, .5)
+            self.apart.step()
+            steps += 1
+        return float(sums[0]) / steps, sums[1] * count / steps
+
     def state(self, start=True):
         """What go_on needs. start: also the bot that it's held near, if that isn't known otherwise."""
-        return {"optim": self.optim.state_dict(), "done": self.done, "round": self.round, "returns": [self.returns.n, self.returns.mean, self.returns.var], "spent": dict(self.spent), "rate": self.rate,
+        return {"optim": self.optim.state_dict(), "done": self.done, "round": self.round, "returns": [self.returns.n, self.returns.mean, self.returns.var], "spent": dict(self.spent), "rate": self.rate, **({"apart": self.apart.state_dict()} if self.phase else {}),
                 **({"start": {k: v.cpu() for k, v in self.start.state_dict().items()}} if start else {})}
 
     def go_on(self, saved):
         self.optim.load_state_dict(saved["optim"])
+        if self.phase:
+            self.apart.load_state_dict(saved["apart"])
         if "start" in saved:
             self.start.load_state_dict(saved["start"])
         self.rate = saved.get("rate", self.lr)

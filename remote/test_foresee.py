@@ -162,6 +162,27 @@ class Foreseeing(unittest.TestCase):
             goals = self.P.duel(bot, bot, 4, steps=60)
             self.assertEqual(goals.shape, (4, 2))
 
+    def test_a_phase_of_its_own(self):
+        """With phase=2 only every second round of PPO teaches to foresee, and it goes on in the same rhythm."""
+        def practice():
+            return self.P.Practice(self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents"), matches=8, length=32, size=128, weight=1., critic_first=1, phase=2)
+        first = practice()
+
+        def rounds(p, n):
+            out = []
+            for _ in range(n):
+                before = {name: v.clone() for name, v in p.agent.ahead.state_dict().items()}
+                r = p.learn()
+                taught = any(not torch.equal(v, before[name]) for name, v in p.agent.ahead.state_dict().items())
+                self.assertEqual((r["ahead"] > 0, r["drift"] > 0), (taught, taught))
+                out.append(taught)
+            return out
+        self.assertEqual(rounds(first, 4), [False, False, True, False])
+        again = practice()
+        again.agent.load_state_dict(first.agent.state_dict())
+        again.go_on(first.state())
+        self.assertEqual(rounds(again, 2), [True, False])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -481,12 +481,13 @@ class TestAllImprovements(unittest.TestCase):
 
             # The viewer shows such a bot as it is, in the middle of a pass too, against the finished big run bot.
             done = [pc.inner / f"checkpoint_v4_all-improvements-with-Nexto-plain-64-wide_all-mean_{k}.pt" for k in (4, 5)]
+            net["optimizer"]["state"][0]["step"] = torch.tensor(3000.)  # so that its name isn't that of the bot after a pass
             torch.save(net | {"epoch": 5}, done[1])
-            wide_bot = f"big run bot 64 wide 4 shards"
+            wide_bot = "big run bot 64 wide 4 shards"
             out = pc.run("--width", "64", "--watch")
-            self.assertRegex(out, rf"BLUE = {wide_bot} \d+M rows{COOL}    ORANGE = {re.escape(new + COOL)}\nFAIR MATCH")
-            self.assertRegex(out, rf"2  {wide_bot} \d+M rows{COOL} \(blue\) vs {re.escape(best + COOL)}")
-            self.assertRegex(out, rf"3  {wide_bot} \d+M rows{COOL} \(blue\) vs {re.escape(half + COOL)} \(orange\)")
+            self.assertRegex(out, rf"BLUE = {wide_bot} 6M rows{COOL}    ORANGE = {re.escape(new + COOL)}\nFAIR MATCH")
+            self.assertRegex(out, rf"2  {wide_bot} 6M rows{COOL} \(blue\) vs {re.escape(best + COOL)}")
+            self.assertRegex(out, rf"3  {wide_bot} 0M rows{COOL} \(blue\) vs {re.escape(half + COOL)} \(orange\)")
             done[1].unlink()
 
             # A second night: the big run has done its five passes, a sixth goes on from there and plays the bot after five.

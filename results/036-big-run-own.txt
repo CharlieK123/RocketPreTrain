@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 3d5057ea29d8f7fde024f7d429dd8761fee12122
-seconds: 6563
+seconds: 7225
 
 
 === Rows the older bots learned from, repeats included
@@ -167,3 +167,7 @@ Epoch 20 | Step 4,000 | Loss: 2.5662 | Acc: 42.32% | 21,343 samples/s
 Epoch 20 | Step 5,000 | Loss: 2.5667 | Acc: 42.33% | 21,333 samples/s
 Epoch 20 | Step 6,000 | Loss: 2.5674 | Acc: 42.29% | 21,320 samples/s
 Epoch 20 | Step 7,000 | Loss: 2.5678 | Acc: 42.27% | 21,306 samples/s
+Epoch 20 | Step 8,000 | Loss: 2.5672 | Acc: 42.30% | 21,307 samples/s
+Epoch 20 | Step 9,000 | Loss: 2.5682 | Acc: 42.28% | 17,873 samples/s
+Epoch 20 | Step 10,000 | Loss: 2.5676 | Acc: 42.29% | 16,549 samples/s
+Epoch 20 | Step 11,000 | Loss: 2.5672 | Acc: 42.30% | 16,886 samples/s

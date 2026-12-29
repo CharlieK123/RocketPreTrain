@@ -466,6 +466,17 @@ def log_of(args, name):
     return args.folder / "logs" / f"{name.replace(' ', '_')}.txt"
 
 
+def made(args, name):
+    """All files that a finished part left, for keeping them elsewhere."""
+    what, *words = name.split()
+    files = {"rows": lambda: (args.folder / f"rows/shard_{int(words[0]):05d}").rglob("*.np?"),
+             "kinds": lambda: (args.folder / "rows").glob(f"*/*/far-{words[0]}.npz"),
+             "kicks": lambda: [args.folder / "kicks.npz"],
+             "copy": lambda: [file_of(args, "-".join(words))],
+             "ppo": lambda: [file_of(args, "+".join(words)), file_of(args, "+".join(words)).with_suffix(".state")]}
+    return [*sorted(files.get(what, list)()), log_of(args, name), note(args, name)]
+
+
 def run(args, beside):
     """All parts that aren't done, several at once. Returns those that failed."""
     from prepare_shards import free_memory
@@ -557,7 +568,7 @@ def main():
     from prepare_shards import files_of, free_memory
     if args.device == "cuda" and not torch.cuda.is_available():
         stop("PyTorch cannot see the GPU.")
-    if lost := [i for i in args.shards if not all(f.is_file() for f in files_of(args.data, i))]:
+    if lost := [i for i in args.shards if not note(args, f"rows {i}").exists() and not all(f.is_file() for f in files_of(args.data, i))]:
         stop(f"shards {lost} or their labels aren't here.")
     free = shutil.disk_usage(args.data).free
     print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 3. {free_memory() / 1e9:.1f} GB of the computer's memory are free. Each part takes about 1.5 to 2.5, so with little of it fewer run at once.", flush=True)
@@ -576,7 +587,7 @@ def main():
     for name in args.parts:
         count[name.split()[0]] += 1
     print(f"On the list: {count['copy']} BC trainings, {count['ppo']} times PPO and {count['match']} matches, each kind trained up to {args.trainings} times. First it prepares the rows and measures how long everything takes.\n"
-          "Close this window whenever you like. The next double-click goes on, only the parts that were running start again.", flush=True)
+          "It can be stopped at any time. The next start goes on, only the parts that were running start again.", flush=True)
     start = time.monotonic()
     stage("The list")
     done = [name for name in args.parts if note(args, name).exists()]
@@ -592,7 +603,7 @@ def main():
     summary(args)
     print(f"\n{(time.monotonic() - start) / 60:.0f} minutes this time.", flush=True)
     if failed:
-        stop(f"{len(failed)} parts failed twice: {', '.join(failed)}. A double-click tries them again.")
+        stop(f"{len(failed)} parts failed twice: {', '.join(failed)}. The next start tries them again.")
 
 
 if __name__ == "__main__":

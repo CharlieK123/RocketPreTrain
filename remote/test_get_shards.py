@@ -31,18 +31,19 @@ KEYS = "003abcdef0123450000000001", "K003abcdefghijklmnopqrstuvwxyz1"
 
 
 class Stand(ThreadingHTTPServer):
-    """Signs in, lists and hands out files as Backblaze does.
+    """Signs in, lists, hands out and takes files as Backblaze does.
 
     files: {name: (where to read it, its SHA-1)}. delay: seconds until an answer begins. each, all: bytes a second that one
-    connection and all together get. trouble: {name: [answers that come first]}, such as 503, "cut" or "wrong".
+    connection and all together get. trouble: {name: [answers that come first]}, such as 503, "cut" or "wrong". keeps: the folder for new files, without which the key may only read.
     """
     daemon_threads, request_queue_size = True, 256
 
-    def __init__(self, files, delay=0, each=None, all=None, trouble=(), context=None, listed=1000, port=0):
+    def __init__(self, files, delay=0, each=None, all=None, trouble=(), context=None, listed=1000, port=0, keeps=None):
         super().__init__(("127.0.0.1", port), Answer)
         self.files, self.delay, self.each, self.all, self.trouble = files, delay, each, all, dict(trouble)
         self.listed, self.lock, self.free, self.asked, self.token = listed, threading.Lock(), 0., Counter(), "token-1"
         self.now = self.most = 0
+        self.keeps, self.may = keeps, ["listBuckets", "listFiles", "readFiles", *["writeFiles"] * bool(keeps)]
         self.url = f"{'https' if context else 'http'}://127.0.0.1:{self.server_port}"
         if context:
             self.socket = context.wrap_socket(self.socket, server_side=True)
@@ -86,8 +87,36 @@ class Answer(BaseHTTPRequestHandler):
     def no(self, status, code, **headers):
         self.say(status, {"status": status, "code": code, "message": "no"}, **headers)
 
+    def take(self, s, name):
+        """A new file. The name must be new too: Backblaze itself would keep both and hand out the second."""
+        size, sha1 = int(self.headers["Content-Length"]), self.headers["X-Bz-Content-Sha1"]
+        with s.lock:
+            s.asked["new " + name] += 1
+            number = sum(s.asked.values())
+            first = s.trouble.get("new " + name)
+            trouble = first.pop(0) if first else None
+        if trouble == "cut":
+            self.rfile.read(size // 2)
+            self.close_connection = True
+            return self.connection.close()
+        path = s.keeps / f"{number}"
+        with path.open("wb") as f:
+            while size:
+                block = self.rfile.read(min(size, 1 << 18))
+                s.turn(len(block))
+                f.write(block)
+                size -= len(block)
+        if trouble:
+            return self.no(trouble, {503: "service_unavailable", 403: "storage_cap_exceeded", 401: "expired_auth_token"}[trouble])
+        if self.headers["Authorization"] != "upload-" + s.token or G.sha1_of(path) != sha1 or name in s.files:
+            return self.no(400, "bad_request")
+        s.files[name] = path, sha1
+        self.say(200, {"action": "upload", "fileName": name, "contentSha1": sha1})
+
     def do_POST(self):
         s, call = self.server, self.path.rsplit("/", 1)[1]
+        if call == "upload":
+            return self.take(s, urllib.parse.unquote(self.headers["X-Bz-File-Name"]))
         what = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         s.asked[call] += 1
         time.sleep(s.delay)
@@ -96,8 +125,8 @@ class Answer(BaseHTTPRequestHandler):
                 return self.no(401, "bad_auth_token")
             return self.say(200, {"accountId": "abcdef012345", "authorizationToken": s.token, "apiInfo": {"storageApi": {
                 "apiUrl": s.url, "downloadUrl": s.url, "s3ApiUrl": s.url, "absoluteMinimumPartSize": 5_000_000, "recommendedPartSize": 100_000_000,
-                "allowed": {"buckets": None, "capabilities": ["listBuckets", "listFiles", "readFiles"], "namePrefix": None},
-                "bucketId": None, "bucketName": None, "capabilities": ["listBuckets", "listFiles", "readFiles"], "namePrefix": None}}})
+                "allowed": {"buckets": None, "capabilities": s.may, "namePrefix": None},
+                "bucketId": None, "bucketName": None, "capabilities": s.may, "namePrefix": None}}})
         if self.headers["Authorization"] != s.token:
             return self.no(401, "expired_auth_token")
         if call == "b2_list_buckets":
@@ -106,7 +135,10 @@ class Answer(BaseHTTPRequestHandler):
                                                "bucketInfo": {}, "corsRules": [], "lifecycleRules": [], "options": [], "revision": 1,
                                                "defaultServerSideEncryption": hidden, "fileLockConfiguration": hidden,
                                                "replicationConfiguration": hidden}]})
-        names = sorted(n for n in s.files if n.startswith(what["prefix"]) and n >= (what.get("startFileName") or ""))
+        if call == "b2_get_upload_url":
+            return self.say(200, {"bucketId": "b1", "uploadUrl": s.url + "/upload", "authorizationToken": "upload-" + s.token})
+        inside = len(what["prefix"]) if what.get("delimiter") else 10 ** 9
+        names = sorted(n for n in s.files if n.startswith(what["prefix"]) and "/" not in n[inside:] and n >= (what.get("startFileName") or ""))
         page = names[:min(what["maxFileCount"], s.listed)]
         files = [{"action": "upload", "fileName": n, "fileId": "f" + n, "contentLength": s.files[n][0].stat().st_size, "contentSha1": s.files[n][1] or "none",
                   "contentType": "application/octet-stream", "uploadTimestamp": 1, "fileInfo": {}, "accountId": "a", "bucketId": "b1"} for n in page]

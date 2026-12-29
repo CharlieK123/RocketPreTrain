@@ -69,7 +69,7 @@ def main():
     store = sign_in(args.api)
     if store is None:
         sys.exit("STOPPED: without keys nothing can be counted. Double-click again when you have them.")
-    print("Signed in. Nothing more to type. This takes a few minutes.", flush=True)
+    print(f"Signed in. Nothing more to type. This takes a few minutes. This key may {'read and write' if 'writeFiles' in store.may else 'only read'}.", flush=True)
     try:
         files = {name: size for name, (size, _) in store.list().items()}
         folders = defaultdict(list)

@@ -27,6 +27,8 @@ def find_data():
     for data in (Path("data"), Path("RocketPreTrain/data")):
         if (data / "gc/states/shard_00000.zst").is_file():
             return data.resolve()
+    if any(Path("data/processed").glob("*/gc/shard_*")):  # a rented machine that only got prepared rows (keep.py)
+        return Path("data").resolve()
     sys.exit("No replay shards found.")
 
 

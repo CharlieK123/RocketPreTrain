@@ -94,7 +94,7 @@ def lifelike(raw, seed):
     return a.reshape(-1, 70).astype("<f2")
 
 
-def dying(pipe, data, name):
+def dying(pipe, data, name, alone):
     """A process that Windows ends at its second shard."""
     pipe.recv()
     pipe.send(("done", 1, 4, .1))

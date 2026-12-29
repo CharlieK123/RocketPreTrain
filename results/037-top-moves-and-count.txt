@@ -1,0 +1,114 @@
+status: failed
+exit code: 1
+code: fa7379c68b77b544a6b077e9a1d99a654641d90e
+seconds: 52
+
+
+##### Job 1 of 3: remote/top_moves.py
+
+=== People's play in games that none has seen
+120,655 rows. The labels' own entropy is 1.1082, no loss gets below that.
+
+                                                loss    top 1    top 3    top 5   top 16
+the odds that the labels give their own                 61.3%    83.2%    90.7%   100.0%
+
+current best 39M rows                         3.2819
+  the played move is among them                         27.4%    48.9%    59.1%    80.0%
+  the odds it gives them                                23.9%    42.8%    52.8%    75.4%
+  the same in matches, at temperature 0.5               50.5%    74.6%    83.3%    95.4%
+
+big run bot 109 shards 760M rows              3.0994
+  the played move is among them                         30.2%    52.8%    63.3%    83.4%
+  the odds it gives them                                25.7%    45.8%    56.0%    78.3%
+  the same in matches, at temperature 0.5               51.8%    76.3%    84.8%    96.2%
+
+big run bot own FFNs 109 shards 760M rows     3.0737
+  the played move is among them                         30.5%    53.4%    63.8%    83.8%
+  the odds it gives them                                26.4%    46.8%    57.1%    79.2%
+  the same in matches, at temperature 0.5               52.3%    76.9%    85.3%    96.4%
+
+=== Nexto's own play in matches that none has seen
+119,608 rows. The labels' own entropy is 1.4195, no loss gets below that.
+
+                                                loss    top 1    top 3    top 5   top 16
+the odds that the labels give their own                 50.9%    73.5%    83.8%   100.0%
+
+current best 39M rows                         2.7294
+  the played move is among them                         36.5%    60.5%    70.3%    90.1%
+  the odds it gives them                                26.3%    45.4%    55.3%    80.6%
+  the same in matches, at temperature 0.5               48.9%    71.5%    80.2%    95.0%
+
+big run bot 109 shards 760M rows              2.2355
+  the played move is among them                         50.4%    75.1%    83.5%    96.3%
+  the odds it gives them                                36.4%    58.8%    69.7%    92.3%
+  the same in matches, at temperature 0.5               57.0%    79.7%    87.9%    98.8%
+
+big run bot own FFNs 109 shards 760M rows     2.1952
+  the played move is among them                         52.8%    77.0%    84.6%    96.5%
+  the odds it gives them                                38.9%    61.8%    72.7%    94.0%
+  the same in matches, at temperature 0.5               58.8%    81.3%    89.3%    99.1%
+
+0.4 minutes.
+
+##### Job 2 of 3: remote/real_nexto.py --scores --one --workers 6 --fix with-Nexto-plain-own-FFNs --all
+
+=== Rows the older bots learned from, repeats included
+  no spin on time 10M rows       9,711,616  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_1.pt
+  no spin on time 19M rows      19,423,232  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_2.pt
+  no spin on time 29M rows      29,134,848  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_3.pt
+  no spin on time 39M rows      38,846,464  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_4.pt
+  no spin on time 49M rows      48,558,080  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_5.pt
+  no spin on time 58M rows      58,269,696  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_6.pt
+  no spin on time 68M rows      67,981,312  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_7.pt
+  no spin on time 78M rows      77,692,928  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_8.pt
+  no spin on time 87M rows      87,404,544  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_9.pt
+  no spin on time 97M rows      97,116,160  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_10.pt
+  no spin on time 107M rows    106,827,776  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_11.pt
+  no spin on time 117M rows    116,539,392  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_12.pt
+  no spin on time 126M rows    126,251,008  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_13.pt
+  no spin on time 136M rows    135,962,624  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_14.pt
+  no spin on time 146M rows    145,674,240  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_15.pt
+  no spin on time 155M rows    155,385,856  checkpoint_v4_no-spin-on-time_5d25-lead21-mean_16.pt
+  Nexto bot 5M rows              5,038,080  epoch_001.pt
+  Nexto bot 10M rows            10,076,160  epoch_002.pt
+  Nexto bot 15M rows            15,114,240  epoch_003.pt
+
+=== Summary
+big run bot own FFNs 109 shards 760M rows network alone at temperature 0.5 v the real Nexto   won  73, drew  29, lost 154, goals per game -1.43 (SE 0.21), +0.49 of it within 6 s of a kick-off, unlike people 1.36 v 1.08
+
+##### Job 3 of 3: remote/count_games.py
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+
+>>> Paste the Backblaze key ID and press Enter. The window doesn't show it: 
+That was an empty line.
+STOPPED: without keys nothing can be counted. Double-click again when you have them.
+
+##### This job stopped with an error (exit code 1).
+
+##### Failed: remote/count_games.py

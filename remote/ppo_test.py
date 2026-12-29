@@ -5,8 +5,8 @@ one side and -1 to the other, nothing else counts, and it costs something to mov
 people. Both take steps that change them about equally much. The only difference:
 
   normal     PPO
-  latents    PPO, and from what it thinks now it has to predict what it will think 1 to 15 decisions later, told what both cars press until
-             then (model/foresee.py, after La-JEPA). In play that part isn't used
+  latents    PPO, and from what it thinks now it has to predict what it will think 4, 8 or 15 decisions later (up to a second), told what
+             both cars press until then (model/foresee.py, after La-JEPA). In play that part isn't used
   inputs     only with --bots: the same predictor, but for the plain numbers of the later moment. If latents help and this helps as much, then
              it isn't the latents
 
@@ -15,8 +15,8 @@ they're level whenever the window is closed. A double-click goes on where it was
 Every quarter of an hour each plays the best bot and the other one. Matches are 5 minutes, by the networks alone at temperature 0.5, in
 the simulator that all scores come from, hundreds at once (many_matches.py). It ends by itself.
 
-One training each. So a small lead can be the luck of one training: --seed 1 trains another pair. Nothing is deleted but its own half-trained
-states once they are finished.
+One training each. So a small lead can be the luck of one training: --seed 1 trains another pair, and a larger --minutes trains this pair on.
+Nothing is deleted.
 """
 import argparse
 import io
@@ -41,8 +41,9 @@ from model.foresee import Agent
 
 BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
 BOTS = {"normal": "", "latents": "latents", "inputs": "inputs"}  # what each foresees
+TIMES = 4, 8, 15  # how many decisions later the moments are that it foresees
 ROOM = 6e9  # bytes of the disk that have to be free. It needs about 2 GB
-SETTINGS = dict(lr=1e-4, epochs=2, size=4096, tether=.03, target=.01, critic_first=8, weight=1.)
+SETTINGS = dict(lr=1e-4, epochs=2, size=4096, tether=.03, target=.01, critic_first=10)
 
 
 def stage(text):
@@ -68,7 +69,7 @@ def first_bot(path):
 
 def new_agent(about, weights, foresee, seed):
     torch.manual_seed(seed)
-    agent = Agent(foresee=foresee, **about)
+    agent = Agent(foresee=foresee, times=TIMES, **about)
     agent.net.load_state_dict(weights)
     return agent
 
@@ -85,7 +86,7 @@ class Trainee:
         saved = torch.load(self.path, map_location="cpu", weights_only=True) if self.path.exists() else None
         kind = BOTS[name]
         self.practice = P.Practice(new_agent(about, weights, kind, args.seed), seed=args.seed + 1000 * (saved["ppo"]["round"] if saved else 0), matches=args.matches, length=args.length,
-                                   device=args.device, simulator=Matches, tanks=tanks, warm=True, **{**SETTINGS, "weight": SETTINGS["weight"] if kind else 0., "size": args.size})
+                                   device=args.device, simulator=Matches, tanks=tanks, warm=True, weight=args.weight if kind else 0., **{**SETTINGS, "size": args.size, "critic_first": args.critic_first})
         self.log = []
         if saved:
             self.practice.agent.load_state_dict(saved["agent"])
@@ -105,7 +106,7 @@ class Trainee:
             return
         self.log.append(rounds[-1])
         self.save()
-        a, after = rounds[-1], [r for r in rounds if r["round"] > SETTINGS["critic_first"]]
+        a, after = rounds[-1], [r for r in rounds if r["round"] > self.args.critic_first]
         speed = len(rounds) * 2 * self.args.matches * self.args.length / 60 / max(1e-9, self.minutes - before)
         text = f"  {self.name:8} {self.minutes:5.1f} min, {a['decisions'] / 1e6:5.2f}M decisions, {speed:,.0f} a second | goals a minute {mean(rounds, 'goals_a_minute'):.2f}, critic explains {mean(rounds, 'foresight'):.0%}"
         if after:
@@ -147,7 +148,7 @@ def try_out(args, about, weights, tanks):
     began = time.perf_counter()
 
     def practice():
-        return P.Practice(new_agent(about, weights, "latents", 0), matches=32, length=max(24, args.size // 64), device=args.device, simulator=Matches, tanks=tanks, warm=True,
+        return P.Practice(new_agent(about, weights, "latents", 0), matches=32, length=max(24, args.size // 64), device=args.device, simulator=Matches, tanks=tanks, warm=True, weight=args.weight,
                           **{**SETTINGS, "critic_first": 1, "size": args.size})
     first = practice()
     rounds = [first.learn() for _ in range(2)]
@@ -173,8 +174,10 @@ def main():
     p.add_argument("--turn", type=float, default=5, help="minutes of training until it's the next one's turn")
     p.add_argument("--check", type=float, default=15, help="minutes of training for each between matches")
     p.add_argument("--matches", type=int, default=512, help="at once")
-    p.add_argument("--length", type=int, default=128, help="decisions of a car in a round")
+    p.add_argument("--weight", type=float, default=1., help="what the foreseen moments count next to PPO")
+    p.add_argument("--length", type=int, default=96, help="decisions of a car in a round")
     p.add_argument("--size", type=int, default=SETTINGS["size"], help="rows of a step")
+    p.add_argument("--critic-first", type=int, default=SETTINGS["critic_first"], help="rounds in which the bot itself stays as it is")
     p.add_argument("--games", type=int, default=256, help="of a match at the end, half as many along the way")
     p.add_argument("--steps", type=int, default=5 * P.MINUTE, help="shorter games, for testing only")
     p.add_argument("--seed", type=int, default=0)
@@ -202,7 +205,7 @@ def main():
     try_out(args, about, weights, tanks)
     folder = home / f"ppo-test-{args.seed}"
     folder.mkdir(exist_ok=True)
-    settings = {**SETTINGS, "start": start.name, "matches": args.matches, "length": args.length, "size": args.size, "seed": args.seed}
+    settings = {**SETTINGS, "critic_first": args.critic_first, "weight": args.weight, "times": list(TIMES), "start": start.name, "matches": args.matches, "length": args.length, "size": args.size, "seed": args.seed}
     note = folder / "settings.json"
     if note.exists() and json.loads(note.read_text()) != settings:
         stop(f"{folder.name} was begun with other settings. Another --seed starts a new one.")

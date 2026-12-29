@@ -72,7 +72,7 @@ class Job(unittest.TestCase):
             home = Path(tmp)
             small_best_bot(home / "start.pt", some_rows())
             command = [sys.executable, "-u", str(HERE / "ppo_test.py"), "--start", str(home / "start.pt"), "--device", "cpu", "--minutes", "0.2", "--turn", "0.05", "--check", "0.1",
-                       "--matches", "16", "--length", "24", "--size", "256", "--games", "8", "--steps", "40"]
+                       "--matches", "16", "--length", "24", "--size", "256", "--games", "8", "--steps", "40", "--critic-first", "2"]
             env = {**os.environ, "PYTHONUTF8": "1"}
             run = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)
             lines = []

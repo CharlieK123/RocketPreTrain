@@ -293,6 +293,31 @@ class TestRocketLeague(unittest.TestCase):
         self.assertEqual(set(driver.gaps), {8})
         R.report(driver)
 
+    def test_faster(self):
+        """The network that plays is the one of the scored matches: the same odds in every row, for the big run bot's kind and the one with separate networks."""
+        import torch
+        from compare_bots import DIMS
+        from main import Model
+
+        rng, match, rows = np.random.default_rng(1), nexto_bc.Match(), []
+        match.new_game()
+        for _ in range(400):
+            rows.append(match.observation())
+            match.step(np.stack([chaser(row, rng) for row in rows[-1]]))
+        for kind in "shared", "own":
+            model = Model(sight=True, fine=True, ffn=kind).eval()
+            fast = R.faster(model)
+            with torch.inference_mode():
+                for row in np.concatenate(rows):
+                    x = torch.from_numpy(row[None]).split(DIMS, -1)
+                    np.testing.assert_allclose(fast(*x).softmax(-1), model(*x).softmax(-1), atol=1e-6)
+
+    def test_names(self):
+        for file, name in (("", "big run bot"), ("-own-FFNs", "big run bot own FFNs"), ("-512-wide", "big run bot 512 wide")):
+            self.assertEqual(R.name_of(Path(f"checkpoint_v4_all-improvements-with-Nexto-plain{file}_all-mean_20.pt")), name)
+        ten_shards = "checkpoint_v4_all-improvements-with-Nexto_mean_20"
+        self.assertEqual(R.name_of(Path(ten_shards + ".pt")), ten_shards)
+
     def test_whole_program(self):
         """As with a double-click: two matches, the second with lost packets like the first, and then it ends and leaves nothing running."""
         import torch
@@ -305,7 +330,7 @@ class TestRocketLeague(unittest.TestCase):
             (inner / "data/gc/states").mkdir(parents=True)
             (inner / "data/gc/states/shard_00000.zst").touch()
             for n in (4, 20):
-                torch.save({"model": Model(sight=True, fine=True).state_dict(), "tanks": ErrandNet().state_dict()}, inner / R.BOT.replace("*", str(n)))
+                torch.save({"model": Model(sight=True, fine=True, ffn="own").state_dict(), "tanks": ErrandNet().state_dict()}, inner / R.BOT.replace("*", str(n)))
             call = f'"{sys.executable}" "{Path(__file__).resolve()}" --stand-in'
             if os.name == "nt":
                 server = Path(tmp) / "RLBotServer.bat"
@@ -321,7 +346,8 @@ class TestRocketLeague(unittest.TestCase):
                                  input="\nq\n", text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
             print(job.stdout, f"\n{time.monotonic() - start:.0f}s")
             self.assertEqual(job.returncode, 0)
-            self.assertIn("mean_20.pt is loaded", job.stdout)
+            self.assertIn("own-FFNs_all-mean_20.pt is loaded", job.stdout)
+            self.assertIn("You (blue) against the big run bot own FFNs (orange)", job.stdout)
             self.assertEqual(job.stdout.count("FINAL  You"), 2)
             self.assertEqual(job.stdout.count("The bot chose"), 2)
             for bad in "Traceback", "ERROR", "WARNING":

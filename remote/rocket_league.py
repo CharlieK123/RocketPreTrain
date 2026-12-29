@@ -1,4 +1,4 @@
-"""Play against the big run bot yourself: 1v1 in the real Rocket League on this PC, you in blue and the bot in orange.
+"""Play against our best bot yourself: 1v1 in the real Rocket League on this PC, you in blue and the bot in orange.
 
     python remote/rocket_league.py                     # Rocket League opens by itself, and the match starts
     python remote/rocket_league.py --bot some.pt       # another bot of all_improvements.py
@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import warnings
 import webbrowser
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,7 +36,7 @@ from watch import key_pressed, output_to
 
 PACKAGES = "rlbot==2.0.0b58", "rlbot_flatbuffers==0.19.0", "psutil==7.2.2"
 AGENT = "rocketpretrain/big-run-bot"
-BOT = "checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_*.pt"  # one for every quarter of a pass that is left, the last is the best
+BOT = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_*.pt"  # one for every quarter of a pass that is left, the last is the best
 TICKS, RATE = 8, 120  # ticks for which a move is held, and ticks a second
 LIFT = 5  # ticks after pressing jump in which the wheels still touch the floor
 OCTANE = 118.0, 84.2, 36.2  # its hitbox, the only one that the bot has driven
@@ -368,12 +369,18 @@ def public(log):
     return [re.sub(r"\b([0-9a-f]{32}|\d{15,})\b", "[id]", line, flags=re.I) for line in lines]
 
 
-def match(store, minutes=5):
+def name_of(path):
+    """The bot's name as in the scored matches, such as "big run bot own FFNs". Of a smaller run, the file's name."""
+    big = re.fullmatch(r"checkpoint_v4_all-improvements-with-Nexto-plain(.*)_all-mean_\d+", path.stem)
+    return "big run bot" + big[1].replace("-", " ") if big else path.stem
+
+
+def match(store, minutes=5, name="big run bot"):
     from rlbot import flat
 
     length = {5: "FiveMinutes", 10: "TenMinutes", 20: "TwentyMinutes"}[minutes]
     octane = flat.PlayerLoadout(car_id=23, wheels_id=1580, boost_id=35, engine_audio_id=6919, trails_id=3220, goal_explosion_id=4118)
-    bot = flat.CustomBot(name="Big run bot", root_dir=str(Path.cwd()), run_command="", loadout=octane, agent_id=AGENT)
+    bot = flat.CustomBot(name=name[0].upper() + name[1:], root_dir=str(Path.cwd()), run_command="", loadout=octane, agent_id=AGENT)
     return flat.MatchConfiguration(
         launcher=getattr(flat.Launcher, store), auto_start_agents=False, wait_for_agents=True, game_map_upk="Stadium_P",
         player_configurations=[flat.PlayerConfiguration(flat.Human(), 0), flat.PlayerConfiguration(bot, 1)],
@@ -386,8 +393,19 @@ def find_bot():
 
     found = sorted(find_data().parent.glob(BOT), key=lambda path: int(path.stem.rsplit("_", 1)[1]))
     if not found:
-        C.stop(f"the big run bot is missing ({BOT}).")
+        C.stop(f"the best bot is missing ({BOT}).")
     return found[-1]
+
+
+def faster(model):
+    """The same network for one row at a time, with every step worked out beforehand. As it is, it puts the weights of the five separate
+    feed-forward networks together anew for every move, which takes as long as the rest."""
+    import torch
+    from compare_bots import DIMS
+
+    with warnings.catch_warnings(), torch.inference_mode():
+        warnings.simplefilter("ignore")
+        return torch.jit.freeze(torch.jit.trace(model.eval(), torch.zeros(1, sum(DIMS)).split(DIMS, -1), check_trace=False))
 
 
 def load(path):
@@ -399,6 +417,7 @@ def load(path):
     bot = C.open_bot("the big run bot", path, "cpu")
     if not bot.told:
         C.stop(f"{path.name} isn't a bot of all_improvements.py.")
+    bot.model = faster(bot.model)
 
     def new():
         return C.picking(bot, C.COOL, int(time.time()), wait=False)
@@ -416,14 +435,15 @@ def load(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bot", type=Path, help="Another bot than the big run bot")
+    p.add_argument("--bot", type=Path, help="Another bot than the best one, such as the big run bot")
     p.add_argument("--minutes", type=int, choices=(5, 10, 20), default=5)
     p.add_argument("--store", choices=("Steam", "Epic", "NoLaunch"), help="Where Rocket League was installed from. NoLaunch: it's running already")
     p.add_argument("--server", type=Path, help="RLBotServer, if it isn't where RLBot's installer puts it")
     args = p.parse_args()
 
     C.stage("Getting ready")
-    new_player = load(args.bot or find_bot())
+    path = args.bot or find_bot()
+    new_player = load(path)
     get_rlbot()
     server = args.server or find_server()
     store = args.store or choose_store()
@@ -442,7 +462,7 @@ def main():
             manager.ensure_server_started()
         try:
             while True:
-                C.stage("You (blue) against the big run bot (orange)")
+                C.stage(f"You (blue) against the {name_of(path)} (orange)")
                 print(f"RLBot opens Rocket League now, which can take 2 minutes, and then the match begins. It's {args.minutes} minutes long.\n"
                       "Press any key in THIS window to end it early.", flush=True)
                 key_pressed()  # forget keys typed until now
@@ -456,7 +476,7 @@ def main():
                     state["stopped"] |= key_pressed()
                     return state["stopped"]
 
-                manager.start_match(match(store, args.minutes), wait_for_start=False, ensure_server_started=False)
+                manager.start_match(match(store, args.minutes, name_of(path)), wait_for_start=False, ensure_server_started=False)
                 player, driver = new_player(), None
                 while not state["stopped"] and driver is None:
                     driver = play(player, manager.rlbot_server_port, each_second)

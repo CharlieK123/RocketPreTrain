@@ -1,6 +1,6 @@
 {
-  "id": "032-play-big-run",
-  "about": "Play against the big run bot yourself, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
+  "id": "040-play-best-bot",
+  "about": "Play against our new best bot yourself, the one with separate FFNs, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
   "repeat": true,
   "command": [
     "remote/rocket_league.py"

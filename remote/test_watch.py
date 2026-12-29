@@ -106,7 +106,9 @@ class TestWatch(unittest.TestCase):
                 self.assertGreater(min(frames), STEPS // 2)
             else:
                 self.assertIn(True, seen)
-                time.sleep(3)
+                end = time.monotonic() + 30  # it closes by itself, but a slow machine needs more than 3 seconds
+                while viewer_running() and time.monotonic() < end:
+                    time.sleep(.5)
                 self.assertFalse(viewer_running())
         return out
 

@@ -9,7 +9,9 @@ one of them is worth a long training. On this list:
        goals      also who scores within 3.5, 7 and 11 seconds, if anyone
      Then all of them get the same normal PPO: matches against themselves in the simulator, only goals count.
   2. normal and latents again with a network of about eight times the weights, because what helps a small one may not help a big one
-  3. Preparing a finished normal bot in its own matches before PPO, with its moves held where they are. Its preparing counts as time
+  3. How much of who scores next the critic of the best bot (24M weights) can tell, with the bot's own network or a small one beside it.
+     Minutes only, and the best bot stays as it is
+  4. Preparing a finished normal bot in its own matches before PPO, with its moves held where they are. Its preparing counts as time
        critic     the whole network learns who scores next
        both       that, and latents
 
@@ -36,6 +38,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 
 import numpy as np
 
+BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
 KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}}
 WAYS = {"ppo": (False, False), "critic": (True, False), "both": (True, True)}  # prepared, and with latents
 TIMES = 4, 8, 15
@@ -44,8 +47,9 @@ RATE = 5e-3
 PPO = dict(lr=2e-4, target=.01, tether=.03, epochs=2, entropy=.003, gamma=.995)
 FROZEN, STILL, PREPARE = 5, 4, 8  # rounds that only teach the critic's head before PPO, the same before preparing, and rounds of preparing
 NEVER = 10 ** 9
+ALONE = "clock", "look"  # parts that nothing else may run beside, because they measure times or need much memory
 ROOM = 8e9  # bytes of the disk that have to be free
-SECONDS = {"rows": 150, "kicks": 30, "clock": 90}  # a guess, for the time that is left
+SECONDS = {"rows": 150, "kicks": 30, "clock": 120, "look": 180}  # a guess, for the time that is left
 
 
 def stop(text):
@@ -232,6 +236,31 @@ def match(args, a, b, count):
     return f"{against(a, b)}, training {int(a.split('-')[1]) + 1}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
 
 
+def look(args, name):
+    """The critic of the best bot learns while the moves stay as they are, then three rounds of PPO show what a round costs."""
+    import foresee_ppo as P
+    from many_matches import Matches
+    from ppo_test import SETTINGS, first_bot, new_agent
+    about, weights, tanks, _ = first_bot(args.best)
+    out, text = {}, []
+    for kind in "its own network", f"the network of {name} beside it":
+        agent = new_agent(about, weights, "", 0)
+        if kind != "its own network":
+            agent.look(P.load(file_of(args, name))[0])
+        p, took = P.Practice(agent, seed=1, matches=args.matches, length=args.length, device=args.device, simulator=Matches, tanks=tanks, warm=True, weight=0.,
+                             **{**SETTINGS, "critic_first": args.look, "size": args.size}), []
+        for _ in range(args.look + 3):
+            before = sum(p.spent.values())
+            print(json.dumps(log := p.learn()), flush=True)
+            took.append((log["foresight"], sum(p.spent.values()) - before))
+        told, seconds = zip(*took)
+        out[kind] = {"foresight": told, "seconds": seconds}
+        thirds = [np.mean(part) for part in np.array_split(told[1:args.look], 3)]
+        text.append(f"with {kind} {', '.join(f'{v:.0%}' for v in thirds)} (a round of PPO takes {np.mean(seconds[-2:]):.1f} seconds)")
+        del agent, p
+    return f"how much of who scores next the best bot's critic explains, early, in the middle and late in its first {args.look} rounds: {'; '.join(text)}", out
+
+
 def against(a, b):
     """Two bots of the same size and training in words, such as normal-0-64x2+critic and normal-0-64x2+ppo."""
     def words(name):
@@ -240,7 +269,7 @@ def against(a, b):
     return f"{words(a)} against {words(b)}, {'after' if '+' in a else 'before'} PPO, {a.partition('+')[0].split('-')[2]}"
 
 
-DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match)
+DO = dict(rows=rows, kicks=kicks, clock=clock, copy=copy, ppo=ppo, match=match, look=look)
 
 
 # The list.
@@ -270,6 +299,8 @@ def plan(args):
                 match(f"{a}-{seed}-{size}+ppo", f"{b}-{seed}-{size}+ppo", args.games)
             for a in ("latents", "goals") if size == SMALL else ("latents",):
                 match(f"{a}-{seed}-{size}", f"normal-{seed}-{size}", half)
+            if size == SMALL and seed == 0 and args.best.is_file():
+                parts[f"look latents-0-{SMALL}"] = [bot(f"latents-0-{SMALL}")]
     for seed in range(args.trainings if SMALL in args.sizes else 0):
         for a, b in ("critic", "ppo"), ("both", "ppo"), ("both", "critic"):
             match(f"normal-{seed}-{SMALL}+{a}", f"normal-{seed}-{SMALL}+{b}", args.games)
@@ -332,6 +363,8 @@ def run(args, beside):
         for name, needs in args.parts.items():
             if name in done or name in running or name in failed or not done.issuperset(needs):
                 continue
+            if any(other.split()[0] in ALONE for other in running) or name.split()[0] in ALONE and running:
+                break  # nothing else starts until it's its turn
             room = about["free"] - sum(about["need"].get(other.split()[0], 0) for other in running)
             if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room):
                 process = new.Process(target=work, args=(args, name), daemon=True)
@@ -377,6 +410,8 @@ def summary(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, help="the folder with gc/states, if not the usual one")
+    p.add_argument("--best", type=Path, help="the best bot, if not the usual one")
+    p.add_argument("--look", type=int, default=12, help="rounds in which the best bot's critic learns")
     p.add_argument("--shards", type=int, nargs="+", default=[0, 1])
     p.add_argument("--rows", type=int, default=4_200_000, help="of a shard, at most")
     p.add_argument("--kicks", type=int, default=20_000)
@@ -396,6 +431,7 @@ def main():
     if not args.data:
         from retrain_v4 import find_data
         args.data = find_data()
+    args.best = args.best or args.data.parent / BEST
     args.folder, args.parts = args.data / "processed/small-tests", plan(args)
 
     stage("Checks before anything is written")
@@ -411,11 +447,13 @@ def main():
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     for name in "done", "logs", "bots", "rows":
         (args.folder / name).mkdir(parents=True, exist_ok=True)
-    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "beside", "device", "trainings", "sizes")}
+    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "best", "beside", "device", "trainings", "sizes")}
     file = args.folder / "settings.json"
     if file.exists() and json.loads(file.read_text()) != settings:
         stop(f"{args.folder.name} was begun with other settings: {file.read_text()}")
     file.write_text(json.dumps(settings))
+    if not args.best.is_file():
+        print(f"The best bot isn't here ({args.best.name}), so its critic isn't on the list.", flush=True)
     count = defaultdict(int)
     for name in args.parts:
         count[name.split()[0]] += 1

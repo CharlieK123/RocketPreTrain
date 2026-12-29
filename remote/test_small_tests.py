@@ -13,10 +13,11 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import bc_loader as L  # noqa: E402
+from test_ppo_test import small_best_bot, some_rows  # noqa: E402
 from test_prepare_shards import lifelike  # noqa: E402
 from test_retrain import drive, write_shard  # noqa: E402
 
-FEW = ["--device", "cpu", "--kicks", "200", "--steps", "12", "--batch", "64", "--decisions", "1000", "--matches", "8", "--length", "24", "--size", "128", "--games", "8", "--play", "30", "--trainings", "1"]
+FEW = ["--device", "cpu", "--kicks", "200", "--steps", "12", "--batch", "64", "--decisions", "1000", "--matches", "8", "--length", "24", "--size", "128", "--games", "8", "--play", "30", "--trainings", "1", "--look", "4"]
 ENV = {**os.environ, "PYTHONUTF8": "1", "OMP_NUM_THREADS": "1"}
 
 
@@ -28,7 +29,8 @@ class SmallTests(unittest.TestCase):
         L.init_sim()
         for i in range(2):
             write_shard(cls.data, lifelike(drive(i), i), i)
-        cls.command = [sys.executable, "-u", str(HERE / "small_tests.py"), "--data", str(cls.data), *FEW]
+        small_best_bot(cls.data.parent / "best.pt", some_rows())
+        cls.command = [sys.executable, "-u", str(HERE / "small_tests.py"), "--data", str(cls.data), "--best", str(cls.data.parent / "best.pt"), *FEW]
         cls.folder = cls.data / "processed/small-tests"
 
     @classmethod
@@ -93,6 +95,7 @@ class SmallTests(unittest.TestCase):
         self.assertEqual(sum(name.startswith("ppo") for name in done), 3 + 2 + 2)
         self.assertRegex(out.stdout, r"latents against normal, after PPO, 64x2: [+-]\d")
         self.assertRegex(out.stdout, r"normal prepared \(critic and latents\) against normal prepared \(critic\), after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"best bot's critic explains.* with its own network -?\d+%.*; with the network of latents-0-64x2 beside it -?\d+%")
         prepared = json.loads((self.folder / "done/ppo_normal-0-64x2_both.json").read_text())["log"]
         self.assertEqual([r["drift"] > 0 for r in prepared[:13]], [False] * 4 + [True] * 8 + [False])
         self.assertGreater(prepared[5]["ahead"], 0)

@@ -106,9 +106,11 @@ class TestWatch(unittest.TestCase):
                 self.assertGreater(min(frames), STEPS // 2)
             else:
                 self.assertIn(True, seen)
-                end = time.monotonic() + 30  # it closes by itself, but a slow machine needs more than 3 seconds
-                while viewer_running() and time.monotonic() < end:
+                # It closes at its next frame, which can take seconds on a computer without a graphics card.
+                asked = time.monotonic()
+                while viewer_running() and time.monotonic() < asked + 30:
                     time.sleep(.5)
+                print(f"The viewer was gone {time.monotonic() - asked:.0f} seconds after the end.")
                 self.assertFalse(viewer_running())
         return out
 

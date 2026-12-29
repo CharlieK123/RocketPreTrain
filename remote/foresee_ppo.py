@@ -353,7 +353,8 @@ class Practice:
     @torch.no_grad()
     def play(self):
         T, M, agent, device = self.length, 2 * self.matches, self.agent.eval(), self.device
-        width = agent.about["width"]
+        eye = agent.about["eye"]
+        width = agent.about["width"] if eye in (False, True) else eye[0]
         x = torch.empty((T + 1, M, 234), device=device)
         move, chance, value = torch.empty((T, M), dtype=torch.long, device=device), torch.empty((T, M), device=device), torch.empty((T + 1, M), device=device)
         old = torch.empty((T, M, 279), dtype=torch.float16, device=device)

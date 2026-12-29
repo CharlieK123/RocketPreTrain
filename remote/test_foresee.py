@@ -244,6 +244,24 @@ class Foreseeing(unittest.TestCase):
         self.assertEqual(again.learn()["decisions"], 2 * 8 * 2 * 32)
         self.assertEqual([group["lr"] for group in again.optim.param_groups][1], again.critic_lr)
 
+    def test_a_small_critic_for_a_big_bot(self):
+        """The critic's network can have another size, a start of its own, and knows the scale of the inputs from the bot that it comes from."""
+        big, small = (self.P.new_agent(self.games, i, width=width, blocks=blocks, foresee="latents") for i, (width, blocks) in enumerate(((128, 2), (64, 1))))
+        x = torch.randn(16, 234)
+        odds = big(x)
+        big.look(small)
+        self.assertTrue(torch.equal(odds, big(x)))
+        self.assertTrue(torch.equal(big.seen(x, None), small.tokens(x)))
+        practice = self.P.Practice(big, matches=8, length=32, size=128, weight=1., critic_first=1, warm=True)
+        practice.learn()
+        self.assertTrue(torch.equal(odds, big(x)))
+        practice.learn()
+        self.assertFalse(torch.equal(odds, big(x)))
+        path = Path(self.tmp.name) / "small_critic.pt"
+        self.P.save(big, path)
+        again = self.P.load(path)[0]
+        self.assertTrue(torch.equal(again.worth(again.seen(x, None)), big.worth(big.seen(x, None))))
+
     def test_a_phase_of_its_own(self):
         """With phase=2 only every second round of PPO teaches to foresee, and it goes on in the same rhythm."""
         def practice():

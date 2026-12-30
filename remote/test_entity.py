@@ -16,7 +16,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE)]
 import faster
 from bc_loader import PAD_XY, load_action_table
 from every_play import following
-from ffn_test import DECODERS, FITTED
+from ffn_test import DECODERS, DEEPER, FITTED
 from loader import ObservationBatch
 from model.entity import Block, EntityModel, heads_of, network
 from model.light import network_of
@@ -70,7 +70,7 @@ class TestEntity(unittest.TestCase):
     def test_same_inputs(self):
         """All networks that remote/ffn_test.py --decoders compares get the very same 820 numbers in the same five tokens, and know nothing but those."""
         first = None
-        for name, kind in DECODERS.items():
+        for name, kind in {**DECODERS, **DEEPER}.items():
             net, taken = network(**kind).scale_to(self.x), {}
             encoder = getattr(net, "encoder", None)
             five = [net.encoders[i] for i in (0, 2, 3, 1, 4)] if encoder is None else [encoder.self_encoder, encoder.opp_encoder, encoder.ball_encoder, encoder.env_encoder, encoder.boost_encoder]

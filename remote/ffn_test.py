@@ -63,6 +63,7 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The mos
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
             "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4}}
+DEEPER = {"2 and 5": {"fitted": (5, 5), "decoder": 5}, "2 and 7": {"fitted": (5, 5), "decoder": 7}}  # faster.py measures them, they learn only with --deeper
 WHAT = """All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
 "separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.
 In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
@@ -74,6 +75,7 @@ MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), 
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot, half as many with --decoders. It leaves a checkpoint after each piece
 UNSEEN = 256  # batches of rows from games that no bot learns from
 ROOM = 5e9  # bytes of the disk that have to be free. All it writes takes about 2.5
+RIVALS = "1 and 3", "EiT with 3 blocks"  # they cost about the same, so they play each other too
 MATCH = 10  # minutes, about
 CLOSE = .5  # goals a game. One training and one match each can't tell networks apart that are closer than this
 CARS = 64, 1024  # moves in one go, for the playing speed
@@ -85,6 +87,7 @@ def main():
     p.add_argument("--trial", choices=[kind for kind, name in A.FFNS.items() if name in KINDS and name != OWN], nargs="+", default=[], help="Also these (ffn_of in model/modules.py), each against those before it and own FFNs")
     p.add_argument("--fitted", action="store_true", help="Also the network of model/entity.py, against own FFNs")
     p.add_argument("--decoders", action="store_true", help="Only the networks of DECODERS")
+    p.add_argument("--deeper", action="store_true", help="With --decoders, also those of DEEPER")
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--steps", type=int, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
@@ -95,6 +98,8 @@ def main():
     if args.decoders and args.rounds > 1:
         p.error("--decoders trains the best two a second time by itself.")
     args.steps = args.steps or STEPS // (1 + args.decoders)
+    if args.deeper:
+        DECODERS.update(DEEPER)
     kinds_of = dict(DECODERS if args.decoders else KINDS)
 
     import torch
@@ -150,7 +155,7 @@ def main():
     speed, losses = known["rows a second"], known["losses"]
     if "longer 1" in known:  # chosen before networks were added to the list
         known.setdefault("longer 1 of", [kind for kind in speed if kind in DECODERS and kind != EIT])
-    turns = [([EIT], [])] + [([kind], [(EIT, kind)]) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
+    turns = [([EIT], [])] + [([kind], [(EIT, kind)] + [RIVALS] * (kind == RIVALS[1])) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
     trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
@@ -224,8 +229,11 @@ def main():
     if not args.decoders:
         return
 
+    def pair_of(a, b):
+        return tuple(sorted((a, b), key=list(DECODERS).index))  # always the same way round, so that a match is found again
+
     def match(a, b, turn=1):
-        return named([tuple(sorted((a, b), key=list(DECODERS).index))], turn)[0]  # always the same way round, so that it's found again
+        return named([pair_of(a, b)], turn)[0]
 
     def score(pairs):
         """The goals a game of the second bot over these matches, and their error."""
@@ -254,7 +262,11 @@ def main():
         kinds_of[kind], longer[kind], speed[kind], book.files[f"{kind} 1"] = kinds_of[best], more, speed[best], path(kind, 1)
         return best, kind, more / size
 
-    ranks, direct = sorted((EIT, *goals), key=lambda kind: goals.get(kind, 0), reverse=True), []
+    ranks = sorted((EIT, *goals), key=lambda kind: goals.get(kind, 0), reverse=True)
+    direct = {RIVALS: [1]}  # who else has met, and in which rounds
+
+    def short(kind):
+        return kind.replace("EiT with 3 blocks", "EiT-3").replace(EIT, "EiT-4")
 
     def ranking(note=""):
         moves = known.setdefault("moves a second", {})
@@ -263,23 +275,21 @@ def main():
                 moves[kind] = playing(kind)
                 notes.write_text(json.dumps(known, indent=1))
         C.stage(f"Ranking, {seen / 1e6:.0f}M rows of training each{note}")
-        print(f"{'':34}{f'goals against the {EIT}':>35}{'learns, rows/s':>17}" + "".join(f"{f'plays {cars:,} cars':>18}" for cars in CARS))
+        print(f"{'':34}{f'goals against {short(EIT)}':>21}{'learns, rows/s':>17}" + "".join(f"{f'plays {cars:,} cars':>18}" for cars in CARS))
         for n, kind in enumerate(ranks, 1):
             mean, error = score([match(EIT, kind)]) if kind in goals else (0, 0)
-            print(f"{n:>3}. {kind:29}{f'{mean:+.2f} ({error:.2f})' if kind in goals else 'the opponent':>35}{speed[kind]:>17,.0f}" + "".join(f"{one:>18,}" for one in moves[kind]))
+            print(f"{n:>3}. {short(kind):29}{f'{mean:+.2f} ({error:.2f})' if kind in goals else 'the opponent':>21}{speed[kind]:>17,.0f}" + "".join(f"{one:>18,}" for one in moves[kind]))
         level = [kind for kind in ranks if goals.get(ranks[0], 0) - goals.get(kind, 0) <= CLOSE]
+        fastest = [short(max(level, key=how)) for how in (speed.get, *(lambda kind, i=i: moves[kind][i] for i in range(len(CARS))))]
         print(f"In brackets the error of the {args.games} games. How a training turns out is chance too, so networks less than {CLOSE} goals apart count as equal.")
-        print(f"Level with the best: {', '.join(level)}. Of these {max(level, key=speed.get)} learns fastest, "
-              + " and ".join(f"{max(level, key=lambda kind: moves[kind][i])} plays fastest with {cars:,} cars" for i, cars in enumerate(CARS)) + ".")
-        for a, b, turns in direct:
-            mean, error = score([match(a, b, turn) for turn in turns])
-            first, second = sorted((a, b), key=list(DECODERS).index)
+        print(f"Level with the best: {', '.join(map(short, level))}. Fastest of these: {fastest[0]} learns, " + ", ".join(f"{kind} plays {cars:,} cars" for kind, cars in zip(fastest[1:], CARS)) + ".")
+        for (first, second), turns in direct.items():
+            mean, error = score([match(first, second, turn) for turn in turns])
             ahead, behind = (second, first) if mean > 0 else (first, second)
-            print(f"Against each other{', two trainings of both' * (len(turns) > 1)}: {ahead} v {behind} {abs(mean):+.2f} ({error:.2f})" + ", which is level" * (abs(mean) <= 2 * error))
+            print(f"Against each other{', two trainings of both' * (len(turns) > 1)}: {short(ahead)} v {short(behind)} {abs(mean):+.2f} ({error:.2f})" + ", which is level" * (abs(mean) <= 2 * error))
         if longer and book.key(pair := named([(EIT, *longer)], 1)[0], args.games) in book.played:
-            best = known["longer 1"][0]
-            print("{} after as many minutes of training as the {}: {:+.2f} ({:.2f}) against it.".format(best, EIT, *score([pair])) + (
-                f" It was chosen from these alone: {', '.join(known['longer 1 of'])}." if {*goals} - {*known["longer 1 of"]} else ""))
+            print("{} after as many minutes of training as {}: {:+.2f} ({:.2f}) against it.".format(short(known["longer 1"][0]), short(EIT), *score([pair])) + (
+                f" It was chosen from these alone: {', '.join(map(short, known['longer 1 of']))}." if {*goals} - {*known["longer 1 of"]} else ""))
         print(flush=True)
 
     if "longer 1" in known:
@@ -288,11 +298,11 @@ def main():
     best, second = ranks[:2]
     if best != SEPARATE:
         go(1, [], [match(best, SEPARATE)])
-        direct.append((best, SEPARATE, [1]))
+        direct[pair_of(best, SEPARATE)] = [1]
     if goals.get(best, 0) - goals.get(second, 0) <= CLOSE:
         C.stage(f"{best} and {second} are less than {CLOSE} goals apart, so both learn once more, from other weights and with other plays")
         go(2, [best, second], [match(best, second, turn) for turn in (1, 2)])
-        direct[:] = [one for one in direct if second not in one] + [(best, second, [1, 2])]
+        direct[pair_of(best, second)] = [1, 2]
     ranking(", after the final")
 
     if "longer 1" not in known:  # so that it stays the same one when it goes on after a stop

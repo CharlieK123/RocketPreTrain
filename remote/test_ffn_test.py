@@ -13,7 +13,7 @@ import torch.nn as nn
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
-from ffn_test import DECODERS, EIT
+from ffn_test import DECODERS, EIT, RIVALS
 from main import Model
 from model.light import network_of
 from model.modules import MLP, Block, CorrectedFFN, EntityAttention, EntityFFN, SplitFFN
@@ -271,22 +271,27 @@ class Decoders(unittest.TestCase):
             best, more = saved("notes")["longer 1"]
             wanted = [five(kind) for kind in (*kinds, f"{best} for longer")] + [five(kind, 2) for kind in (first, second) if close]
             self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_five*")), sorted(p.name for p in wanted))
-            pairs = {frozenset((five(EIT), five(kind))) for kind in (*kinds[1:], f"{best} for longer")} | {frozenset((five(first), five("separate FFN")))}
+            pairs = {frozenset((five(EIT), five(kind))) for kind in (*kinds[1:], f"{best} for longer")} | {frozenset((five(first), five("separate FFN"))), frozenset(map(five, RIVALS))}
             pairs = {pair for pair in pairs | ({frozenset((five(first, turn), five(second, turn))) for turn in (1, 2)} if close else set()) if len(pair) == 2}
             self.assertEqual({frozenset(pc.inner / bot.split(" ")[0] for bot in key.split(" | ")[:2]) for key in saved("matches")}, pairs)
             self.assertGreaterEqual(more, 1)
             self.assertEqual(int(torch.load(five(f"{best} for longer"), weights_only=True)["optimizer"]["state"][0]["step"]), 8 * more)
 
             def ranking(out):
-                return re.findall(r"^ *\d+\. (\S.*?)  +(?:([+-][\d.]+) \([\d.]+\)|the opponent) +[\d,]+ +[\d,]+ +[\d,]+$", out.split("=== Ranking")[-1], re.M)
+                lines = re.findall(r"^ *\d+\. (\S.*?)  +(?:([+-][\d.]+) \([\d.]+\)|the opponent) +[\d,]+ +[\d,]+ +[\d,]+$", out.split("=== Ranking")[-1], re.M)
+                return [(names[kind], goals) for kind, goals in lines]
+
+            names = {kind.replace("EiT with 3 blocks", "EiT-3").replace(EIT, "EiT-4"): kind for kind in kinds}
+            short = {kind: name for name, kind in names.items()}
 
             ranks = ranking(out)
             self.assertEqual([kind for kind, _ in ranks], sorted(kinds, key=scores.get, reverse=True))
             for kind, printed in ranks:
                 self.assertAlmostEqual(float(printed or 0), scores[kind], delta=.006)
-            self.assertIn(f"Level with the best: {', '.join(kind for kind, _ in ranks if scores[first] - scores[kind] <= .5)}. Of these ", out)
+            self.assertIn(f"Level with the best: {', '.join(short[kind] for kind, _ in ranks if scores[first] - scores[kind] <= .5)}. Fastest of these: ", out)
+            self.assertRegex(out.split("=== Ranking")[-1], r"(?m)^Against each other(, two trainings of both)?: (1 and 3 v EiT-3|EiT-3 v 1 and 3) ")
             self.assertEqual("Against each other, two trainings of both: " in out, close)
-            self.assertIn(f"\n{best} after as many minutes of training as the {EIT}: ", out)
+            self.assertIn(f"\n{short[best]} after as many minutes of training as EiT-4: ", out)
             self.assertNotIn("It was chosen from these alone", out)
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
@@ -309,7 +314,7 @@ class Decoders(unittest.TestCase):
             self.assertEqual(trained[0], (new, "1"))
             self.assertTrue(all(turn == "2" for _, turn in trained[1:]), trained)  # it can be one of the best two now
             self.assertEqual(saved("notes")["longer 1"], [best, more])
-            self.assertIn(f"It was chosen from these alone: {', '.join(kind for kind in kinds[1:] if kind != new)}.", out)
+            self.assertIn(f"It was chosen from these alone: {', '.join(short[kind] for kind in kinds[1:] if kind != new)}.", out)
 
 
 if __name__ == "__main__":

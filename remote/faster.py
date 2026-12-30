@@ -14,7 +14,7 @@ All start from the same weights and learn the same rows in the same order. So th
 for rounding. If it isn't, that way is no good, however fast. The last two come at the very end.
 
 --fitted does all that for the network of model/entity.py with 4 and 8 blocks instead, next to the one with own FFNs.
---decoders only measures how fast the networks of remote/ffn_test.py --decoders play and learn, about 4 minutes.
+--decoders only measures how fast the networks of remote/ffn_test.py --decoders and two deeper ones play and learn, about 6 minutes.
 
 Then networks with 2, 3, 4, 6 and 8 blocks: how many moves a second they play, as they are and recorded as a CUDA graph, and
 how many they learn. PPO plays with 64 to a few thousand cars at once.
@@ -184,8 +184,8 @@ def main():
     networks = {**own, **{name: FITTED[name] for name in ("fitted, 4 blocks", "fitted, 8 blocks")}} if args.fitted else NETWORKS
     depths = {**own, **FITTED} if args.fitted else {"usual, 8 blocks": {}, **{f"own FFNs, {k} blocks": {"ffn": "own", "blocks": k} for k in BLOCKS}}
     if args.decoders:
-        from ffn_test import DECODERS
-        networks, depths = {}, DECODERS
+        from ffn_test import DECODERS, DEEPER
+        networks, depths = {}, {**DECODERS, **DEEPER}
     usual, best = {}, {}
 
     def compare(ways):

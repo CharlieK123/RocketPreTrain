@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 6aafb583e58f405b736fe3ad0385fded1fc29d23
-seconds: 660
+seconds: 1270
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -105,3 +105,19 @@ Epoch 2 | Step 1,000 | Loss: 3.2819 | Acc: 26.74% | 20,765 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_2.pt
 BF16: True | Compiled: False | Muon
 Epoch 3 | Step 1,000 | Loss: 3.1549 | Acc: 29.26% | 20,767 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0502 | Acc: 31.57% | 20,746 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9831 | Acc: 32.97% | 20,859 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9242 | Acc: 34.27% | 20,525 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8910 | Acc: 35.03% | 20,555 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8712 | Acc: 35.41% | 20,722 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_8.pt

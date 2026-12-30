@@ -1,10 +1,10 @@
 {
-  "id": "049-own-keys",
-  "about": "Which network is the best one now? Goes on with 047 and 048, whatever they have trained and played counts. New and first in line: 1 and 3 and 2 and 4 with own keys, where each block of the decoder works out keys and values of its own instead of sharing one set. Each plays EiT-4 and its version with the shared set. Then what is left of the list, a final between the best ones and one ranking of all fourteen. First it measures the speeds again, about 6 minutes. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
+  "id": "050-side-by-side",
+  "about": "How much faster can your graphics card run 1 and 3? First it finishes the network test, if anything of it is left (what 047 to 049 have trained and played counts). Then, about 15 minutes: today's code, torch.compile and kernels of our own side by side, playing and learning, beginning with 1 and 3 with own keys. It keeps nothing and prints a line after each way. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
   "command": [
     "remote/in_turn.py",
-    "remote/faster.py --decoders",
     "remote/ffn_test.py --decoders",
+    "remote/side_by_side.py",
     "remote/small_tests.py"
   ]
 }

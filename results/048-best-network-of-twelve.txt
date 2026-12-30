@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 6aafb583e58f405b736fe3ad0385fded1fc29d23
-seconds: 1270
+seconds: 1915
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -121,3 +121,88 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean
 BF16: True | Compiled: False | Muon
 Epoch 8 | Step 1,000 | Loss: 2.8712 | Acc: 35.41% | 20,722 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_8.pt
+
+=== Matches
+
+separate FFN 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 116, drew 23, lost 117
+Goal difference per game: -0.09 (95% interval -0.50 to +0.31)
+                                      EiT with 4 blocks 1 network alone at temperature 0.5       separate FFN 1 network alone at temperature 0.5
+  goals per game                                                                      4.90                                                  4.81
+    within 6 s of a kick-off                                                          0.07                                                  0.08
+  ball touches per minute                                                             41.2                                                  42.3
+  flips per minute                                                                    12.5                                                  12.2
+  full boost tanks per minute                                                          3.2                                                   3.2
+  clean landings                                                                     77.0%                                                 77.3%
+  time with wheels down                                                              66.4%                                                 67.1%
+  time driving on walls                                                               4.3%                                                  4.2%
+  time stuck on roof or side                                                          1.1%                                                  1.0%
+  average speed (uu/s)                                                                1355                                                  1345
+  average speed towards ball                                                           503                                                   503
+  average boost                                                                         41                                                    41
+
+                                              8 of 10 people  EiT with 4 blocks 1 network alone at temperature 0.5       separate FFN 1 network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                 21.1                                                  21.1 
+    with the other car close by                   4.7 to 9.0                                                 10.1*                                                 10.1*
+  shots on goal per minute                      1.89 to 4.30                                                 2.49                                                  2.43 
+  touches with wheels off the ground              49% to 71%                                                  48%*                                                  46%*
+  speed when touching the ball                  1352 to 1601                                                 1282*                                                 1274*
+  speed the ball gains towards the goal           289 to 672                                                  413                                                   404 
+  flips per minute                              10.1 to 15.1                                                 10.0*                                                  9.7*
+  full boost tanks per minute                     3.2 to 5.3                                                  3.5                                                   3.4 
+  small boost pads per minute                    8.8 to 14.0                                                  6.4*                                                  6.3*
+  boost used per minute                           433 to 567                                                  311*                                                  300*
+  boost in the tank                                 36 to 49                                                   44                                                    44 
+  time behind the ball                            69% to 81%                                                  71%                                                   71% 
+  time nearer to the ball than the other          41% to 58%                                                  49%                                                   50% 
+  time within 250 units of the ball                6% to 12%                                                  14%*                                                  15%*
+  distance to the ball                          1133 to 1556                                                 1137                                                  1130*
+  time with wheels down                           49% to 64%                                                  69%*                                                  70%*
+  time driving on walls                             4% to 9%                                                   5%                                                    5% 
+  time at top speed                               12% to 22%                                                   8%*                                                   8%*
+  speed                                         1402 to 1593                                                 1331*                                                 1320*
+  speed towards the ball                          355 to 584                                                  407                                                   407 
+  how unlike the average person                        0.78                                                  1.37                                                  1.46 
+  (8.7 minutes)
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+
+=== Training: 1 and 5, round 1, about 6 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6035 | Acc: 23.18% | 42,976 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2755 | Acc: 26.87% | 43,526 samples/s

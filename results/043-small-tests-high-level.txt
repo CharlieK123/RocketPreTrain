@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: aa45e003c564f0f60c963d2b70648e43a48a6a39
-seconds: 1289
+seconds: 1970
 
 
 === Checks before anything is written
@@ -41,3 +41,16 @@ It can be stopped at any time. The next start goes on, only the parts that were 
       [9 of 158 parts, about 252 minutes left]
   warm-up (critic), then PPO after BC with La-JEPA, training 1, 64x2: 3.64M decisions, 4.8 minutes, critic explains 83% (after its first 12 rounds 76%), KL from the start 0.27
       [10 of 158 parts, about 245 minutes left]
+  all situations sorted into 256 kinds by the La-JEPA bot of training 3, 40 seconds
+      [11 of 158 parts, about 244 minutes left]
+  BC with La-JEPA against normal BC, after PPO, 64x2, training 1: 163-20-73, +1.50 goals a game (standard error 0.19), 167 seconds
+      [12 of 158 parts, about 252 minutes left]
+  warm-up (critic), then PPO after normal BC, training 1, 64x2: 3.64M decisions, 4.2 minutes, critic explains 83% (after its first 12 rounds 77%), KL from the start 0.30
+      [13 of 158 parts, about 257 minutes left]
+      still running: match latents-0-64x2+critic normal-0-64x2+critic 256
+  BC with La-JEPA + warm-up (critic) against normal BC + warm-up (critic), after PPO, 64x2, training 1: 164-24-68, +1.37 goals a game (standard error 0.20), 121 seconds
+      [14 of 158 parts, about 272 minutes left]
+  BC with high-level La-JEPA, alone: 64x2 48.0 ms a step, 10,256 steps, 128x4 55.1 ms a step, 10,292 steps
+      [15 of 158 parts, about 287 minutes left]
+      still running: copy picture 0 64x2, ppo latents-0-64x2 10M, ppo normal-0-64x2 10M
+      still running: copy picture 0 64x2, ppo latents-0-64x2 10M, ppo normal-0-64x2 10M

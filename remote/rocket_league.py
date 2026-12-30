@@ -456,6 +456,23 @@ def load(path):
     return new
 
 
+def shut_down(manager):
+    """Ends RLBot. If it has closed already, its own shut_down expects a BrokenPipeError, but Windows raises a ConnectionAbortedError."""
+    link = manager.rlbot_interface
+    if not link.is_connected:
+        return
+    link.logger.disabled = True  # it calls it an error that RLBot closes
+    stop = link.stop_match
+
+    def stop_match(**how):
+        try:
+            stop(**how)
+        except ConnectionError as e:
+            raise BrokenPipeError from e
+    link.stop_match = stop_match
+    manager.shut_down()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bot", type=Path, help="Another bot than the best one, such as the big run bot")
@@ -499,7 +516,13 @@ def main():
                     state["stopped"] |= key_pressed()
                     return state["stopped"]
 
-                manager.start_match(match(store, args.minutes, name_of(path)), wait_for_start=False, ensure_server_started=False)
+                link = manager.rlbot_interface
+                try:
+                    if link.is_connected and not link._running:  # it was connected for the match before
+                        raise ConnectionError
+                    manager.start_match(match(store, args.minutes, name_of(path)), wait_for_start=False, ensure_server_started=False)
+                except ConnectionError:
+                    C.stop("RLBot has closed. Double-click again for another match.")
                 player, driver = new_player(), None
                 while not state["stopped"] and driver is None:
                     driver = play(player, manager.rlbot_server_port, each_second)
@@ -519,9 +542,7 @@ def main():
                 if again.strip().lower() == "q":
                     break
         finally:
-            if manager.rlbot_interface.is_connected:
-                manager.rlbot_interface.logger.disabled = True  # it calls it an error that RLBot closes
-                manager.shut_down()
+            shut_down(manager)
     print("Before you play online again, close Rocket League and start it as usual.")
 
 

@@ -1,4 +1,6 @@
-"""python test_equal_minutes.py: how equal_minutes.py ranks the networks, and all of it on a small copy of the PC."""
+"""python test_equal_minutes.py: how equal_minutes.py ranks the networks and judges our kernels, and all of it on a small copy of the PC."""
+import contextlib
+import io
 import itertools
 import json
 import re
@@ -15,7 +17,7 @@ import numpy as np
 import torch
 
 import clean_shards as C
-from equal_minutes import EARLIER, FOUR, standings
+from equal_minutes import EARLIER, FOUR, near_enough, standings
 from test_ffn_test import big_run_bot, small_pc
 from test_retrain import REPO
 
@@ -43,6 +45,33 @@ class Standings(unittest.TestCase):
         self.assertEqual((rank, total, chance), (["b", "a"], {"a": -1, "b": 1}, None))
 
 
+class Steps(unittest.TestCase):
+    def judged(self, off):
+        """Whether two steps are near enough, and the lines about it."""
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            enough = near_enough("EiT-3", off)
+        return enough, out.getvalue().splitlines()
+
+    def test_no_comparison(self):
+        """If the steps can't be compared, that takes a line, and our kernels aren't refused for it."""
+        def no_memory(kind):
+            raise MemoryError("not enough of it\nfor these steps")
+        for off in no_memory, lambda kind: ((float("nan"), .1), (.01, .02)):
+            enough, lines = self.judged(off)
+            self.assertTrue(enough)
+            self.assertEqual(len(lines), 1)
+            self.assertIn("EiT-3: two steps can't be compared with exact ones here: ", lines[0])
+
+    def test_how_far(self):
+        """Refused only if they are more than twice as far off as the usual ones, in the slopes or in the weights. In between a line says so."""
+        usual, further = (.02, .1), "EiT-3: ours are further off than the usual ones, but not twice as far, so our kernels stay"
+        for ours, enough, more in ((.005, .03), True, []), ((.02, .1), True, []), ((.03, .05), True, [further]), ((.01, .19), True, [further]), ((.041, .05), False, []), ((.01, .21), False, []), \
+                ((float("nan"), .05), False, []), ((.01, float("inf")), False, []):
+            found, lines = self.judged(lambda kind: (usual, ours))
+            self.assertEqual((found, lines[1:]), (enough, more), ours)
+            self.assertIn("EiT-3: two steps are off by 2.00% in the slopes and 10.00% in the weights as usual, ", lines[0])
+
+
 class Job(unittest.TestCase):
     def test_whole_job(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -58,9 +87,11 @@ class Job(unittest.TestCase):
             def saved(name):
                 return json.loads((pc.inner / f"equal_minutes{name}.json").read_text())
 
-            pc.stop_after(bot("2 + 4", 1))  # the window is closed in the first round
+            out = pc.stop_after(bot("2 + 4", 1))  # the window is closed in the first round
+            for kind in FOUR:  # without a graphics card all three ways are the same
+                self.assertIn(f"{kind}: two steps are off by 0.00% in the slopes and 0.00% in the weights as usual, 0.00% and 0.00% on our kernels", out)
             known = saved("_10-notes")
-            self.assertTrue(known["fast"])
+            self.assertEqual(known["fast"], "recorded")
             self.assertEqual({name: sorted(known[name]) for name in ("learns", "plays")}, {name: sorted(FOUR) for name in ("learns", "plays")})
             known["minutes"].pop(bot("2 + 4", 1).name, None)  # and before that was written down
             (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps(known))

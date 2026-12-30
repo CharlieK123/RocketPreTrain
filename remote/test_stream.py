@@ -37,18 +37,18 @@ class People(Lessons):
     lessons = property(lambda self: self)
     read = Nexto.read
 
-    def __init__(self, dice=0):
+    def __init__(self, dice=0, start=0):
         Plays.__init__(self, [], best=True, plans=(True, False), air=False, device="cpu", size=48)
         self.nexto = Nexto([], plans=False, air=False, device="cpu", size=16)
-        self.nexto.lessons, self.driven, self.rng = self, rows(np.random.default_rng(0), 500), np.random.default_rng([67, 3, dice])
+        self.nexto.lessons, self.driven, self.rng = self, rows(np.random.default_rng(0), 500), np.random.default_rng([67, 3, dice, start])
         self.parts = self.nexto.parts = [(k, 0) for k in range(70)]
 
 
-def usual():
+def usual(begin=0):
     """The batches of two passes as Plays cuts them, both kinds of rows, joined by Lessons. Without the short ones at the end of a pool."""
-    one, other = People(0), People(1)
-    people = (batch for epoch in (300, 301) for batch in Plays.__call__(one, epoch) if len(batch.top1) == 48)
-    nexto = (batch for epoch in one.of_nexto(300) for batch in other.nexto(epoch) if len(batch.top1) == 16)
+    one, other = (People(k, round(100 * begin)) for k in range(2))
+    people = (batch for epoch, left_out in ((300, begin), (301, 0)) for batch in Plays.__call__(one, epoch, left_out) if len(batch.top1) == 48)
+    nexto = (batch for epoch in one.of_nexto(300, begin) for batch in other.nexto(epoch) if len(batch.top1) == 16)
     return list(map(one.joined, people, nexto))
 
 
@@ -73,6 +73,12 @@ class TestStream(unittest.TestCase):
             right = usual()
             batches = self.turning(stream.Stream(People(), 3), share)
             self.same(batches(len(right)), right, lambda n: torch.full((64, 1), bool(share)))
+
+    def test_pieces(self):
+        """A training in pieces starts in the middle of a pass, and goes on with the whole next one."""
+        right = usual(.5)
+        self.assertLess(len(right), len(usual()))
+        self.same(self.turning(stream.Stream(People(), 3, begin=.5), 0)(len(right)), right, lambda n: torch.zeros((64, 1), dtype=bool))
 
     def test_half_are_turned(self):
         """About half of the rows whose move has a mirror image, others in each batch, and the same ones for the next network."""

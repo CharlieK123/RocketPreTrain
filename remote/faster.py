@@ -14,6 +14,7 @@ All start from the same weights and learn the same rows in the same order. So th
 for rounding. If it isn't, that way is no good, however fast. The last two come at the very end.
 
 --fitted does all that for the network of model/entity.py with 4 and 8 blocks instead, next to the one with own FFNs.
+--decoders only measures how fast the networks of remote/ffn_test.py --decoders play and learn, about 4 minutes.
 
 Then networks with 2, 3, 4, 6 and 8 blocks: how many moves a second they play, as they are and recorded as a CUDA graph, and
 how many they learn. PPO plays with 64 to a few thousand cars at once.
@@ -100,8 +101,11 @@ def main():
     p.add_argument("--warm", type=int, default=60, help="Steps before that")
     p.add_argument("--rows", type=int, default=0, help="Another size of batch, for testing only")
     p.add_argument("--fitted", action="store_true", help="The network of model/entity.py next to the one with own FFNs")
+    p.add_argument("--decoders", action="store_true", help="Only the last table, for the networks of ffn_test.py --decoders")
     p.add_argument("--ways", nargs="+", choices=WAYS, default=list(WAYS))
     args = p.parse_args()
+    if args.decoders:
+        args.ways = []
 
     missing = ""
     if any(WAYS[way].get("compile_model") for way in args.ways):  # now, because PyTorch looks for triton when it's imported
@@ -179,6 +183,9 @@ def main():
     own = {"own FFNs, 8 blocks": {"ffn": "own"}}
     networks = {**own, **{name: FITTED[name] for name in ("fitted, 4 blocks", "fitted, 8 blocks")}} if args.fitted else NETWORKS
     depths = {**own, **FITTED} if args.fitted else {"usual, 8 blocks": {}, **{f"own FFNs, {k} blocks": {"ffn": "own", "blocks": k} for k in BLOCKS}}
+    if args.decoders:
+        from ffn_test import DECODERS
+        networks, depths = {}, DECODERS
     usual, best = {}, {}
 
     def compare(ways):
@@ -242,7 +249,7 @@ def main():
 
     C.stage("What each block costs: moves a second")
     ways = [(cars, record) for record in ((False, True) if cuda else (False,)) for cars in CARS]
-    print(f"{'':20}{'weights':>9}" + "".join(f"{f'plays {cars:,}':>14}" + "*" * record for cars, record in ways) + f"{f'learns {batch:,}':>15}{'a big run takes':>17}", flush=True)
+    print(f"{'':28}{'weights':>9}" + "".join(f"{f'plays {cars:,}':>14}" + "*" * record for cars, record in ways) + f"{f'learns {batch:,}':>15}{'a big run takes':>17}", flush=True)
     for name, kind in depths.items():
         net, line = network(kind).eval(), []
         for cars, record in ways:
@@ -252,10 +259,10 @@ def main():
                 traceback.print_exc()
                 line.append(f"{'-':>14}" + " " * record)
         step = learn(kind, args.seconds / 2)["step"]
-        print(f"{name:20}{sum(w.numel() for w in net.parameters()) / 1e6:>8.1f}M" + "".join(line) + f"{batch / step:>15,.0f}{LONG / batch * step / 3600:>15.1f} h", flush=True)
+        print(f"{name:28}{sum(w.numel() for w in net.parameters()) / 1e6:>8.1f}M" + "".join(line) + f"{batch / step:>15,.0f}{LONG / batch * step / 3600:>15.1f} h", flush=True)
     print("* recorded as a CUDA graph" * cuda, flush=True)
 
-    if cuda:
+    if cuda and networks:
         name, kind = list(networks.items())[1]
         C.stage(f"What the graphics card spends its time on, {name}")
         try:
@@ -266,7 +273,8 @@ def main():
     if compiled and not missing:  # last, because new kernels could end the whole process, and what is above would be lost
         compare(compiled)
 
-    C.stage("Summary")
+    if best:
+        C.stage("Summary")
     for name, (way, found) in best.items():
         print(f"{name}: fastest is '{way}', {batch / found['step']:,.0f} rows a second.", flush=True)
 

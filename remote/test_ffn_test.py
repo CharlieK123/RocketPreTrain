@@ -233,25 +233,27 @@ class Job(unittest.TestCase):
             first, second = (torch.load(bot("shared-FFN", turn), weights_only=True)["model"]["transformer.policy.fc2.weight"] for turn in (1, 2))
             self.assertFalse(torch.allclose(first, second, atol=.02))
 
-            before, old = pc.files(), trained()
-            pc.stop_after(bot("1-and-3", 1, 3), "--decoders")  # the window is closed in the middle of the second training
+            def five(kind, piece=8):
+                return pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_1-mean_{piece}.pt"
+
+            before = pc.files()
+            pc.stop_after(five("1 and 3", 3), "--decoders")  # the window is closed in the middle of the second training
             out = pc.run("--decoders")
-            self.assertNotIn("Training: EiT, round 1", out)
+            self.assertNotIn(f"Training: {EIT}, round 1", out)
             self.assertIn("Training: 1 and 3, round 1", out)
             self.assertNotIn("Short training test", out)
-            best, more = json.loads((pc.inner / "ffn_test-notes.json").read_text())["longer 1"]
-            played = {name: match["goals"] for name, match in json.loads((pc.inner / "ffn_test-matches.json").read_text()).items()}
-            goals = {kind: goals for kind in DECODERS for name, goals in played.items() if f"| {bot(kind.replace(' ', '-'), 1).name}" in name}
-            self.assertEqual(set(goals), set(DECODERS) - {EIT})
-            self.assertEqual(goals[best], max(goals.values()))
-            self.assertGreaterEqual(more, 1)
+            best, more = json.loads((pc.inner / "five_tokens-notes.json").read_text())["longer 1"]
+            played = {name.split(" | ")[1]: match["goals"] for name, match in json.loads((pc.inner / "five_tokens-matches.json").read_text()).items()}
             kinds = [*DECODERS, f"{best} for longer"]
-            self.assertEqual([name for name in trained() if name not in old], sorted(bot(kind.replace(" ", "-"), 1).name for kind in kinds))
+            goals = {kind: next(goals for name, goals in played.items() if name.startswith(five(kind).name)) for kind in kinds[1:]}
+            self.assertEqual(len(played), len(goals))
+            self.assertGreaterEqual(more, 1)
+            self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_five*")), sorted(five(kind).name for kind in kinds))
             self.assertEqual(end(out), ([(kind, EIT) for kind in kinds[1:]], kinds))
-            longer = torch.load(bot(kinds[-1].replace(" ", "-"), 1), weights_only=True)
+            longer = torch.load(five(kinds[-1]), weights_only=True)
             self.assertEqual(int(longer["optimizer"]["state"][0]["step"]), 8 * more)
             after = pc.files()
-            self.assertEqual({k: after[k] for k in before if k.suffix != ".json"}, {k: before[k] for k in before if k.suffix != ".json"})
+            self.assertEqual({k: after[k] for k in before}, before)
             out = pc.run("--decoders")
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)

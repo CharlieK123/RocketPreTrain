@@ -1,0 +1,219 @@
+status: running
+exit code: 
+code: 044352813e1dbfd1e078a3a1cc8fdf979982a662
+seconds: 607
+
+
+##### Job 1 of 3: remote/faster.py --decoders
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060
+
+=== What each block costs: moves a second
+                              weights      plays 64   plays 1,024   plays 4,096      plays 64*   plays 1,024*   plays 4,096*   learns 2,048  a big run takes
+EiT with 4 blocks               14.0M         7,148        91,560       181,342        33,452        172,029        219,468          38,755            5.4 h
+separate FFN                    24.0M         6,057        61,366        91,452        21,201         71,456         81,985          17,444           12.1 h
+1 and 3                          7.4M         7,169       104,568       211,989        38,093        204,443        261,650          48,246            4.4 h
+1 and 3 that writes 4 moves      7.9M         7,097       106,668       212,941        42,455        246,118        321,719          39,703            5.3 h
+1 and 5                          8.7M         6,495       100,795       202,519        37,910        202,050        255,108          46,061            4.6 h
+1 and 7                         10.0M         5,821        90,335       174,017        33,678        170,862        212,895          39,198            5.4 h
+2 and 4                         12.0M         6,433        92,598       176,474        33,593        171,249        214,779          39,009            5.4 h
+1 and 3 with own keys            8.7M         6,926       106,116       195,044        35,671        184,689        241,364          45,051            4.7 h
+2 and 4 with own keys           14.0M         5,700        72,840       118,525        23,785        105,849        124,388          31,387            6.7 h
+1 and 2                          6.7M         7,680       110,897       232,193        39,831        222,123        288,698          52,075            4.1 h
+EiT with 3 blocks               10.0M         7,644       106,859       223,996        39,726        184,473        236,759          42,882            4.9 h
+1 and 3 by an action token       7.4M         7,269       104,897       213,169        37,995        205,738        290,054          55,253            3.8 h
+2 and 2                         10.7M         7,202       101,442       207,696        37,411        201,945        217,678          40,117            5.3 h
+1 and 3 by four tokens          12.9M         6,666        86,285       150,071        29,539        141,460        173,753          33,904            6.2 h
+2 and 5                         12.7M         5,932        81,242       141,410        28,088        134,833        161,147          31,138            6.8 h
+2 and 7                         14.0M         5,207        75,638       128,469        28,601        127,721        172,558          31,793            6.6 h
+* recorded as a CUDA graph
+
+##### Job 2 of 3: remote/ffn_test.py --decoders
+
+=== Checks before anything is written
+52 GB of the disk are free. This needs about 2.5.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. Each bot learns from 19M rows, a quarter of them Nexto's.
+
+=== Short training test: 1 and 3 with own keys
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.5302 | Acc: 8.72% | 51,454 samples/s
+Epoch 1 | Step 60 | Loss: 5.2808 | Acc: 12.41% | 55,851 samples/s
+Saved ~\AppData\Local\Temp\tmp8mw96o0k\try_1.pt
+
+=== Short training test: 2 and 4 with own keys
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.4930 | Acc: 8.47% | 38,374 samples/s
+Epoch 1 | Step 60 | Loss: 5.1765 | Acc: 12.59% | 39,666 samples/s
+Saved ~\AppData\Local\Temp\tmpxqf14t8j\try_1.pt
+All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
+"separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.
+In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
+token asks unless it says otherwise.
+"1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
+and then decides again, as all others.
+"... with own keys": each block of the decoder works out keys and values of its own from what the encoder has left. In the others its blocks
+share one set.
+  round 1, EiT with 4 blocks, and their matches: done after about 0.0 hours
+  round 1, separate FFN, and their matches: done after about 0.0 hours
+  round 1, 1 and 3, and their matches: done after about 0.0 hours
+  round 1, 1 and 3 that writes 4 moves, and their matches: done after about 0.0 hours
+  round 1, 1 and 5, and their matches: done after about 0.0 hours
+  round 1, 1 and 7, and their matches: done after about 0.0 hours
+  round 1, 2 and 4, and their matches: done after about 0.0 hours
+  round 1, 1 and 3 with own keys, and their matches: done after about 0.4 hours
+  round 1, 2 and 4 with own keys, and their matches: done after about 0.9 hours
+  round 1, 1 and 2, and their matches: done after about 0.9 hours
+  round 1, EiT with 3 blocks, and their matches: done after about 0.9 hours
+  round 1, 1 and 3 by an action token, and their matches: done after about 0.9 hours
+  round 1, 2 and 2, and their matches: done after about 1.1 hours
+  round 1, 1 and 3 by four tokens, and their matches: done after about 1.4 hours
+  the final: done after about 2.2 hours, less if it has begun
+  the best of the faster ones for as long as the EiT with 4 blocks: done after about 2.5 hours, less if it has begun
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+1 and 5 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  92, drew  32, lost 132, goals per game -0.50 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.45 v 1.39
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+1 and 5 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  92, drew  32, lost 132, goals per game -0.50 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.45 v 1.39
+1 and 7 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 102, drew  29, lost 125, goals per game -0.20 (SE 0.19), +0.07 of it within 6 s of a kick-off, unlike people 1.42 v 1.40
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+1 and 7 1                     10.0M         38,206   loss 3.2840, agreed 27.2%   loss 2.5575, agreed 41.3%
+2 and 4 1                     12.0M         37,184   loss 3.2780, agreed 27.2%   loss 2.5525, agreed 41.4%
+1 and 2 1                      6.7M         53,366   loss 3.2984, agreed 27.0%   loss 2.5893, agreed 40.4%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+1 and 3 by an action token 1     7.4M         50,330   loss 3.2910, agreed 27.0%   loss 2.5758, agreed 40.7%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+1 and 5 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  92, drew  32, lost 132, goals per game -0.50 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.45 v 1.39
+1 and 7 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 102, drew  29, lost 125, goals per game -0.20 (SE 0.19), +0.07 of it within 6 s of a kick-off, unlike people 1.42 v 1.40
+2 and 4 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  32, lost 108, goals per game +0.12 (SE 0.19), +0.02 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+
+=== Training: 1 and 3 with own keys, round 1, about 5 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6055 | Acc: 23.28% | 48,625 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2648 | Acc: 27.04% | 47,853 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1497 | Acc: 29.40% | 47,795 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0527 | Acc: 31.49% | 47,571 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9874 | Acc: 32.85% | 48,400 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_5.pt

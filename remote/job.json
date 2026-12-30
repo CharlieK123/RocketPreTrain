@@ -1,6 +1,6 @@
 {
-  "id": "047-best-network",
-  "about": "Which network is the best one now? Seven full-size networks learn the same 19M rows from the same inputs, and each plays the new entity transformer (EiT): an encoder and a decoder split in different ways, and a decoder that learns to write 4 moves. All read five tokens. It prints its own times after a few minutes and leads with what matters most. The best bot's network with the same inputs is added later. Then the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
+  "id": "048-best-network-of-twelve",
+  "about": "Which network is the best one now? Goes on with 047, whatever that has trained and played counts. New are the best bot's network with the same inputs as all others (\"separate FFN\"), 1 and 5, 1 and 7, 2 and 4, 1 and 2, and a match of 1 and 3 against EiT-3. Then comes a final between the best ones and one ranking of all. First it measures the speeds of all of them, and of 2 and 5 and 2 and 7, about 6 minutes. It prints its own times. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
   "command": [
     "remote/in_turn.py",
     "remote/faster.py --decoders",

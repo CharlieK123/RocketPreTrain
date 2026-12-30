@@ -1,16 +1,9 @@
 {
-  "id": "054-torch-compile",
-  "about": "Are our own kernels also faster than torch.compile? About 8 minutes, for 1 and 3 and EiT-4: today's code, CUDA graphs, our kernels in float16, the same with the fastest matrix products, and torch.compile last. It keeps nothing. If something fails, it says so in one line and goes on. Please leave games and videos off meanwhile, they slow the graphics card down",
+  "id": "055-final-of-four",
+  "about": "Two jobs in one window, about 2 hours. First 8 minutes: are our own kernels also faster than torch.compile? Then the final of 1 + 3, 2 + 4, EiT-3 and EiT-4 with speed taken into account: each learns for the same 10 minutes, so a fast one sees more plays, then everyone plays everyone, 256 games a match. The first full table comes after about an hour. Then all of it once more from other weights. Close the window whenever you like: finished trainings and matches stay, and the next double-click goes on. Please leave games and videos off meanwhile, they slow the graphics card down and change who wins",
   "command": [
-    "remote/side_by_side.py",
-    "--networks",
-    "1 + 3",
-    "EiT-4",
-    "--ways",
-    "as it is",
-    "recorded",
-    "ours, float16",
-    "ours, both",
-    "torch.compile"
+    "remote/in_turn.py",
+    "remote/side_by_side.py --networks '1 + 3' EiT-4 --ways 'as it is' recorded 'ours, float16' 'ours, both' torch.compile",
+    "remote/equal_minutes.py"
   ]
 }

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f68f5b1d6b6fd45ff94c38ab59603cd944e5991e
-seconds: 608
+seconds: 1332
 
 
 ##### Job 1 of 2: remote/side_by_side.py --networks '1 + 3' EiT-4 --ways 'as it is' recorded 'ours, float16' 'ours, both' torch.compile
@@ -213,3 +213,23 @@ On average +0.58 apart. Chance alone makes it about 0.16.
 EiT-3: two steps are off by 1.38% in the slopes and 10.50% in the weights as usual, 0.40% and 10.17% on our kernels
 EiT-3: the loss is 3.6976 as usual, 3.6975 on our kernels
 EiT-4: two steps are off by 1.43% in the slopes and 10.06% in the weights as usual, 0.43% and 5.18% on our kernels
+EiT-4: the loss is 3.6896 as usual, 3.6900 on our kernels
+1 + 3: learns 229,570 and 227,852 rows a second
+2 + 4: learns 148,762 and 148,041 rows a second
+EiT-3: learns 191,836 and 191,178 rows a second
+EiT-4: learns 140,529 and 140,115 rows a second
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. A quarter of each batch is Nexto's.
+
+Each network learns for 10 minutes: 1 + 3 138M rows, 2 + 4 89M rows, EiT-3 115M rows, EiT-4 84M rows.
+  round 1, trainings and matches: done after about 46 minutes
+  round 2, trainings and matches: done after about 102 minutes
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Training: 1 + 3, round 1, about 10 minutes
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 1 | Step 13,451 | Loss: 3.1668 | Acc: 29.67% | 222,436 samples/s
+Epoch 1 | Step 26,902 | Loss: 3.0613 | Acc: 31.62% | 224,341 samples/s
+Epoch 1 | Step 40,353 | Loss: 2.9986 | Acc: 32.80% | 224,842 samples/s
+Epoch 1 | Step 53,804 | Loss: 2.9489 | Acc: 33.78% | 225,093 samples/s

@@ -29,7 +29,8 @@ from model.muon import Muon
 from model.train import Optimise
 
 FULL, BF16, FP16 = torch.float32, torch.bfloat16, torch.float16
-NETWORKS = {"1 + 3": dict(blocks=(5,), decoder=3), "2 + 2": dict(blocks=(5, 5), decoder=2), "EiT-3": dict(blocks=3), "1 + 3, 4 moves": dict(blocks=(5,), decoder=3, moves=4)}
+NETWORKS = {"1 + 3": dict(blocks=(5,), decoder=3), "1 + 3, own keys": dict(blocks=(5,), decoder=3, own_keys=True), "2 + 2": dict(blocks=(5, 5), decoder=2),
+            "EiT-3": dict(blocks=3), "1 + 3, 4 moves": dict(blocks=(5,), decoder=3, moves=4)}
 
 HEAD = r'''
 #include <algorithm>
@@ -150,7 +151,7 @@ class TestCard(unittest.TestCase):
 
     def test_same_odds(self):
         for name in NETWORKS:
-            net = self.network(name, 256 if name == "1 + 3" else 128)
+            net = self.network(name, 256 if name == "1 + 3, own keys" else 128)
             with torch.no_grad():
                 right = [(net(*x.split(OBJ_LENGTHS, 1)) / .5).softmax(1) for x in (self.x[:40], self.x[40:70])]
             for half, near in (FULL, 1e-6), (BF16, 1e-3), (FP16, 1e-4):
@@ -207,7 +208,7 @@ class TestCard(unittest.TestCase):
 
     def test_same_steps(self):
         """The same slopes, weights, running mean and memory of the optimiser as PyTorch has, also for a batch that doesn't fill the room."""
-        for name, room in ("1 + 3", 24), ("1 + 3", 40), ("2 + 2", 24), ("EiT-3", 24), ("1 + 3, 4 moves", 24), ("1 + 3, 4 moves", 40):
+        for name, room in ("1 + 3", 24), ("1 + 3, own keys", 40), ("2 + 2", 24), ("EiT-3", 24), ("1 + 3, 4 moves", 24), ("1 + 3, 4 moves", 40):
             for net, learner, *figures in self.steps(name, FULL, room=room):
                 self.assertAlmostEqual(figures[0], figures[1], 5)
                 self.assertEqual(figures[2], figures[3])
@@ -239,7 +240,7 @@ class TestCard(unittest.TestCase):
 
     def test_training(self):
         """A training with card=True gives the same as without, and either goes on with what the other has saved."""
-        for name in "1 + 3", "1 + 3, 4 moves":
+        for name in "1 + 3, own keys", "1 + 3, 4 moves":
             start = self.network(name).state_dict()
 
             def batches(epoch):

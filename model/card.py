@@ -136,7 +136,10 @@ def layout(net):
         for part in "out", "up", "down":
             products(f"{k}.{part}", list(zip(getattr(block, part).each)))
     if len(net.decoder):
-        level("norm", net.norm), products("known", list(zip(net.key.each, net.value.each)))
+        level("norm", net.norm)
+        sets = [(net.key, net.value), *zip(getattr(net, "keys", []), getattr(net, "values", []))]  # blocks without one read by the one before
+        for i, (key, value) in enumerate(sets):
+            products(f"{len(net.blocks) + i}.known", list(zip(key.each, value.each)))
     if net.moves > 1:
         products("said1", [[net.said.fc1]]), products("said2", [[net.said.fc2]])
         vectors["turn"] = (net.moves - 1, net.turn.shape[2]), [(0, 0, net.turn)]
@@ -249,7 +252,7 @@ class Jobs:
             if known:
                 return
             if x.data_ptr() in self.slopes:  # another part reads it as well
-                self.do(self.slope(x).baddbmm_, slope, w.mT)
+                self.do(torch.baddbmm, self.slope(x), slope, w.mT, out=self.slope(x))
             else:
                 self.do(torch.bmm, slope, w.mT, out=self.slope(x, self.room(*x.shape)))
         self.backs.append(back)
@@ -334,7 +337,7 @@ class Jobs:
         for k, block in enumerate(blocks):
             works, decoder = block.works, k >= len(net.blocks)
             if k == len(net.blocks):
-                known, known_bias, skip = self.times(told, "known"), "known", 0
+                left = told  # by the encoder, for the decoder to read
                 x, told = self.norm(self.spread(x[:1]) if writes else x[:1], None, None, f"{k}.norm1")
             if f"{k}.all" in self.w:
                 ask = known = self.times(told, f"{k}.all")
@@ -343,9 +346,9 @@ class Jobs:
             else:
                 ask_bias = f"{k}.ask"
                 ask = self.times(told[:works], ask_bias, some=None if writes else w)
-                if not decoder:
+                if f"{k}.known" in self.w:
                     known_bias, skip = f"{k}.known", 0
-                    known = self.times(told, known_bias)
+                    known = self.times(left if decoder else told, known_bias)
             heard = self.attend(ask, known, ask_bias, known_bias, skip, writes and decoder)
             x, told = self.norm(x[:works], self.times(heard, f"{k}.out"), f"{k}.out", f"{k}.norm2")
             wide = self.act(self.times(told, f"{k}.up"), f"{k}.up")

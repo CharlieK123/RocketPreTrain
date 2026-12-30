@@ -74,7 +74,7 @@ def network_of(weights):
         from model.quick import Quick
         width, size = weights["net.0.weight"].shape
         return (Quick if size == Quick.SIZE else Light)(width, len(weights["net.9.weight"]))
-    if "path_up.each.0.weight" in weights:
+    if "encoders.0.fc2.weight" in weights:
         from model.entity import like
         return like(weights)
     from main import Model

@@ -14,6 +14,7 @@ from torch.utils._pytree import tree_leaves
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from faster import bring_triton
+from ffn_test import DECODERS
 from loader import OBJ_LENGTHS
 from main import Model
 from model.light import network_of
@@ -83,7 +84,7 @@ class TestFaster(unittest.TestCase):
         print(out.stdout, out.stderr, flush=True)
         self.assertEqual(out.returncode, 0)
         lines = [line for line in out.stdout.splitlines() if "M" in line and line.endswith(" h")]
-        self.assertEqual(len(lines), 9)
+        self.assertEqual(len(lines), len(DECODERS))
         self.assertNotIn(" - ", out.stdout)
 
 

@@ -2,7 +2,7 @@
 
 PyTorch starts a job for every small step. A look of 1 + 3 takes about 600 of them, a step of learning 2,000. On the PC each costs the processor 22
 microseconds, and still 2 on the card when they are recorded. And its attention goes through a square of 64 x 64 for the 5 x 5 numbers that are needed, or
-the 1 x 5 of a decoder. Here a look takes 45 jobs and a step 217: the matrix products, as PyTorch starts them, and between two of them one kernel for all
+the 1 x 5 of a decoder. Here a look takes 45 jobs and a step 187: the matrix products, as PyTorch starts them, and between two of them one kernel for all
 the rest. The weights are laid out for that once, not at every look.
 
 It's the same network with the same weights. What comes out differs by rounding alone, and no more than PyTorch's half precision does.
@@ -18,7 +18,7 @@ import functools
 import math
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import torch
@@ -27,8 +27,10 @@ from model.sight import FINE, PATH, SIZE, TIMES
 
 SEEN = 838  # columns that the kernel `inputs` writes
 FIRST = {"own": (0, 157, slice(0, 1)), "cars": (157, 57, slice(1, 4)), "pads": (328, 510, slice(4, 5))}  # where numbers of tokens begin, how many each has, which tokens
-SOME, CHOICES, TILE = 16, 12, 32  # as in card.cu
+SOME, CHOICES, TILE = 16, 12, (8, 128)  # as in card.cu
 LATER = .5  # as in model/train.py
+P = 4.7750 / 2 / 2.0315  # of Muon's steps: see Learner.optimiser
+Q = 3.4445 - 2.0315 * P ** 2
 KINDS = {torch.bfloat16: [], torch.float16: ["-DFP16"], torch.float32: ["-DFULL"]}
 
 
@@ -128,7 +130,7 @@ def layout(net):
         """rows: for each token the layers that get the same input."""
         def parts(kind):
             return [(t, sum(one.out_features for one in row[:i]), getattr(layer, kind)) for t, row in enumerate(rows) for i, layer in enumerate(row)]
-        out = sum(one.out_features for one in rows[0])
+        out = -(-sum(one.out_features for one in rows[0]) // 8) * 8  # only 279 moves aren't such a number. The card multiplies odd ones more slowly
         matrices[name] = (len(rows), rows[0][0].in_features, out), parts("weight")
         if bias:
             vectors[name] = (len(rows), out), parts("bias")
@@ -282,16 +284,16 @@ class Jobs:
         return out
 
     def act(self, x, bias):
-        """gelu, in place."""
+        """gelu. In place if there's no way back, which needs what went in."""
         tokens, n, size = x.shape
-        slope = self.room(*x.shape) if self.learns else None
-        self.kernel("act", x.numel() // 4, 256, x, self.v[bias], x, slope, n, size, tokens)
+        out = self.room(*x.shape) if self.learns else x
+        self.kernel("act", x.numel() // 4, 256, x, self.v[bias], out, n, size, tokens)
 
         def back():
-            y = self.slope(x)
-            self.kernel("act_back", lines(n) * tokens * (size // 4), 256, y, slope, y, self.part(bias), n, size, tokens, self.parts.shape[1])
+            y = self.slope(x, self.slope(out))
+            self.kernel("act_back", lines(n) * tokens * (size // 4), 256, y, x, self.v[bias], y, self.part(bias), n, size, tokens, self.parts.shape[1])
         self.backs.append(back)
-        return x
+        return out
 
     def norm(self, old, more, bias, level):
         """The sum so far, and what LayerNorm tells of it to the next part. Any of these can be left out."""
@@ -389,7 +391,7 @@ class Look(Jobs):
         super().__init__(net, rows, **kind)
 
     def finish(self):
-        self.move, self.odds = self.room(self.n, kind=torch.int32), self.room(self.n, self.logits.shape[2], kind=torch.float32)
+        self.move, self.odds = self.room(self.n, kind=torch.int32), self.room(self.n, self.net.policy.fc2.out_features, kind=torch.float32)
         self.kernel("pick", self.n * 32, 128, self.logits, self.v["policy2"], self.luck, self.move, self.odds, self.n, 1 / self.temperature)
 
     def __call__(self, rows):
@@ -437,46 +439,48 @@ class Learner(Jobs):
         self.weights, self.mean, self.average = (self.room(self.long, kind=full) for _ in range(3))
         self.vector_mean, self.vector_square, self.vector_average = (self.room(self.count, kind=full) for _ in range(3))
         self.now = self.room(8, kind=full)
-        # Matrices of one size are turned together, if there are many. The odd ones are filled up with zeros, which changes nothing (as_one in model/muon.py)
+        # Matrices of one size are turned together, if there are many. The few others join the smallest of these groups that they fit in, filled up with zeros, which
+        # changes nothing (as_one in model/muon.py). Each keeps lying as it does for the network's products, so tall ones are turned from the other side
         found = []
         for name, ((_, size, out), some) in self.matrices.items():
-            for t, first, weight in some:
-                (b, a), at = weight.shape, self.at[name] + t * size * out + first
-                found.append((a, b, at, out, 1) if a <= b else (b, a, at, 1, out))  # rows, columns, where it begins, and how far it is to the next of each
-        alike, groups = defaultdict(int), defaultdict(list)
-        for rows, columns, *_ in found:
-            alike[rows, columns] += 1
+            found += [(size, -(-len(weight) // 8) * 8, self.at[name] + t * size * out + first, out, max(weight.shape)) for t, first, weight in some]
+        sizes, groups = Counter(one[:2] for one in found), defaultdict(list)
+        common = sorted((size for size, count in sizes.items() if count > 4), key=math.prod)
         for one in found:
-            groups[one[:2] if alike[one[:2]] > 4 else 2 ** math.ceil(math.log2(one[1]))].append(one)
-        matrices, tiles, ends, together, to = [], [], [], [], 0
-        for some in groups.values():
-            rows, columns = (max(one[k] for one in some) for k in (0, 1))
-            columns = -(-columns // 4) * 4
-            together.append((to, len(some), rows, columns))
-            for r, c, at, down, across in some:
-                tiles += [(len(matrices), y, x, 0) for y in range(0, r, TILE) for x in range(0, c, TILE)]
+            groups[next((size for size in common if one[0] <= size[0] and one[1] <= size[1]), one[:2])].append(one)
+        matrices, tiles, ends, together, places, to, area = [], [], [], [], [], 0, 0
+        for (rows, columns), some in groups.items():
+            rows = -(-rows // 8) * 8
+            short = min(rows, columns)
+            together.append((rows > columns, slice(to, to + len(some) * rows * columns), slice(area, area + len(some) * short ** 2), (len(some), rows, columns), (len(some), short, short)))
+            for r, c, at, down, longer in some:
+                tiles += [(len(matrices), y, x) for y in range(0, r, TILE[0]) for x in range(0, c, TILE[1])]
                 ends.append(len(tiles))
-                matrices.append((at, down, across, r, c, to, columns, max(r, c)))
-                to += rows * columns
-            to = -(-to // 64) * 64
-        table, tiles, ends = (torch.tensor(v, dtype=torch.int32, device=self.device) for v in (matrices, tiles, ends))
-        parts, count, threads = 2048, len(matrices), len(tiles) * TILE ** 2
+                matrices.append((at, down, r, c, to, columns, longer))
+                places += range(area, area + short ** 2, short + 1)
+                to, area = to + rows * columns, area + short ** 2
+        table, tiles, ends, places = (torch.tensor(v, dtype=torch.int32, device=self.device) for v in (matrices, tiles, ends, places))
+        parts, count, block = 2048, len(matrices), TILE[0] * TILE[1] // 4
+        threads = len(tiles) * block
         sums, tile_sums, lengths = self.room(2 * parts, kind=full), self.room(len(tiles), kind=full), self.room(count, kind=full)
         self.kernel("squares", 2 * parts * 32, 256, self.dhalves, self.dnumbers, sums, self.long, self.count, parts)
         self.kernel("clip", 1024, 1024, sums, self.now, 2 * parts, self.larger)
-        self.kernel("momentum", threads, TILE ** 2, self.dhalves, self.mean, table, tiles, self.now, tile_sums)
+        self.kernel("momentum", threads, block, self.dhalves, self.mean, table, tiles, self.now, tile_sums)
         self.kernel("length", count * 32, 32, tile_sums, ends, lengths, count)
-        ways, turned = self.room(to, kind=self.turned), self.room(to, kind=self.turned)
-        self.kernel("ways", threads, TILE ** 2, self.dhalves, self.mean, table, tiles, self.now, lengths, ways)
-        for at, some, rows, columns in together:
-            square, both = self.room(some, rows, rows, kind=self.turned), self.room(some, rows, rows, kind=self.turned)
-            x, y = (v[at:at + some * rows * columns].view(some, rows, columns) for v in (ways, turned))
-            for _ in range(5):  # orthogonal in model/muon.py. After five the result lies in `turned`
-                self.do(torch.bmm, x, x.mT, out=square)
-                self.do(torch.baddbmm, square, square, square, beta=-4.7750, alpha=2.0315, out=both)
-                self.do(torch.baddbmm, x, both, x, beta=3.4445, out=y)
-                x, y = y, x
-        self.kernel("descend", threads, TILE ** 2, turned, self.weights, self.halves, self.average, table, tiles, self.now)
+        ways, turned, squares, fourths = (self.room(n, kind=self.turned) for n in (to, to, area, area))
+        self.kernel("ways", threads, block, self.dhalves, self.mean, table, tiles, self.now, lengths, ways)
+        together = [(tall, ways[at].view(size), turned[at].view(size), squares[where].view(square), fourths[where].view(square)) for tall, at, where, size, square in together]
+        for _ in range(5):  # orthogonal in model/muon.py: x = 3.4445 x - 4.7750 s x + 2.0315 s s x with s = x xT, which is (2.0315 (s - P)^2 + Q) x. After five the result lies in `turned`
+            for tall, x, _, s, _ in together:
+                self.do(torch.bmm, *((x.mT, x) if tall else (x, x.mT)), out=s)
+            self.kernel("shift", len(places), 256, squares, places, len(places), -P)
+            for _, _, _, s, f in together:
+                self.do(torch.baddbmm, f, s, s, beta=0, alpha=2.0315, out=f)
+            self.kernel("shift", len(places), 256, fourths, places, len(places), Q)
+            for tall, x, y, _, f in together:
+                self.do(torch.bmm, *((x, f) if tall else (f, x)), out=y)
+            together = [(tall, y, x, s, f) for tall, x, y, s, f in together]
+        self.kernel("descend", threads, block, turned, self.weights, self.halves, self.average, table, tiles, self.now)
         self.kernel("adam", self.count, 256, self.dnumbers, self.numbers, self.vector_mean, self.vector_square, self.vector_average, self.now, self.count)
 
     def keeps(self):

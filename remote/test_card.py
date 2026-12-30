@@ -168,7 +168,7 @@ class TestCard(unittest.TestCase):
         moves, odds, card = torch.empty(2, n, dtype=torch.int32), torch.empty(n, 279), Processor(128, 279, FULL)
         for out in moves:
             luck[0] += 1
-            card("pick", n * 32, 128, logits.expand(n, -1).contiguous(), torch.zeros(279), luck, out, odds, n, 2.)
+            card("pick", n * 32, 128, F.pad(logits, (0, 1)).expand(n, -1).contiguous(), torch.zeros(280), luck, out, odds, n, 2.)
         torch.testing.assert_close(odds[17], (2 * logits).softmax(0))
         self.assertGreater((moves[0] != moves[1]).sum().item(), n / 4)
         for out in moves:

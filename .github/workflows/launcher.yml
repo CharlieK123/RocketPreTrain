@@ -1,7 +1,7 @@
 name: tests
 on:
   push:
-    paths: ["**.py", "**.bat", "**.csv", .gitattributes, .github/workflows/launcher.yml]
+    paths: ["**.py", "**.cu", "**.bat", "**.csv", .gitattributes, .github/workflows/launcher.yml]
 permissions:
   contents: read
 jobs:
@@ -173,6 +173,29 @@ jobs:
       - run: python remote/test_faster.py
       - if: "!cancelled()"
         run: python remote/test_entity.py
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:  # the kernels of model/card.cu, built for the processor
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python remote/test_card.py TestCard
+  card-builds:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:  # does the PC's PyTorch bring a compiler that takes them?
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+      - run: pip install "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: python -c "import model.card; model.card.compiler()"
+      - run: python remote/test_card.py TestBuilds
   decision:
     runs-on: windows-latest
     timeout-minutes: 20

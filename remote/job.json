@@ -1,10 +1,7 @@
 {
-  "id": "050-side-by-side",
-  "about": "How much faster can your graphics card run 1 and 3? First it finishes the network test, if anything of it is left (what 047 to 049 have trained and played counts). Then, about 15 minutes: today's code, torch.compile and kernels of our own side by side, playing and learning, beginning with 1 and 3 with own keys. It keeps nothing and prints a line after each way. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
+  "id": "051-speed-of-four",
+  "about": "How much faster do 1 and 3, 2 and 4, EiT-3 and EiT-4 play and learn on kernels of our own than before? About 15 to 20 minutes, and nothing else runs after it. Today's code, our kernels and torch.compile side by side. It prints a line after each way and keeps nothing. Please leave games and videos off meanwhile, they slow the graphics card down",
   "command": [
-    "remote/in_turn.py",
-    "remote/ffn_test.py --decoders",
-    "remote/side_by_side.py",
-    "remote/small_tests.py"
+    "remote/side_by_side.py"
   ]
 }

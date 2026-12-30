@@ -43,7 +43,7 @@ import faster
 NETWORKS = {"1 + 3": {"fitted": (5,), "decoder": 3}, "EiT-4": {"fitted": 4}, "2 + 4": {"fitted": (5, 5), "decoder": 4}, "EiT-3": {"fitted": 3},
             "1 + 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4}, "1 + 3 with own keys and values": {"fitted": (5,), "decoder": 3, "own_keys": True}}
 USUAL = "1 + 3", "EiT-4", "2 + 4", "EiT-3"  # those that can still win, the others only if asked for
-CLOSELY = "1 + 3", "EiT-4"  # torch.compile and where the time goes only for these
+CLOSELY = "1 + 3", "EiT-4"  # where the time goes, and torch.compile with our inputs, only for these
 CARS = 64, 1024, 4096
 SAME = .02  # as far as rounding may take the loss
 TRIES, FULL = 4, .9  # each speed is the fastest of so many tries, each begun when the card is this near to the fastest it has been
@@ -320,7 +320,7 @@ def main():
     closely = [name for name in CLOSELY if name in names]
     todo = [(multiplying,), *(part for name in names for part in (*((table, name, way) for way in (PLAIN, RECORDED, OURS, SHORT, *(() if missing else (BEST, BOTH)))), (summary, name))),
             *((where, name, way, what) for name in closely for way in ((OURS, SHORT) if missing else (BEST, BOTH)) for what in (LOOK, STEP)),
-            *((table, name, way) for name in closely if not missing for way in (COMPILE, MIXED))]
+            *((table, name, way) for name in names if not missing for way in (COMPILE, *[MIXED] * (name in closely)))]
     for work, *which in todo:
         part = ": ".join([work.__name__, *which])
         if part in begun:

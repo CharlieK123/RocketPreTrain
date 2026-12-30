@@ -47,7 +47,8 @@ def Optimise(
     about=None,
     hold=False,
     record=False,
-    one_go=False
+    one_go=False,
+    card=False
 ):
     """shards: prepared shards, or a function that gives the batches of an epoch (remote/every_play.py).
 
@@ -79,9 +80,14 @@ def Optimise(
     record: the network's way there and back as two CUDA graphs, which the processor starts with one call each.
     one_go: Muon turns the matrices of all shapes together.
     Batches of another size than minibatch_size go through the plain network.
+
+    card: a fourth way, for the networks of model/entity.py. The whole step from the inputs to the running mean, one recorded job of kernels of our own
+    (model/card.py). Smaller batches than minibatch_size go through it as well. Or a dictionary of what else its Learner is told.
     """
     if hold and go_on:
         raise ValueError("hold is for a new training, not for one that goes on")
+    if card and (hold or compile_model or record or not muon):
+        raise ValueError("card needs Muon, and goes neither with hold nor with compile_model or record")
     saved = torch.load(go_on, map_location="cpu", weights_only=True) if go_on else {"epoch": 0}
     first = saved["epoch"]
 
@@ -142,6 +148,13 @@ def Optimise(
         rows = updates * minibatch_size
         mean = [saved["average"][name].to(device) for name, _ in model.named_parameters()] if average else []
 
+    if card:
+        from model.card import Learner
+        learner = Learner(model, minibatch_size, **{"half": torch.bfloat16 if use_bf16 else torch.float32, **(card if isinstance(card, dict) else {})})
+        learner.take(optim, mean)
+        if using_cuda:
+            learner.record()
+
     for epoch in range(first, epochs):
 
         loader = shards(epoch) if callable(shards) else build_obs_loader(
@@ -160,6 +173,16 @@ def Optimise(
         total_samples = 0
 
         start = time.perf_counter()
+
+        def log(step):
+            # Synchronizes, so only now and then
+            print(
+                f"Epoch {epoch + 1} | "
+                f"Step {step + 1:,} | "
+                f"Loss: {total_loss.item() / total_samples:.4f} | "
+                f"Acc: {100 * total_correct.item() / total_samples:.2f}% | "
+                f"{total_samples / (time.perf_counter() - start):,.0f} samples/s"
+            )
 
         for step, batch in enumerate(loader):
 
@@ -183,6 +206,16 @@ def Optimise(
                 next_ids, next_odds = later
                 there = next_odds.sum(-1).gt(1e-6).cummin(1).values
                 told = {"said": torch.cat((drawn(topk_ids, topk_probs)[:, None], drawn(next_ids[:, :-1], next_odds[:, :-1])), 1)}
+
+            if card:
+                updates += 1
+                lost, right = learner(torch.cat(objects, 1), topk_ids, topk_probs, optim.param_groups[0]["lr"], 1 / (1 + average * updates) if average else 0., later, **told)
+                total_loss += lost
+                total_correct += right.long()
+                total_samples += len(targets)
+                if (step + 1) % log_every == 0:
+                    log(step)
+                continue
 
             optim.zero_grad(set_to_none=True)
 
@@ -244,21 +277,11 @@ def Optimise(
                 ).sum()
                 total_samples += B
 
-            # Synchronize only when logging
             if (step + 1) % log_every == 0:
+                log(step)
 
-                avg_loss = total_loss.item() / total_samples
-                accuracy = 100 * total_correct.item() / total_samples
-                throughput = total_samples / (time.perf_counter() - start)
-
-                print(
-                    f"Epoch {epoch + 1} | "
-                    f"Step {step + 1:,} | "
-                    f"Loss: {avg_loss:.4f} | "
-                    f"Acc: {accuracy:.2f}% | "
-                    f"{throughput:,.0f} samples/s"
-                )
-
+        if card:
+            learner.give(optim, mean)
         path = Path(f"{checkpoint_prefix}_{epoch + 1}.pt")
         temporary = path.with_suffix(".pt.part")
         saved = {

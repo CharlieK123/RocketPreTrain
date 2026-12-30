@@ -102,6 +102,24 @@ class Foreseeing(unittest.TestCase):
                 np.testing.assert_allclose(pressed[i, who, :steps].numpy(), want, atol=1e-5)
                 self.assertEqual(float(pressed[i, who, steps:].abs().sum()), 0)
 
+    def test_ten_seconds_ahead(self):
+        """Up to 10 seconds later it's still the right row, and where the game or the play ends before that, a nearer one or none is taken."""
+        times, (game, player, row) = (4, 15, 45, 90, 150), self.where
+        rows = torch.arange(len(row))
+        turned = torch.zeros(len(rows), 1, dtype=torch.bool)
+        for told in True, False:
+            more = self.games.later(rows, turned, times, told)
+            self.assertEqual(more["pressed"] is None, not told)
+            steps, left = np.array(times)[more["k"]], 399 - row
+            np.testing.assert_array_equal(more["known"], left >= 4)
+            there = left >= 4
+            self.assertTrue((steps[there] <= left[there]).all())
+            self.assertEqual(set(steps[there & (left < 90)]), {4, 15, 45})
+            share = np.bincount(more["k"][torch.from_numpy(left >= 150)], minlength=5) / (left >= 150).sum()
+            self.assertTrue((np.abs(share - .2) < .05).all(), share)
+            what = self.seen[row[there] + steps[there], game[there], player[there]]
+            np.testing.assert_allclose(more["y"][torch.from_numpy(there)], self.P.hide(torch.from_numpy(what)), atol=2e-2)
+
     def test_later_in_ppo(self):
         """The same for rows that the bot played itself. No later row lies behind the end of a play."""
         agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
@@ -182,7 +200,7 @@ class Foreseeing(unittest.TestCase):
         self.assertTrue(torch.equal(self.P.hide(x), tell(x, torch.full((16,), -1), torch.full((16,), -1), air=False)))
 
     def test_all_of_it_and_going_on(self):
-        for kind, rival, times in ("", False, AHEAD), ("latents", False, AHEAD), ("inputs", False, (3,)), ("latents", True, (4, 30)), ("", True, AHEAD), ("dit", False, (4, 8, 15)), ("dit-plain", False, (4,)):
+        for kind, rival, times in ("", False, AHEAD), ("latents", False, AHEAD), ("inputs", False, (3,)), ("latents", True, (4, 30)), ("", True, AHEAD), ("dit", False, (4, 15, 45, 90, 150)), ("dit-plain", False, (4,)):
             agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee=kind, rival=rival, times=times)
             guess = {"rival": .5} if rival else {}
             bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, unseen=self.games, say=lambda s: None, **guess)

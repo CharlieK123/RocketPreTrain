@@ -134,6 +134,7 @@ class SmallTests(unittest.TestCase):
             return text
         text = until("BC with diffusion La-JEPA (DiT), training 1, 64x2: ", "--dit")
         self.assertLess(text.index("BC with diffusion La-JEPA (DiT), alone: 64x2"), text.index("(DiT), training 1"))
+        self.assertRegex(text, r"of the rows to learn from \d+% go on for 0.3 seconds, .* \d+% go on for 10.0 seconds")
         first = done()
         text = until("PPO after normal BC, training 1, 64x2", )
         self.assertIn("parts were done before", text)
@@ -144,9 +145,10 @@ class SmallTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         last = done()
         self.assertEqual({p: last[p] for p in second}, second)
-        for other in "BC with La-JEPA", "normal BC", "BC with the same DiT without diffusion":
-            self.assertRegex(out.stdout, rf"BC with diffusion La-JEPA \(DiT\) against {other}, after PPO, 64x2: [+-]\d")
-        self.assertRegex(out.stdout, r"BC with diffusion La-JEPA \(DiT\) against BC with La-JEPA, after PPO, 128x4: [+-]\d")
+        for size in "64x2", "128x4":
+            for other in "BC with La-JEPA", "normal BC", "BC with the same DiT without diffusion":
+                self.assertRegex(out.stdout, rf"BC with diffusion La-JEPA \(DiT\) against {other}, after PPO, {size}: [+-]\d")
+        self.assertIn("What tells whether the diffusion helps", out.stdout)
 
     def test_5_errors_of_crossed_matches(self):
         """Every bot plays all of the other kind: the error comes from how much the bots differ, not from the number of matches."""

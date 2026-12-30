@@ -25,9 +25,9 @@ It can be closed at any time. Every finished part is kept, and a double-click go
 
 --dit: only what tells whether a diffusion transformer is the better predictor of the future. Its parts are the same as on the long list where
 both have them, so nothing is trained twice, whichever list comes first.
-       dit        latents, but the later moment is one of many that a diffusion transformer can make out of noise, 4, 8 or 15 decisions ahead
-       plain      the same transformer without noise, which has one answer for what comes. So it tells what the diffusion is good for
-     Both kinds, normal and latents, in both sizes, for the same time of training, then the same PPO. Every bot plays all bots of the other kind.
+       dit        latents 0.3, 1, 3, 6 and 10 seconds ahead. That far ahead much can happen, and a diffusion transformer can make any of it out of noise
+       plain      the same transformer without noise, just as far ahead, which has one answer for what comes. So it tells what the diffusion is good for
+     Both kinds, latents (up to one second ahead) and normal, in both sizes, for the same time of training, then the same PPO. Every bot plays all bots of the other kind.
 """
 import argparse
 import json
@@ -47,13 +47,13 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import numpy as np
 
 BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
+TIMES, FAR = (4, 8, 15), (4, 15, 45, 90, 150)  # decisions ahead, 15 a second
 KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}, "picture": {"foresee": "latents", "far": 256},
-         "dit": {"foresee": "dit", "told": False}, "plain": {"foresee": "dit-plain", "told": False}}
+         "dit": {"foresee": "dit", "told": False, "times": FAR}, "plain": {"foresee": "dit-plain", "told": False, "times": FAR}}
 BESIDE = {"goals": {"far": 1., "anywhere": .5}, "picture": {"far": .3}}  # how much that counts next to the moves
 WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next", "picture": "BC with high-level La-JEPA",
          "dit": "BC with diffusion La-JEPA (DiT)", "plain": "BC with the same DiT without diffusion"}
 WAYS = {"ppo": (False, False), "critic": (True, False), "both": (True, True)}  # prepared, and with latents
-TIMES = 4, 8, 15
 SMALL, BIGGER = "64x2", "128x4"
 DITS = "dit", "plain"  # the kinds of --dit, each measured by a tick of its own
 RATE = 5e-3
@@ -123,7 +123,7 @@ def rows(args, number):
         game, player, row = (kept[name][some].astype(np.int64) for name in ("game", "player", "row"))
         key = (game * 2 + player) * (1 << 24) + row
         text.append(f"{some.sum():,} rows of {len(np.unique(game)):,} games {'to learn from' if split == 'train' else 'to check on'}, "
-                    f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later")
+                    f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later, {float((key[150:] == key[:-150] + 150).mean()):.0%} the one 10 seconds later")
     del room
     (home / "room.npy").unlink()
     return f"every play of shard {number}: {', and '.join(text)}", {}
@@ -204,6 +204,9 @@ def tick(args, kind, *sizes):
         out[size] = {"ms": {kind: ms}, "steps": {kind: max(1, round(args.steps * normal / ms))}}
     text = [f"{size} {v['ms'][kind]:.1f} ms a step, {v['steps'][kind]:,} steps" for size, v in out.items()]
     need = {"copy": torch.cuda.max_memory_reserved() + 5e8} if args.device == "cuda" else {}
+    if "times" in KINDS[kind]:
+        left = plays.left[plays.learn]
+        text.append("of the rows to learn from " + ", ".join(f"{float((left >= t).float().mean()):.0%} go on for {t / 15:.1f} seconds" for t in KINDS[kind]["times"]) + ", and only those foresee that far")
     return f"{WORDS[kind]}, alone: {', '.join(text)}", {"sizes": out, "need": need}
 
 
@@ -400,9 +403,9 @@ def plan(args):
 
     if args.dit:
         parts |= {f"tick {kind} {SMALL} {BIGGER}": [ready] for kind in DITS}
-        for size, others in (SMALL, ("latents", "normal", "plain")), (BIGGER, ("latents", "normal")):
+        for size in SMALL, BIGGER:
             for new in range(args.trainings):
-                for other in others:
+                for other in "plain", "latents", "normal":
                     for a, b in [(new, old) for old in range(new + 1)] + [(old, new) for old in range(new)]:
                         match(f"dit-{a}-{size}+ppo", f"{other}-{b}-{size}+ppo", args.games)
         return parts
@@ -565,6 +568,10 @@ def summary(args):
         print(f"  {words}: {np.mean(ahead):+.2f} {'(one training)' if error is None else f'(standard error {error:.2f})'}, each {', '.join(f'{v:+.2f}' for v in ahead)}", flush=True)
 
 
+DIT = """What tells whether the diffusion helps is the DiT against the same DiT without diffusion: both look equally far ahead, at the same rows.
+  BC with La-JEPA only looks up to a second ahead, with a smaller predictor. So against that one, more than one thing is different."""
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, help="the folder with gc/states, if not the usual one")
@@ -632,6 +639,8 @@ def main():
         failed = run(args, 1)
     stage("Goals a game, the mean over the trainings and its standard error")
     summary(args)
+    if args.dit:
+        print(f"  {DIT}", flush=True)
     print(f"\n{(time.monotonic() - start) / 60:.0f} minutes this time.", flush=True)
     if failed:
         stop(f"{len(failed)} parts failed twice: {', '.join(failed)}. The next start tries them again.")

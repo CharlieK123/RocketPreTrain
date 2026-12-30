@@ -31,7 +31,7 @@ from tanks import BIG, SHARPEN
 HIT = 59  # input: the ball has been hit since the kick-off
 HEAT = .5  # what a bot's log odds are divided by when it plays, in PPO too
 MINUTE = 900  # decisions
-FARTHEST = 30  # decisions that can be foreseen
+FARTHEST = 150  # decisions that can be foreseen, 10 seconds
 
 
 def half(device):
@@ -101,9 +101,9 @@ class Games:
         odds = self.odds[at].float()
         return (odds[..., None] * self.table[self.moves[at].long()]).sum(-2) / odds.sum(-1, keepdim=True).clamp_min(1e-6) * (rows >= 0)[..., None]
 
-    def later(self, rows, turned, times):
-        """One of the later moments of each row. k: which one of `times`, y: what the car sees then, pressed [n, 2, times[-1], 8]: what both players
-        pressed until then, known: whether all of that is there."""
+    def later(self, rows, turned, times, told=True):
+        """One of the later moments of each row, of those that are there: none lies behind a goal or the end of a game. k: which one of `times`, y: what
+        the car sees then, pressed [n, 2, times[-1], 8]: what both players pressed until then, None if nobody wants to be told, known: whether there is any."""
         times = torch.tensor(times, device=self.device)
         fits = self.left[rows][:, None] >= times
         k = (torch.rand(fits.shape, device=self.device) * fits).argmax(1)
@@ -111,6 +111,8 @@ class Games:
         steps = times[k]
         y = self.look(rows + steps * known)
         y = torch.where(turned, torch.cat(self.mirror.image(y.split(DIMS, 1)), 1), y)
+        if not told:
+            return dict(k=k, y=y, pressed=None, known=known)
         way = torch.arange(int(times[-1]), device=self.device)
         own = torch.where((way < steps[:, None]) & known[:, None], rows[:, None] + way, -1)
         both = self.pressed(torch.stack([own, torch.where(own >= 0, self.other[own.clamp_min(0)], -1)], 1))
@@ -128,7 +130,7 @@ class Games:
     def look(self, rows):
         return hide(unfold(self.inputs[rows].float()))
 
-    def batch(self, rows, turn=True, times=None, rival=False):
+    def batch(self, rows, turn=True, times=None, rival=False, told=True):
         """The rows as the bot sees them, a random half in the mirror, the odds of the person's moves, and
         a dictionary with what later() says if there are times, and rival() if it's asked for."""
         x, ids, odds = self.look(rows), self.moves[rows].long(), self.odds[rows].float()
@@ -145,7 +147,7 @@ class Games:
             x = torch.where(turned, torch.cat(self.mirror.image(x.split(DIMS, 1)), 1), x)
             ids = torch.where(turned, self.mirror.move[ids], ids)
             odds = torch.where(turned, found / total.clamp_min(1e-9), odds)
-        return x, ids, odds, {**(self.later(rows, turned, times) if times else {}), **(self.rival(rows, turned) if rival else {})}
+        return x, ids, odds, {**(self.later(rows, turned, times, told) if times else {}), **(self.rival(rows, turned) if rival else {})}
 
     def orders(self, size, seed):
         """Batches of row numbers, pass after pass, each in an order of its own."""
@@ -197,7 +199,7 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
         for group in optim.param_groups:
             group["lr"] = lr * min(1, .01 + 20 * step / steps) * (1 + math.cos(math.pi * step / steps))
         rows = next(batches)
-        x, ids, odds, more = games.batch(rows, times=agent.ahead.times if agent.ahead else None, rival=bool(rival))
+        x, ids, odds, more = games.batch(rows, times=agent.ahead.times if agent.ahead else None, rival=bool(rival), told=agent.about["told"])
         with half(device):
             tokens = agent.tokens(x)
             logits = agent.moves(tokens)
@@ -209,7 +211,7 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
             with torch.no_grad(), half(device):
                 target = agent.ahead.target(teacher.tokens(y[:m]) if teacher else None, agent.scaled(y[:m]))
             with half(device):
-                missed = agent.ahead.loss(tokens[:m], k[:m], pressed[:m], target, known[:m])
+                missed = agent.ahead.loss(tokens[:m], k[:m], None if pressed is None else pressed[:m], target, known[:m])
             seen[1] += missed.detach()
             loss = loss + weight * missed
         if rival:

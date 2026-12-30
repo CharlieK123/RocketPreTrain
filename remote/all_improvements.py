@@ -60,6 +60,7 @@ With --all, --scores plays a network of another size or kind after each pass aga
 and at the end against the current best too. So if it isn't ahead after the second pass, the rest can be left out.
 """
 import argparse
+import gc
 import itertools
 import os
 import shutil
@@ -78,6 +79,7 @@ import learned_kick_offs
 import more_nexto
 from equal_training import BATCH, line_up, rows_seen
 from every_play import KEPT, PART, TOP, Plays, unfold
+from faster import bring_triton
 from plain_nexto import answers
 from prepare_shards import FOLDER, free_memory
 from tanks import HIT
@@ -91,6 +93,7 @@ KICK_OFFS, MORE_KICK_OFFS = 130_000, 500_000  # rows of them. There are about 26
 NEXTO = 512  # rows of every batch with --nexto, if it isn't told another number
 RATE, SLOW_RATE = 2.5e-3, 3e-4  # for Muon, and for AdamW if Muon doesn't run on this PC
 WIDTH = 256  # numbers per token of main.Model
+ROOM_TO_GROW = 1  # GB more on the graphics card than after the first compiled network, before it stops compiling
 FFNS = {"shared": "", "own": "own FFNs", "bodies": "own and common FFNs", "corrected": "low rank FFNs",
         "bodies_first": "shared MLP then own FFNs", "split": "shared plus own FFNs",
         **{f"first{n}": f"{n} shared blocks then own FFNs" for n in range(1, 8)}}  # what main.Model is told, and the name for it
@@ -238,22 +241,49 @@ def own_parts(path, batches):
 
 
 def try_out(train, plays, muon, steps):
-    """The first steps, saved and loaded again. Returns the seconds a step takes."""
+    """The first steps, saved and loaded again. Returns the seconds a step takes, from the second half of them: the first ones
+    on a graphics card take longer, above all with a network that is compiled."""
     import torch
     from model.light import network_of
 
-    batches = list(itertools.islice(plays(0), steps))
+    batches, clock = list(itertools.islice(plays(0), steps)), []
+    half = len(batches) // 2
+
+    def timed(epoch):
+        for batch in batches:
+            clock.append(time.perf_counter())
+            yield batch
+        clock.append(time.perf_counter())
+
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        train(1, lambda epoch: batches[:5], f"{tmp}/first", muon)  # the first steps on a graphics card take longer
-        start = time.perf_counter()
-        train(1, lambda epoch: batches, f"{tmp}/try", muon, log_every=20)
-        took = time.perf_counter() - start
+        train(1, timed, f"{tmp}/try", muon, log_every=max(1, half))  # it waits for the graphics card whenever it logs
         saved = torch.load(f"{tmp}/try_1.pt", map_location="cpu", weights_only=True)
     for weights in saved["model"], saved["average"]:
         network_of(weights).load_state_dict(weights)
         if not all(torch.isfinite(v).all() for v in weights.values()):
             raise FloatingPointError("the short training test gave weights that aren't numbers")
-    return took / len(batches)
+    return (clock[-1] - clock[half]) / (len(batches) - half)
+
+
+def compiled(args):
+    """How the network is compiled for the training: 1.3 times as fast on the PC's RTX 3060, with the same loss (remote/faster.py)."""
+    if args.device != "cuda" or args.ffn == "split":
+        return False
+    try:
+        missing = bring_triton()
+    except Exception as error:
+        missing = f"triton can't be fetched: {error!r}"
+    if missing:
+        print(f"The network isn't compiled, so the training takes longer: {missing}", flush=True)
+    return False if missing else "reduce-overhead"
+
+
+def in_use():
+    """GB of the graphics card's memory that this program can't give back right now."""
+    import torch
+    gc.collect()
+    torch.cuda.empty_cache()
+    return torch.cuda.memory_reserved() / 1e9
 
 
 def ready(args, data, last):
@@ -284,6 +314,7 @@ def train(args, data, prefix, paths):
     print(f"{free_memory() / 1e9:.0f} GB of memory and {shutil.disk_usage(data).free / 1e9:.0f} GB of the disk are free. {'A shard that has to be prepared takes 0.3 GB' if args.all else 'This needs about 4 GB'} of it.\n"
           + (f"{'The big run took about 8 hours, remote/speed.py measures how long this network takes.' if args.size else 'It takes about 8 hours once they are prepared.'} To stop, close the windows: the next double-click goes on, at most half an hour further back." if args.all
              else "It takes about 35 minutes, then the viewer opens by itself."), flush=True)
+    fast = compiled(args)  # before PyTorch compiles anything, because it looks for triton only once
     done = max((n for n, path in enumerate(paths, 1) if path.exists()), default=0)
     last = torch.load(paths[done - 1], map_location="cpu", weights_only=True) if done else {}
 
@@ -303,15 +334,38 @@ def train(args, data, prefix, paths):
         net = learn(Trips(folders, args.device), Trips(new_games, args.device), args.device, min(TANK_STEPS, steps))
         tanks, muon = {name: v.cpu() for name, v in net.state_dict().items()}, True
 
+    held = []
+
     def run(epochs, batches, to, muon, go_on=None, log_every=1000):
+        nonlocal fast
         Optimise(epochs=epochs, minibatch_size=BATCH, shards=batches, model=new_network(plays, args.device, args.quick, args.width, args.ffn), device=args.device, log_every=log_every,
-                 checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon,
+                 checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=muon, compile_model=fast,
                  lr=(QUICK_RATE if args.quick else RATE) if muon else SLOW_RATE, rate=falling(steps * BATCH), about={"tanks": tanks, **({"shards": shards} if args.all else {})})
+        if fast:  # every piece compiles a network anew. If the ones before it stayed on the card, a long training would end in the night
+            held.append(in_use())
+            if held[-1] > held[0] + ROOM_TO_GROW:
+                print(f"Compiled networks stay in the graphics card's memory, {held[-1]:.1f} GB by now, so it goes on without compiling and takes longer.", flush=True)
+                torch.compiler.reset()
+                fast = False
 
     C.stage("Short training test")
     few = min(40, steps)
     try:
-        took = try_out(run, plays, muon, few)
+        try:
+            left = 3 if fast else 1
+            while left:
+                was = fast
+                took = try_out(run, plays, muon, few)
+                left = 1 if was and not fast else left - 1
+            if fast:
+                print(f"The compiled network runs. Memory of the graphics card after each of three: {', '.join(f'{gb:.1f}' for gb in held)} GB.", flush=True)
+        except Exception:
+            if not fast:
+                raise
+            traceback.print_exc()
+            print("The compiled network doesn't run here, so the training goes on without that and takes longer.", flush=True)
+            fast = False
+            took = try_out(run, plays, muon, few)
     except Exception:
         if done:
             raise
@@ -328,14 +382,23 @@ def train(args, data, prefix, paths):
         (kick_offs, *_), (loss, same, _) = foresight(paths[n], itertools.islice(check(0), 64))
         print(f"{n + 1} of {len(paths)} quarters of {'a pass' if args.all else 'the training'}, {C.minutes(start)} for this one. In games it hasn't seen: "
               f"loss {loss:.4f}, its likeliest move is the person's {same:.1%} of the time. On the way to a kick-off ball the loss is {kick_offs:.2f}. "
-              f"That one may rise, because it learns other kick-offs than these.", flush=True)
+              f"That one may rise, because it learns other kick-offs than these." + (f" {held[-1]:.1f} GB of the graphics card are taken." if fast else ""), flush=True)
         if args.nexto:
             _, (loss, same, _) = foresight(paths[n], itertools.islice(unseen(0), 64))
             print(f"  On Nexto's play in matches that it hasn't seen: loss {loss:.4f}, its likeliest move is Nexto's {same:.1%} of the time.", flush=True)
         if args.ffn == "split":
             print("  " + own_parts(paths[n], itertools.islice(check(0), 8)), flush=True)
-        if n and (not args.all or n % PIECES):
-            paths[n - 1].unlink()
+        tidy(paths[:n], args.all)
+
+
+def tidy(paths, all_shards):
+    """Removes the checkpoints before the newest one, apart from the last of each pass of --all."""
+    for n, path in enumerate(paths, 1):
+        if not all_shards or n % PIECES:
+            try:
+                path.unlink(missing_ok=True)
+            except PermissionError:  # Windows, while keep.py sends it or another window reads it. It goes after the next part
+                pass
 
 
 def fetch(paths):

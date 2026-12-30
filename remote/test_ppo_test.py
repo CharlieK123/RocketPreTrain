@@ -72,7 +72,7 @@ class Job(unittest.TestCase):
             home = Path(tmp)
             small_best_bot(home / "start.pt", some_rows())
             command = [sys.executable, "-u", str(HERE / "ppo_test.py"), "--start", str(home / "start.pt"), "--device", "cpu", "--minutes", "0.2", "--turn", "0.05", "--check", "0.1",
-                       "--matches", "16", "--length", "24", "--size", "256", "--games", "8", "--steps", "40", "--critic-first", "2"]
+                       "--matches", "16", "--length", "24", "--size", "256", "--games", "8", "--steps", "40", "--critic-first", "2", "--prepare", "1"]
             env = {**os.environ, "PYTHONUTF8": "1"}
             run = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)
             lines = []
@@ -86,13 +86,13 @@ class Job(unittest.TestCase):
             self.assertTrue(any("after 0.1 minutes" in line for line in lines), "".join(lines))
             folder = home / "ppo-test-0"
             (folder / "matches.json").unlink(missing_ok=True)
-            done = {name: torch.load(folder / f"{name}.pt", weights_only=True)["ppo"]["done"] for name in ("normal", "latents")}
+            done = {name: torch.load(folder / f"{name}.pt", weights_only=True)["ppo"]["done"] for name in ("normal", "critic", "latents")}
             self.assertGreater(min(done.values()), 0)
             out = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env=env)
             self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
             now = json.loads((folder / "matches.json").read_text())
             self.assertEqual(sorted((v["minute"], *v["names"]) for v in now.values()),
-                             sorted((m, a, b) for m in (.1, .2) for a, b in (("normal", "best bot"), ("latents", "best bot"), ("latents", "normal"))))
+                             sorted((m, a, b) for m in (.1, .2) for a, b in (("normal", "best bot"), ("critic", "best bot"), ("latents", "best bot"), ("critic", "normal"), ("latents", "normal"), ("latents", "critic"))))
             for name in done:
                 state = torch.load(folder / f"{name}.pt", weights_only=True)
                 self.assertGreater(state["ppo"]["done"], done[name])
@@ -110,7 +110,7 @@ class Job(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
             self.assertEqual(json.loads((folder / "matches.json").read_text()), now)
             self.assertEqual({path: path.read_bytes() for path in home.glob("checkpoint_*")}, bots)
-            self.assertEqual(len(bots), 2)
+            self.assertEqual(len(bots), 3)
             again = subprocess.run([*command, "--length", "32"], capture_output=True, text=True, encoding="utf-8", env=env)
             self.assertIn("begun with other settings", again.stdout + again.stderr)
 

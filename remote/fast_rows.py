@@ -491,13 +491,14 @@ class Tools:
         return touch
 
 
-def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
+def best_plays(raw, replays, labels, tools, room, value_of, as_before=False, every=False):
     """The best quarter of a shard's plays, by the names of every_play.py's files, and how many plays the shard has.
 
     raw [n, 70] and labels as stored, replays from the shard's metadata. room: [2n, 98] FP16, where the inputs of all
     plays are put. value_of(count): who is likely to score next, for that many rows of it. Jumps and flips are pressed
     where the car's body shows them (on_time.py), the places of cars and ball don't jump (smooth_rows.py), and flips at the
     ball also come as extra rows from their exact moment (flips.py). as_before: rows as more_shards.keep_plays makes them.
+    every: all plays instead, in time order and without extra rows, by the names that foresee_ppo.Games reads. Their inputs are room[order].
     """
     usable_rows = labels["valid"] & L.countdown_mask(raw)
     ids = np.where(labels["valid"][:, None], labels["top1"], 65535).astype(np.uint16)
@@ -546,11 +547,15 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
     row, view, tank, touch = (np.concatenate(v) for v in zip(*known))
     value = value_of(count)
     gain = gains(value, stretches(row)[0])
-    # The order in which bc_loader.build_bc_loader would have written them.
-    order = np.argsort(view, kind="stable")
-    np.random.default_rng([67, 0]).shuffle(order)
+    if every:
+        game = np.searchsorted([r["start"] for r in replays], row, "right") - 1
+        order = np.lexsort((row, view, game))
+    else:  # the order in which bc_loader.build_bc_loader would have written them
+        order = np.argsort(view, kind="stable")
+        np.random.default_rng([67, 0]).shuffle(order)
     good = how_good(value[order], gain[order]).astype(np.float16)
-    order, good = order[good > BEST], good[good > BEST]
+    if not every:
+        order, good = order[good > BEST], good[good > BEST]
     row, view = row[order], view[order]
 
     def label(row, view, force):
@@ -561,6 +566,10 @@ def best_plays(raw, replays, labels, tools, room, value_of, as_before=False):
                                          labels["topk_probs"][source, view].astype(np.float32), force[source if as_before else row, view], tools.mapping)
         return moves[:, :TOP].astype(np.int16), odds[:, :TOP].astype(np.float16)
 
+    if every:
+        some = [slice(a, a + 250_000) for a in range(0, len(row), 250_000)]  # all at once needs 2 GB more
+        moves, odds = (np.concatenate(v) for v in zip(*(label(row[s], view[s], force) for s in some)))
+        return {"order": order, "moves": moves, "odds": odds, "game": game[order].astype(np.int32), "player": view, "row": row.astype(np.int32), "good": good}, count
     kept = {"inputs": room[order], "plans": np.stack([tank, touch], 1)[order].astype(np.int8), "how_good": good, "row": row.astype(np.int32),
             "perspective": view}
     if not as_before:

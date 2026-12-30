@@ -53,12 +53,24 @@ class Games:
     left [n]: how many rows still follow in the same stretch, up to FARTHEST. other [n]: the other player's row of that moment."""
 
     def __init__(self, folders, device, kicks=None, best=.5, far="far"):
+        def parts(name):
+            return [np.load(folder / f"{name}.npy", mmap_mode="c") for folder in folders]
+
         def read(name):
-            parts = [np.load(folder / f"{name}.npy", mmap_mode="r") for folder in folders]
-            return parts[0] if len(parts) == 1 else np.concatenate(parts)
+            return np.concatenate(parts(name))
+
+        def on_device(name):
+            """Folder by folder, so that the rows aren't in the computer's memory as well."""
+            files = [torch.from_numpy(np.asarray(part)) for part in parts(name)]
+            if len(files) == 1:
+                return files[0].to(device)
+            out, a = torch.empty(sum(map(len, files)), *files[0].shape[1:], dtype=files[0].dtype, device=device), 0
+            for part in files:
+                out[a:a + len(part)], a = part, a + len(part)
+            return out
 
         device = torch.device(device)
-        self.inputs, self.moves, self.odds = (torch.from_numpy(np.asarray(read(name))).to(device) for name in ("inputs", "moves", "odds"))
+        self.inputs, self.moves, self.odds = map(on_device, ("inputs", "moves", "odds"))
         row, player, number = np.array(read("row"), np.int64), np.array(read("player"), np.int64), [np.load(f / "game.npy").astype(np.int64) for f in folders]
         game = np.concatenate([g + 10_000_000 * i for i, g in enumerate(number)])
         n, hit = len(row), np.array(self.inputs[:, KEPT.index(HIT)].cpu()) > .5
@@ -152,7 +164,7 @@ def new_agent(games, seed, **about):
 
 
 def people_loss(agent, games, batches=30, size=2048):
-    total = 0
+    total, size = 0, min(size, games.rows)
     with torch.no_grad(), half(games.device):
         for rows in itertools.islice(games.orders(size, 1), min(batches, games.rows // size)):
             x, ids, odds, _ = games.batch(rows, turn=False)
@@ -310,11 +322,12 @@ class Practice:
     bot should move in a round (KL). The learning rate then follows that, from lr on. warm: the first rounds also teach the predictor.
     phase: PPO doesn't foresee, instead every so many rounds have one pass of their own for it, which holds the moves where they are
     (Phasic Policy Gradient, arXiv 2009.04416). hold: what moving away in that pass costs (KL).
+    prepare: with phase, how many of the first rounds are only such passes, four over each round's rows, with the moves held at the start bot's.
     A bot with an eye (model/foresee.py) teaches its critic and predictor in a network of their own, with steps of their own (critic_lr)."""
 
     def __init__(self, agent, seed=0, matches=256, length=96, lr=2e-4, epochs=2, size=4096, clip=.2, entropy=.003, gamma=.995, lam=.95, tether=.03,
                  weight=0., rival=0., critic=.5, critic_first=10, rewards=None, workers=1, device="cpu", total=5_000_000,
-                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1., critic_lr=4e-4):
+                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1., prepare=0, critic_lr=4e-4):
         self.agent, self.device, self.rng = agent.to(device), torch.device(device), torch.Generator(device).manual_seed(seed + 77)
         self.start = cloning.deepcopy(self.agent).eval().requires_grad_(False)
         self.matches, self.length, self.lr, self.epochs, self.size, self.clip = matches, length, lr, epochs, size, clip
@@ -326,7 +339,7 @@ class Practice:
         about = dict(longest=450, idle=225)
         self.sim = simulator(matches, seed * 131 + 17, load_action_table(), **about) if simulator else Matches(matches, seed * 131 + 17, load_action_table(), weights=rewards, workers=workers, **about)
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
-        self.target, self.warm, self.rate, self.phase, self.hold = target, warm, lr, phase, hold
+        self.target, self.warm, self.rate, self.phase, self.hold, self.prepare = target, warm, lr, phase, hold, prepare
         self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival or name.startswith("far."))]
         apart = {id(p) for part in (agent.eye, agent.critic, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
         # The policy's weights, and those of a critic with an eye. Each is clipped for itself.
@@ -441,7 +454,8 @@ class Practice:
         for i, group in enumerate(self.optim.param_groups):
             group["lr"] = self.critic_lr if first or i else rate
         self.agent.train()
-        for epoch in range(self.epochs if not first else 4):
+        prepare = first and self.phase and self.round >= self.critic_first - self.prepare
+        for epoch in range(0 if prepare else self.epochs if not first else 4):
             if self.target and epoch and not first and float(sums[4]) / count > 3 * self.target:
                 break  # far enough for one round
             for r in torch.randperm(n, device=self.device).split(self.size):
@@ -484,8 +498,11 @@ class Practice:
                 self.optim.step()
                 count += 1
         drift = 0.
-        if self.phase and not first and (self.round - self.critic_first + 1) % self.phase == 0:
-            drift, sums[2] = self.foresee(everything, goal, done, move, rate, count)
+        if prepare:
+            drift, sums[2], sums[0] = self.foresee(everything, goal, done, move, 4e-4, passes=4, old=old)
+        elif self.phase and not first and (self.round - self.critic_first + 1) % self.phase == 0:
+            drift, sums[2], _ = self.foresee(everything, goal, done, move, rate)
+            sums[2] *= count
         self.wait()
         self.spent["learn"] += time.perf_counter() - played
         self.round += 1
@@ -500,19 +517,19 @@ class Practice:
             raise FloatingPointError(f"PPO went wrong: {out}")
         return out
 
-    def foresee(self, everything, goal, done, move, rate, count):
-        """One pass over the round's rows that teaches to foresee and the critic, and holds the moves. Returns how far they moved all the same, and
-        the error of the foreseen moments times count."""
+    def foresee(self, everything, goal, done, move, rate, passes=1, old=None):
+        """Passes over the round's rows that teach to foresee and the critic, and hold the moves at old, or where they are now. Returns the means of
+        how far they are from that, the error of the foreseen moments and the critic's."""
         latents = self.weight and self.agent.ahead.kind == "latents"
         with torch.no_grad(), half(self.device):
             before = [(z.to(torch.bfloat16) if latents else None, (self.agent.moves(z).float() / HEAT).log_softmax(1).half()) for z in map(self.agent.tokens, everything.split(8192))]
-        tokens, old = torch.cat([z for z, _ in before]) if latents else None, torch.cat([odds for _, odds in before])
+        tokens, old = torch.cat([z for z, _ in before]) if latents else None, old if old is not None else torch.cat([odds for _, odds in before])
         if self.weight:
             k, at, pressed, there = self.later(done, move.unflatten(0, done.shape))
         for group in self.apart.param_groups:
             group["lr"] = rate
-        sums, steps = torch.zeros(2, device=self.device), 0
-        for r in torch.randperm(len(move), device=self.device).split(self.size):
+        sums, steps = torch.zeros(3, device=self.device), 0
+        for r in (r for _ in range(passes) for r in torch.randperm(len(move), device=self.device).split(self.size)):
             if len(r) < self.size // 2:
                 continue
             with half(self.device):
@@ -520,8 +537,9 @@ class Practice:
                 worth, odds = self.agent.worth(z), self.agent.moves(z)
             was = old[r].float()
             drift = (was.exp() * (was - (odds.float() / HEAT).log_softmax(1))).sum(1).mean()
-            loss = self.critic * F.mse_loss(worth.float(), goal[r]) + self.hold * drift
-            sums[0] += drift.detach()
+            missed = F.mse_loss(worth.float(), goal[r])
+            loss = self.critic * missed + self.hold * drift
+            sums[0], sums[2] = sums[0] + drift.detach(), sums[2] + missed.detach()
             if self.weight:
                 with half(self.device):
                     what = self.agent.ahead.target(tokens[at[r]] if latents else None, self.agent.scaled(everything[at[r]]))
@@ -532,7 +550,7 @@ class Practice:
             torch.nn.utils.clip_grad_norm_(self.weights, .5)
             self.apart.step()
             steps += 1
-        return float(sums[0]) / steps, sums[1] * count / steps
+        return float(sums[0]) / steps, sums[1] / steps, sums[2] / steps
 
     def state(self, start=True):
         """What go_on needs. start: also the bot that it's held near, if that isn't known otherwise."""

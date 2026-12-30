@@ -283,6 +283,20 @@ class Foreseeing(unittest.TestCase):
         again.go_on(first.state())
         self.assertEqual(rounds(again, 2), [True, False])
 
+    def test_prepared_before_ppo(self):
+        """The first rounds that prepare teach the whole network, at moves that stay the start bot's, and the next ones are plain PPO."""
+        agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
+        practice = self.P.Practice(agent, matches=8, length=32, size=128, weight=1., critic_first=5, phase=10 ** 6, prepare=4, hold=10.)
+        before = {k: v.clone() for k, v in agent.state_dict().items()}
+        log = [practice.learn() for _ in range(5)]
+        self.assertEqual([r["drift"] > 0 for r in log], [False] + [True] * 4)
+        self.assertLess(log[-1]["ahead"], log[1]["ahead"])
+        self.assertEqual(log[-1]["decisions"], 0)
+        self.assertFalse(torch.equal(before["net.encoder.ball_encoder.fc1.weight"], agent.state_dict()["net.encoder.ball_encoder.fc1.weight"]))
+        self.assertLess(log[-1]["drift"], .05)
+        after = practice.learn()
+        self.assertEqual((after["decisions"], after["ahead"], after["drift"]), (8 * 2 * 32, 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

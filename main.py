@@ -9,12 +9,13 @@ from model.train import Optimise
 
 
 class Model(nn.Module):
-    def __init__(self, action_space=279, sight=False, fine=False, width=256, ffn="shared", blocks=8):
+    def __init__(self, action_space=279, sight=False, fine=False, width=256, ffn="shared", blocks=8, attention="shared"):
         """sight: also sees where the ball is going, and the moment from the field (model/sight.py). Call scale_to before training.
         fine: with sight, also both cars and the ball magnified.
         width: numbers per token. A head of attention always has 64 of them, so a wider network has more heads.
         ffn: whether the entities share their feed-forward networks (ffn_of in model/modules.py). first3: both cars and the ball
-        have one together in the first 3 blocks, and each its own in the others."""
+        have one together in the first 3 blocks, and each its own in the others.
+        attention: own gives each entity queries, keys, values and an output of its own."""
         super().__init__()
 
         self.encoder = EntityEncoder(
@@ -33,7 +34,8 @@ class Model(nn.Module):
             policy_hidden=2 * width,
             action_space=action_space,
             drop=0.0,
-            ffn=ffn
+            ffn=ffn,
+            attention=attention
         )
 
     def scale_to(self, rows):

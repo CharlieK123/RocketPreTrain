@@ -22,6 +22,28 @@ from test_watch import FAKE
 NEW, NEXTO, BEFORE = "all improvements 0M rows", "Nexto bot 15M rows", "no spin on time 39M rows"
 COOL, FLICKS = " network alone at temperature 0.5", " lively with flicks and recorded kick-offs"
 BOTH = " network alone with both views at temperature 0.5"
+NO_COMPILER = """
+import sys
+sys.path.insert(0, %r)
+import torch
+import all_improvements as A
+
+def broken(*_, **__):
+    raise RuntimeError("no compiler here")
+
+A.compiled, torch.compile = lambda args: "reduce-overhead", broken
+A.main()
+""" % str(REPO / "remote")
+GROWS = """
+import itertools, sys
+sys.path.insert(0, %r)
+import torch
+import all_improvements as A
+
+taken = itertools.count(20, 4)
+A.compiled, A.in_use, torch.compile = lambda args: "default", lambda: next(taken) / 10, lambda model, **_: model
+A.main()
+""" % str(REPO / "remote")
 
 
 class TestLessons(unittest.TestCase):
@@ -80,6 +102,28 @@ class TestLessons(unittest.TestCase):
         # An epoch that is longer than a pass goes on with the next one.
         self.assertEqual(len(list(A.lessons(Pass(), 9 * size)(0))), 9 * size)
 
+    def test_tidy(self):
+        """Every part removes those before it, but the last of a pass. One that is open elsewhere, which Windows refuses, goes with the next."""
+        import all_improvements as A
+
+        def left(*, open_until, all_shards):
+            with tempfile.TemporaryDirectory() as tmp:
+                paths, unlink, parts = [Path(tmp) / f"bot_{n}.pt" for n in range(1, 7)], Path.unlink, []
+
+                def refuse(path, **how):
+                    if path == paths[1] and len(parts) < open_until:
+                        raise PermissionError(13, "used by another process")
+                    unlink(path, **how)
+                for n, path in enumerate(paths):
+                    path.touch()
+                    with mock.patch.object(Path, "unlink", refuse):
+                        A.tidy(paths[:n], all_shards)
+                    parts.append([int(p.stem[4:]) for p in sorted(Path(tmp).iterdir())])
+                return parts
+        self.assertEqual(left(open_until=0, all_shards=True), [[1], [2], [3], [4], [4, 5], [4, 6]])
+        self.assertEqual(left(open_until=4, all_shards=True), [[1], [2], [2, 3], [2, 4], [4, 5], [4, 6]])
+        self.assertEqual(left(open_until=3, all_shards=False), [[1], [2], [2, 3], [4], [5], [6]])
+
     def test_fetch(self):
         """The furthest checkpoint in the Downloads folder is taken, unless this PC is as far."""
         import all_improvements as A
@@ -99,6 +143,20 @@ class TestLessons(unittest.TestCase):
                 (there / paths[n].name).write_text(f"there {n}")
             A.fetch(paths)
             self.assertEqual(sorted(p.read_text() for p in here.iterdir()), ["here 1", "here 3", "there 6"])
+
+    def test_compiled(self):
+        """The network is only compiled where that can work, and nothing that goes wrong with it stops a training."""
+        from argparse import Namespace
+        import all_improvements as A
+        with mock.patch.object(A, "bring_triton", return_value="") as bring:
+            self.assertEqual(A.compiled(Namespace(device="cuda", ffn="own")), "reduce-overhead")
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="split")))
+            self.assertFalse(A.compiled(Namespace(device="cpu", ffn="own")))
+            self.assertEqual(bring.call_count, 1)
+            bring.return_value = "no triton is known to go with PyTorch 9"
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="own")))
+            bring.side_effect = OSError("no network")
+            self.assertFalse(A.compiled(Namespace(device="cuda", ffn="own")))
 
     def test_nexto(self):
         """A quarter of every batch is Nexto's play: what it saw, the same move by its number in our table, and learned kick-offs too."""
@@ -387,7 +445,11 @@ class TestAllImprovements(unittest.TestCase):
 
             self.assertIn("rows that the Nexto bot learned from are missing", pc.run("--nexto", code=1))
             collect_nexto(pc.root / "data", 300)
+            usual, pc.command = pc.command, [sys.executable, "-c", GROWS, *pc.command[2:]]
             out = pc.run("--nexto")  # a change on trial leaves the bot without it alone, and meets it
+            pc.command = usual
+            self.assertIn("after each of three: 2.0, 2.4, 2.8 GB", out)
+            self.assertIn("quarters of the training", out.split("stay in the graphics card's memory, 3.2 GB by now")[1])  # it goes on after the first of them
             self.assertRegex(out, r"600 rows of Nexto's own play, 512 in every batch of 2,048. It sees each about 6\.8 times")
             self.assertRegex(out, r"On Nexto's play in matches that it hasn't seen: loss \d\.\d+")
             self.assertIn("4 of 4 quarters", out)
@@ -404,7 +466,12 @@ class TestAllImprovements(unittest.TestCase):
 
             plain_labels(pc.root / "data")
             self.assertIn("--plain is for --nexto", pc.run("--plain", code=2))
+            usual, pc.command = pc.command, [sys.executable, "-c", NO_COMPILER, *pc.command[2:]]
             out = pc.run("--nexto", "--plain", "--no-viewer")  # its labels say that 12 moves are as likely: nobody foresees more
+            pc.command = usual
+            self.assertIn("no compiler here", out)
+            self.assertIn("goes on without that and takes longer", out)
+            self.assertNotIn("AdamW", out)
             self.assertGreater(float(re.findall(r"On Nexto's play in matches that it hasn't seen: loss (\d+\.\d+)", out)[-1]), 2.4)
             self.assertEqual(pc.trained(), ["2-mean_4.pt", "with-Nexto-plain_2-mean_4.pt", "with-Nexto_2-mean_4.pt"])
             after = pc.files()

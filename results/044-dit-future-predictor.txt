@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 6491
+seconds: 7098
 
 
 === Checks before anything is written
@@ -166,3 +166,18 @@ Those 9 of 108 parts were done before.
   normal BC, training 1, 128x4: 17,500 steps, loss on unseen games 2.8966, 15.0 minutes
       [64 of 108 parts, about 86 minutes left]
       still running: copy dit 1 128x4, ppo latents-0-128x4 ppo, ppo normal-0-128x4 ppo
+  PPO after BC with La-JEPA, training 1, 128x4: 4.03M decisions, 7.1 minutes, critic explains 85% (after its first 5 rounds 83%), KL from the start 0.28
+      [65 of 108 parts, about 84 minutes left]
+      still running: copy dit 1 128x4, ppo normal-0-128x4 ppo, match dit-0-128x4+ppo latents-0-128x4+ppo 256
+  BC with diffusion La-JEPA (DiT), training 2, 128x4: 10,367 steps, loss on unseen games 2.8796, 15.7 minutes
+      [66 of 108 parts, about 79 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 128x4, training 1: 74-24-158, -1.57 goals a game (standard error 0.22), 185 seconds
+      [67 of 108 parts, about 78 minutes left]
+  PPO after normal BC, training 1, 128x4: 4.03M decisions, 6.6 minutes, critic explains 82% (after its first 5 rounds 74%), KL from the start 0.31
+      [68 of 108 parts, about 75 minutes left]
+      still running: ppo dit-1-128x4 ppo, copy plain 1 128x4, match dit-0-128x4+ppo normal-0-128x4+ppo 256
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 128x4, training 1: 100-25-131, -0.56 goals a game (standard error 0.22), 185 seconds
+      [69 of 108 parts, about 75 minutes left]
+      still running: ppo dit-1-128x4 ppo, copy plain 1 128x4, copy latents 1 128x4
+  PPO after BC with diffusion La-JEPA (DiT), training 2, 128x4: 4.03M decisions, 6.8 minutes, critic explains 86% (after its first 5 rounds 77%), KL from the start 0.27
+      [70 of 108 parts, about 73 minutes left]

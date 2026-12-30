@@ -43,7 +43,8 @@ class Look(unittest.TestCase):
         with torch.no_grad():
             self.ffn.down[1].bias -= 1
         base, _, rises = look(self.model, self.batches)
-        self.assertEqual((rises[1, 0, 1], rises[1, 1, 0]), (0, 0))
+        for swap in (1, 0, 1), (1, 1, 0):
+            self.assertAlmostEqual(rises[swap], 0, delta=1e-5)  # but for rounding
         self.assertNotEqual(rises[0, 0, 1], 0)
         self.assertNotEqual(rises["all", 0, 1], 0)
 

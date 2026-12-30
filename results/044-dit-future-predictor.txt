@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 5133
+seconds: 5856
 
 
 === Checks before anything is written
@@ -145,3 +145,15 @@ Those 9 of 108 parts were done before.
       [57 of 108 parts, about 100 minutes left]
   BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 1 against 3: 156-26-74, +1.53 goals a game (standard error 0.21), 153 seconds
       [58 of 108 parts, about 100 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 2 against 3: 161-24-71, +1.53 goals a game (standard error 0.22), 158 seconds
+      [59 of 108 parts, about 99 minutes left]
+      still running: ppo dit-0-128x4 ppo, ppo plain-0-128x4 ppo, copy latents 0 128x4
+      still running: ppo dit-0-128x4 ppo, ppo plain-0-128x4 ppo, copy latents 0 128x4
+  PPO after BC with diffusion La-JEPA (DiT), training 1, 128x4: 4.03M decisions, 6.5 minutes, critic explains 86% (after its first 5 rounds 79%), KL from the start 0.26
+      [60 of 108 parts, about 98 minutes left]
+  PPO after BC with the same DiT without diffusion, training 1, 128x4: 4.03M decisions, 6.8 minutes, critic explains 84% (after its first 5 rounds 78%), KL from the start 0.27
+      [61 of 108 parts, about 96 minutes left]
+      still running: copy latents 0 128x4, copy normal 0 128x4, match dit-0-128x4+ppo plain-0-128x4+ppo 256
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 1: 80-28-148, -1.07 goals a game (standard error 0.22), 182 seconds
+      [62 of 108 parts, about 95 minutes left]
+      still running: copy latents 0 128x4, copy normal 0 128x4, copy dit 1 128x4

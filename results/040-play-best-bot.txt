@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: failed
+exit code: 1
 code: 64fe80e07ef629e834382dd3bb08a54b2766b198
-seconds: 831
+seconds: 835
 
 
 === Getting ready
@@ -34,3 +34,16 @@ Its car in the air, a move later, against the simulator: half of the time within
 Its moves reach the car 0 ticks late. Judged by 880 moves that differ clearly from the one before: with a delay of 0 to 6 ticks the simulator is off by 0.414, 0.584, 0.822, 1.036, 1.193, 1.310, 1.393. A delay of 1 fits worse by 0.170 (standard error 0.018).
 
 Press Enter to play again, or type q and press Enter to finish: Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-64fe80e07ef6\remote\rocket_league.py", line 529, in <module>
+    main()
+  File "~\RocketPreTrain\.claude-runner\code-64fe80e07ef6\remote\rocket_league.py", line 524, in main
+    manager.shut_down()
+  File "~\RocketPreTrain\.claude-runner\rlbot-2-0-0b58\rlbot\managers\match.py", line 272, in shut_down
+    self.rlbot_interface.stop_match(shutdown_server=True)
+  File "~\RocketPreTrain\.claude-runner\rlbot-2-0-0b58\rlbot\interface.py", line 136, in stop_match
+    self.send_msg(flat.StopCommand(shutdown_server))
+  File "~\RocketPreTrain\.claude-runner\rlbot-2-0-0b58\rlbot\interface.py", line 133, in send_msg
+    self.send_bytes(flat.InterfacePacket(msg).pack())
+  File "~\RocketPreTrain\.claude-runner\rlbot-2-0-0b58\rlbot\interface.py", line 112, in send_bytes
+    self.socket.sendall(message)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine

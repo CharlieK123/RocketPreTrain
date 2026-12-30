@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 1943
+seconds: 2579
 
 
 === Checks before anything is written
@@ -64,3 +64,20 @@ Those 9 of 108 parts were done before.
   BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 2 against 1: 105-30-121, -0.35 goals a game (standard error 0.21), 161 seconds
       [23 of 108 parts, about 167 minutes left]
       still running: copy latents 1 64x2, ppo plain-1-64x2 ppo, match dit-1-64x2+ppo latents-0-64x2+ppo 256
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 64x2, training 2 against 1: 84-36-136, -0.83 goals a game (standard error 0.22), 157 seconds
+      [24 of 108 parts, about 168 minutes left]
+      still running: copy latents 1 64x2, ppo plain-1-64x2 ppo, match dit-1-64x2+ppo normal-0-64x2+ppo 256
+  PPO after BC with the same DiT without diffusion, training 2, 64x2: 4.03M decisions, 4.5 minutes, critic explains 82% (after its first 5 rounds 77%), KL from the start 0.29
+      [25 of 108 parts, about 168 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 2 against 1: 118-22-116, +0.20 goals a game (standard error 0.21), 157 seconds
+      [26 of 108 parts, about 168 minutes left]
+  BC with La-JEPA, training 2, 64x2: 10,727 steps, loss on unseen games 2.9062, 11.0 minutes
+      [27 of 108 parts, about 155 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 2: 81-33-142, -1.11 goals a game (standard error 0.22), 153 seconds
+      [28 of 108 parts, about 155 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 1 against 2: 108-32-116, -0.15 goals a game (standard error 0.21), 155 seconds
+      [29 of 108 parts, about 154 minutes left]
+      still running: ppo latents-1-64x2 ppo, copy normal 1 64x2, copy dit 2 64x2
+  PPO after BC with La-JEPA, training 2, 64x2: 4.03M decisions, 4.5 minutes, critic explains 83% (after its first 5 rounds 79%), KL from the start 0.28
+      [30 of 108 parts, about 153 minutes left]
+      still running: copy normal 1 64x2, copy dit 2 64x2, match dit-1-64x2+ppo latents-1-64x2+ppo 256

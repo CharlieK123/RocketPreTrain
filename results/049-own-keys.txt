@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 044352813e1dbfd1e078a3a1cc8fdf979982a662
-seconds: 1847
+seconds: 2713
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -342,3 +342,23 @@ Epoch 2 | Step 1,000 | Loss: 3.2680 | Acc: 26.99% | 34,409 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_2.pt
 BF16: True | Compiled: False | Muon
 Epoch 3 | Step 1,000 | Loss: 3.1423 | Acc: 29.52% | 34,404 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0381 | Acc: 31.81% | 34,402 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9701 | Acc: 33.21% | 34,771 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9112 | Acc: 34.52% | 34,328 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8784 | Acc: 35.30% | 34,380 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8599 | Acc: 35.63% | 34,679 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_2-and-4-with-own-keys_1-mean_8.pt
+
+=== Matches
+
+2 and 4 with own keys 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 100, drew 40, lost 116

@@ -28,8 +28,8 @@ plays in the same order and the same recipe. Each learns half as long as those a
 plays the kind of the best bot, and if the second is close, both learn once more from other weights and play each other. At the end the
 best of the faster ones learns for as many minutes as the EiT took. What comes out is one ranking: goals, learning speed, playing speed.
 --card with the name of a network asks something else: is it as good if it learns on kernels of our own (model/card.py)? It learns once more on
-them in bfloat16 and once in float16, from the same weights and the same plays, and both play the one that has learned as usual. Only the
-learned kick-offs that stand in for people's, about 8% of the rows, are drawn anew for each training.
+them in float16, the fastest way, and then once in bfloat16, from the same weights and the same plays, and both play the one that has learned as
+usual. Only the learned kick-offs that stand in for people's, about 8% of the rows, are drawn anew for each training.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
@@ -68,7 +68,7 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The mos
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
             "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4}}
-ON_OUR_KERNELS = {" on our kernels": "bfloat16", " on our kernels in float16": "float16"}
+ON_OUR_KERNELS = {" on our kernels in float16": "float16", " on our kernels": "bfloat16"}
 DEEPER = {"2 and 5": {"fitted": (5, 5), "decoder": 5}, "2 and 7": {"fitted": (5, 5), "decoder": 7}}  # faster.py measures them, they learn only with --deeper
 WHAT = """All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
 "separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.

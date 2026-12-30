@@ -342,7 +342,7 @@ class OnOurKernels(unittest.TestCase):
             out = pc.run("--card", "1-and-3-with-own-keys")
             kinds = [f"1 and 3 with own keys{name}" for name in ("", *ON_OUR_KERNELS)]
             self.assertEqual(re.findall(r"=== Training: (.*?), round 1", out), kinds)
-            for part, kernels in zip(out.split("=== Training: ")[1:], ("False", "{'half': torch.bfloat16}", "{'half': torch.float16}")):
+            for part, kernels in zip(out.split("=== Training: ")[1:], ("False", "{'half': torch.float16}", "{'half': torch.bfloat16}")):
                 self.assertEqual(set(re.findall(r"Kernels: (.*) [|] Start", part)), {kernels})
             self.assertEqual(len(set(re.findall(r"Start: (.*)", out))), 1)  # all from the same weights
             files = [pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_1-mean_8.pt" for kind in kinds]

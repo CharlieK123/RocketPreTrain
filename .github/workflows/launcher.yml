@@ -144,11 +144,23 @@ jobs:
       - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
         shell: bash
-      - run: python remote/test_ffn_test.py
+      - run: python remote/test_ffn_test.py Networks Job
       - if: "!cancelled()"
         run: python remote/test_top_moves.py
       - if: "!cancelled()"
         run: python remote/test_ffns_alike.py
+  best:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
+      - run: git clone -q --depth 1 https://github.com/CharlieK123/RocketBC "$HOME/rocket_league_BC/RocketBC"
+        shell: bash
+      - run: python remote/test_ffn_test.py Decoders
   faster:
     runs-on: windows-latest
     timeout-minutes: 60

@@ -8,6 +8,9 @@ and plain geometry. Rows, labels and prepared shards stay as they are.
 Close to the ball a few units decide, and in a row, where places are divided by 5,120, those hardly show. So on request
 (fine) both cars and the ball also bring their places and speeds magnified, another 111 numbers.
 
+Each of the five tokens gets its share of these numbers. Sight.for_tokens says who gets what in the networks that know what each
+token is (model/entity.py).
+
 None of it says what to do. That is still learned from people only.
 """
 import functools
@@ -28,6 +31,8 @@ GRAVITY = 650.
 BOUNCE = .6  # of its speed that it keeps
 SIZE = 135
 FINE = 51, 30, 30  # what own car, other car and ball bring once more, magnified
+PATH = 5 * 3 * len(TIMES), 2 * len(TIMES)  # the first of the 135 are on the ball's path: five kinds of place for each time, and two distances
+PADS = 34
 
 
 @functools.lru_cache(None)
@@ -145,6 +150,20 @@ def closer(x):
                       magnified(other), direction(other[:, :3]), magnified(ball), direction(ball[:, :3])], 1)
 
 
+def look_at(pads):
+    """What it takes to steer to each pad, from the 170 numbers of a row that tell of all of them: 15 for each [n, 510]."""
+    pads = pads.reshape(len(pads), PADS, -1)
+    place = pads[..., 2:]
+    far = place.norm(dim=-1, keepdim=True)
+    return torch.cat([pads, torch.tanh(4 * place), torch.tanh(16 * place), place / far.clamp_min(1e-4), torch.log(far + .01)], -1).flatten(1)
+
+
+def sizes_for(path="cars"):
+    """How many numbers Sight.for_tokens gives to own car, other car, ball, game and pads."""
+    own, other, ball = {"cars": (sum(PATH) - len(TIMES), len(TIMES), 0), "ball": (0, 0, sum(PATH)), "tokens": (0, 0, 0)}[path]
+    return 26 + FINE[0] + own, 22 + FINE[1] + other, 9 + FINE[2] + ball, 7 + SIZE - sum(PATH), 15 * PADS
+
+
 class Sight(nn.Module):
     """The row and the numbers above, each with mean 0 and spread 1 over the training rows [n, 369], or [n, 480] with fine.
 
@@ -173,3 +192,19 @@ class Sight(nn.Module):
     def forward(self, rows):
         with torch.autocast(rows.device.type, enabled=False):  # half precision is too coarse for places
             return (self.seen(rows.float()) - self.mu) / self.sd
+
+    def for_tokens(self, rows, path="cars"):
+        """What each of the five tokens gets to see, with fine: own car, other car, ball, game and pads. And the 85 numbers on the ball's path,
+        if nobody gets them.
+
+        path: who gets those. "cars": each car by how much it would miss the ball, the own one also from which side. Or "ball". With "tokens"
+        nobody does. The pads bring 15 numbers for each pad (look_at)."""
+        own, other, ball, game, _, places, distances, moment, *closer = self(rows).split((26, 22, 9, 7, 170, *PATH, SIZE - sum(PATH), *FINE), 1)
+        own, other, ball = (torch.cat(pair, 1) for pair in zip((own, other, ball), closer))
+        with torch.no_grad(), torch.autocast(rows.device.type, enabled=False):  # as in forward
+            pads = look_at(rows[:, 64:].float())
+        if path == "cars":
+            own, other = torch.cat((own, places, distances[:, :len(TIMES)]), 1), torch.cat((other, distances[:, len(TIMES):]), 1)
+        elif path == "ball":
+            ball = torch.cat((ball, places, distances), 1)
+        return (own, other, ball, torch.cat((game, moment), 1), pads), (places, distances) if path == "tokens" else None

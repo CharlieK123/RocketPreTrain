@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 044352813e1dbfd1e078a3a1cc8fdf979982a662
-seconds: 607
+seconds: 1227
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -217,3 +217,16 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-ke
 BF16: True | Compiled: False | Muon
 Epoch 5 | Step 1,000 | Loss: 2.9874 | Acc: 32.85% | 48,400 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9298 | Acc: 34.15% | 47,381 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8978 | Acc: 34.91% | 47,594 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8788 | Acc: 35.31% | 48,146 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-with-own-keys_1-mean_8.pt
+
+=== Matches
+
+1 and 3 with own keys 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 85, drew 34, lost 137

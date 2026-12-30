@@ -141,14 +141,14 @@ class TestEntity(unittest.TestCase):
 
     def test_later_moves(self):
         """Labels of the next moves come from the same player's next rows, turn in the mirror with their row, and are learned."""
-        rng, row = np.random.default_rng(0), np.array([5, 3, 4, 4, 6, 9, 10, 11, 5])
-        player, moves = np.array([0, 0, 0, 1, 0, 0, 0, 0, 1], np.uint8), rng.integers(279, size=(9, 12)).astype(np.int16)
-        odds = rng.dirichlet(np.ones(12), 9).astype(np.float16)
+        rng, row = np.random.default_rng(0), np.array([5, 3, 4, 4, 6, 9, 10, 11, 5, 5])
+        player, moves = np.array([0, 0, 0, 1, 0, 0, 0, 0, 1, 0], np.uint8), rng.integers(279, size=(10, 12)).astype(np.int16)
+        odds = rng.dirichlet(np.ones(12), 10).astype(np.float16)
         with tempfile.TemporaryDirectory() as folder:
             for name, values in {"row": row.astype(np.int32), "perspective": player, "moves": moves, "odds": odds}.items():
                 np.save(Path(folder) / f"{name}.npy", values)
             (Path(folder) / "manifest.json").write_text(json.dumps({"replays": [{"start": 0, "length": 10}, {"start": 10, "length": 5}]}))
-            some = np.array([1, 3, 0, 5, 6])  # rows 3, 4 of the other player, 5, 9, which is the last of its game, and 10
+            some = np.array([1, 3, 0, 5, 6])  # rows 3, 4 of the other player, 5, 9, which is the last of its game, and 10. Row 5 is there twice
             ids, chances = following(Path(folder), some, 3)
         wanted = [[2, 0, 4], [8, -1, -1], [4, -1, -1], [-1, -1, -1], [7, -1, -1]]
         for k, places in enumerate(wanted):
@@ -158,7 +158,7 @@ class TestEntity(unittest.TestCase):
                     np.testing.assert_array_equal(ids[k, n], moves[place])
 
         mirror = Mirror(load_action_table(), PAD_XY)
-        ids, chances = torch.from_numpy(moves).long(), torch.from_numpy(odds).float()
+        ids, chances = torch.from_numpy(moves[:9]).long(), torch.from_numpy(odds[:9]).float()
         later = ids[:, None].roll(1, 0), chances[:, None].roll(1, 0)
         torch.manual_seed(1)
         x, *_, (turned, left) = mirror(self.x[:9].split(SIZES, 1), ids, chances, later=later)

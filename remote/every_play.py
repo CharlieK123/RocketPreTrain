@@ -101,12 +101,13 @@ def tell(x, tank, span, good=0, yaw=False, air=True):
 def following(folder, some, count):
     """What the same players did in the next rows after these ones of a shard: moves and odds [n, count, TOP]. No odds where that row isn't kept."""
     row, player, moves, odds = (np.load(folder / f"{name}.npy") for name in ("row", "perspective", "moves", "odds"))
-    game = np.searchsorted([one["start"] for one in json.loads((folder / "manifest.json").read_text())["replays"]], row, "right")
-    key = (game.astype(np.int64) << 32) + 2 * row.astype(np.int64) + player
-    order = np.argsort(key, kind="stable")
-    ordered, wanted = key[order], key[some, None] + 2 * np.arange(1, count + 1)
-    at = np.searchsorted(ordered, wanted).clip(max=len(key) - 1)
-    there, at = ordered[at] == wanted, order[at]
+    place = np.full((int(row.max()) + count + 1, 2), -1, np.int32)  # where the shard's rows are here
+    back = np.arange(len(row) - 1, -1, -1, dtype=np.int32)
+    place[row[back], player[back]] = back  # a row can be there twice, with a flip's exact moment. Then the first one counts
+    games = np.array([one["start"] for one in json.loads((folder / "manifest.json").read_text())["replays"]] + [len(place)])
+    wanted = row[some, None] + np.arange(1, count + 1)
+    at = place[wanted, player[some, None]]
+    there = (at >= 0) & (wanted < games[np.searchsorted(games, row[some], "right")][:, None])
     return [moves[at], odds[at] * there[..., None]]
 
 

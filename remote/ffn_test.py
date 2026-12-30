@@ -208,13 +208,15 @@ def main():
                 goals[kinds[-1]] = played[0]["goals"]  # against the EiT, with --decoders
         if args.decoders:
             if (key := f"longer {turn}") not in known:  # so that it stays the same one when it goes on after a stop
-                best = max((kind for kind in goals if speed[kind] > 1.1 * speed[EIT]), key=goals.get)
-                known[key] = best, round(size * speed[best] / speed[EIT])
+                fast = [kind for kind in goals if speed[kind] > 1.1 * speed[EIT]] or list(goals)
+                best = max(fast, key=goals.get)
+                known[key] = best, round(size * max(1, speed[best] / speed[EIT]))
                 notes.write_text(json.dumps(known, indent=1))
             best, more = known[key]
             kind = f"{best} for longer"
             kinds_of[kind], longer[kind], speed[kind], book.files[f"{kind} {turn}"] = kinds_of[best], more, speed[best], path(kind, turn)
-            C.stage(f"{best} did best of the networks that learn faster than the {EIT}. Now it learns as many minutes as that did, {more / size:.2f} times as many plays")
+            C.stage(f"Of the networks that learn faster than the {EIT}, or of all if none does, {best} did best. Now it learns as many minutes as that did, "
+                    f"{more / size:.2f} times as many plays")
             go(turn, [kind], named([(EIT, kind)], turn))
 
 

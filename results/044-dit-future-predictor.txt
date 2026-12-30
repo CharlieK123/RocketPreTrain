@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 1329
+seconds: 1943
 
 
 === Checks before anything is written
@@ -48,3 +48,19 @@ Those 9 of 108 parts were done before.
   BC with diffusion La-JEPA (DiT), training 2, 64x2: 9,993 steps, loss on unseen games 2.9088, 11.1 minutes
       [17 of 108 parts, about 179 minutes left]
       still running: copy plain 1 64x2, match dit-0-64x2+ppo plain-0-64x2+ppo 256, match dit-0-64x2+ppo latents-0-64x2+ppo 256
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 1: 123-31-102, +0.60 goals a game (standard error 0.20), 151 seconds
+      [18 of 108 parts, about 183 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 64x2, training 1: 83-32-141, -0.84 goals a game (standard error 0.20), 152 seconds
+      [19 of 108 parts, about 180 minutes left]
+      still running: copy plain 1 64x2, match dit-0-64x2+ppo normal-0-64x2+ppo 256, ppo dit-1-64x2 ppo
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 1: 130-40-86, +0.73 goals a game (standard error 0.20), 156 seconds
+      [20 of 108 parts, about 181 minutes left]
+      still running: copy plain 1 64x2, ppo dit-1-64x2 ppo, copy latents 1 64x2
+  PPO after BC with diffusion La-JEPA (DiT), training 2, 64x2: 4.03M decisions, 4.6 minutes, critic explains 82% (after its first 5 rounds 78%), KL from the start 0.26
+      [21 of 108 parts, about 179 minutes left]
+      still running: copy plain 1 64x2, copy latents 1 64x2, match dit-1-64x2+ppo plain-0-64x2+ppo 256
+  BC with the same DiT without diffusion, training 2, 64x2: 9,870 steps, loss on unseen games 2.9123, 10.6 minutes
+      [22 of 108 parts, about 170 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 2 against 1: 105-30-121, -0.35 goals a game (standard error 0.21), 161 seconds
+      [23 of 108 parts, about 167 minutes left]
+      still running: copy latents 1 64x2, ppo plain-1-64x2 ppo, match dit-1-64x2+ppo latents-0-64x2+ppo 256

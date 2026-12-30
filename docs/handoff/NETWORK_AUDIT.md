@@ -38,24 +38,25 @@ One change at a time (lab, 0.48M weights, 64 wide, 2 blocks, 3M decisions of PPO
 <!-- lab -->
 | Predictor | Distance | Noise | Told the presses | Strength after PPO, each training |
 |---|---|---|---|---|
-| simple, 1 block (La-JEPA) | .3 to 1 s | no | yes | -0.89, +0.11, +0.11, +0.21, +0.45 |
+| simple, 1 block (La-JEPA) | .3 to 1 s | no | yes | -0.89, +0.11, +0.10, +0.21, +0.46 |
 | simple | .3 to 1 s | no | no | -0.18, +0.84 |
 | simple | .3 to 10 s | no | no | +0.44, -0.87 |
-| simple, with the noised later tokens | .3 to 10 s | yes | no | not finished |
+| simple, with the noised later tokens | .3 to 10 s | yes | no | -0.75 |
 | DiT's network | .3 to 1 s | no | no | -0.53, -1.09 |
 | DiT's network | .3 to 10 s | no | no | -1.09, -1.53 |
 | DiT | .3 to 1 s | yes | no | -0.83, -1.32 |
 | DiT | .3 to 10 s | yes | no | -1.71, -2.24 |
 | DiT inside the bot's own blocks, close to the paper | .3 to 10 s | yes | no | -2.56 |
-| none (normal BC) |  |  |  | -2.46, -2.35, -1.56 |
+| none (normal BC) |  |  |  | -2.46, -2.35, -1.57 |
 
-Together, least squares over the 17 trainings with a predictor beside the bot: the DiT's network -1.1 (0.4), the noise -0.5 (0.4), looking 10 s ahead instead of 1 -0.7 (0.3), not being told the presses +0.4 (0.4). In brackets the standard error. Two trainings of one kind differ by about 0.5.
+Together, least squares over the 18 trainings with a predictor beside the bot: the DiT's network -1.1 (0.3), the noise -0.5 (0.3), looking 10 s ahead instead of 1 -0.7 (0.3), not being told the presses +0.4 (0.4). In brackets the standard error. Two trainings of one kind differ by about 0.5.
 <!-- /lab -->
 
 So no single choice is to blame, each seems to cost something:
 - **The network.** The DiT is a second network beside the bot, of its size (476,800 weights, the bot has 478,112), that reads the bot's last tokens through cross-attention and is thrown away after BC. The simple predictor adds one block to the bot's tokens themselves. That this is why it teaches the bot more is an explanation, not tested on its own.
-- **The noise.** It loses in all three separate comparisons: -0.5 (0.4) in the lab, -0.3 (0.3) and -0.7 (0.4) on the PC, together -0.5 (0.2). A noised later moment gives part of itself away, so the loss teaches less about now: of what the bot's tokens can still add, per row, the simple predictor's loss carries .35, the DiT's without noise .23, with noise .20.
+- **The noise.** It loses in all three separate comparisons: -0.5 (0.3) in the lab, -0.3 (0.3) and -0.7 (0.4) on the PC, together -0.5 (0.2). A noised later moment gives part of itself away, so the loss teaches less about now: of what the bot's tokens can still add, per row, the simple predictor's loss carries .35, the DiT's without noise .23, with noise .20.
 - **The distance.** Few questions are about the far moments, and those teach little. Only half of the rows it learns from have a moment 10 s later that no goal, kick-off or gap cuts off, so of all questions a third are about .3 s and a tenth about 10 s. And of the loss at .3 s what is known now can explain 33%, of the loss at 10 s 11%.
+- **A small DiT**, today's predictor (one block on the bot's own tokens) that also gets the noised later tokens, ends at -0.75. The sum of the parts above had said -0.74 before it was trained. So it's better than the big DiT, by 1.2 goals, and still behind today's La-JEPA. One training.
 - **Built closer to the La-JEPA paper** (arXiv 2611.08156, section 3.1) it's worse. There the World DiT itself reads the present, the action network looks at its keys and values in every layer, in play too, and only the later tokens are dropped. Our stand-in for that sends the noised later tokens through the bot's own blocks, next to the tokens of now, which never see them. That bot copied people worst of all (loss on unseen games 2.754, DiT 2.72, La-JEPA 2.69) and stayed last after PPO. Half of the gap is there before PPO: straight after BC it loses to two La-JEPA bots by 1.2. It's one training, and a bot of 0.48M weights has little room for two jobs. The paper's targets also come from a frozen, pretrained image encoder, ours from a slow copy of the bot.
 
 What to use instead for the far future: odds over kinds of situation 3, 6 and 10 s ahead (`foresee_kinds.py`, "picture" in `small_tests.py`). They can say "either of these" without noise. Beside today's predictor they are at +0.36 (0.33), five trainings each, so not proven better yet, but not worse.
@@ -68,7 +69,7 @@ It fails for bots that were taught exactly that (who scores next), and for the D
 ## PPO
 - **Its own turning stays hidden.** All bots are blind to how fast their own car turns (`HIDDEN` in `model/foresee.py`), because in BC a bot that sees it copies itself. PPO has no such reason, so three La-JEPA bots got it back for PPO, through a new layer that starts at zero. No gain: against their twins from the same BC, with the same PPO, -0.09, -0.34 and -0.35 goals a game, mean -0.26 (0.09), five matches each.
 - **A new input in PPO needs help.** 3M decisions move a weight by only about .006, and a usual weight is .2. A layer that starts at zero therefore stays all but unused: in the first try the turning moved .2% of a bot's odds, only 30 times louder 2 to 3%. That loudness may also be what costs the quarter goal above.
-- **The luck is in BC, not in PPO.** Those three bots of the first try, which hardly used their new input, are the same PPO run a second time. They ended .07 to .16 goals from their twins, while different BC trainings of one kind end about .5 apart. So a comparison needs several BC trainings, more PPO runs from the same one don't help.
+- **The luck seems to be in BC, not in PPO.** Those three bots of the first try, which hardly used their new input, are the same PPO run a second time. They ended .07 to .16 goals from their twins, while different BC trainings of one kind end about .5 apart. So a comparison needs several BC trainings, more PPO runs from the same one hardly help.
 - The share that "the critic explains" in the logs (82 to 87%) is measured against returns that hold the critic's own later guesses. Against what really came, four bots after 3M decisions reach 40 to 46%, whatever they started from. It isn't a number to compare kinds by.
 
 ## Not tested

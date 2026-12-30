@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 6aafb583e58f405b736fe3ad0385fded1fc29d23
-seconds: 1915
+seconds: 2732
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -206,3 +206,26 @@ Epoch 1 | Step 1,000 | Loss: 3.6035 | Acc: 23.18% | 42,976 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_1.pt
 BF16: True | Compiled: False | Muon
 Epoch 2 | Step 1,000 | Loss: 3.2755 | Acc: 26.87% | 43,526 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1530 | Acc: 29.30% | 43,740 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0510 | Acc: 31.55% | 43,749 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9842 | Acc: 32.92% | 43,997 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9255 | Acc: 34.22% | 43,767 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8934 | Acc: 35.00% | 43,791 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8753 | Acc: 35.30% | 44,254 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_8.pt
+
+=== Matches
+
+1 and 5 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 92, drew 32, lost 132

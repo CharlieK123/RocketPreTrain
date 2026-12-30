@@ -52,12 +52,10 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The mos
             "EiT with 3 blocks": {"fitted": 3},
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
-            "none and 4": {"fitted": "alone", "decoder": 4},
             "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4}}
 WHAT = """All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
 In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
 token asks unless it says otherwise.
-"none and 4": other car, ball, game and pads pass a feed-forward network once, without looking at anything, and are only read after that.
 "1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
 and then decides again, as all others."""
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])

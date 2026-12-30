@@ -263,20 +263,21 @@ def main():
         for a in rank:
             print(f"{a:10}" + "".join(f"{f'{direct[a, b]:+.2f}' if a != b else '':>10}" for b in rank) + f"{total[a]:>+10.2f}")
         apart = max(APART, 2 * (chance or 0))
-        print(f"\n{'':10}{'rows learned':>14}{'in':>10}{'loss, people':>14}{'loss, Nexto':>13}{'learns, rows/s':>16}" + "".join(f"{f'plays {cars:,}':>14}" for cars in CARS))
+        print(f"\n{'':8}{'learned':>10}{'':8}{'loss in unseen games':>22}{'learns rows':>13}{'plays moves a second with':>29}\n"
+              f"{'':8}{'rows':>10}{'minutes':>8}{'people':>12}{'Nexto':>10}{'a second':>13}{f'{CARS[0]} cars':>11}" + "".join(f"{cars:>12,}" for cars in CARS[1:]))
         for kind in rank:
             names = [path(kind, n).name for n in range(1, turn + 1)]
             people, nexto = np.mean([[loss for loss, _ in known["losses"][name]] for name in names], 0)
             took = [known["minutes"][name] for name in names if name in known["minutes"]]  # unknown if the window was closed right after a training
-            print(f"{kind:10}{f'{count[kind] * A.BATCH / 1e6:.1f}M':>14}{f'{np.mean(took):.1f} min' if took else '?':>10}{people:>14.4f}{nexto:>13.4f}{known['learns'][kind]:>16,.0f}"
-                  + "".join(f"{speed:>14,.0f}" for speed in known["plays"][kind]))
+            print(f"{kind:8}{f'{count[kind] * A.BATCH / 1e6:.1f}M':>10}{f'{np.mean(took):.1f}' if took else '?':>8}{people:>12.4f}{nexto:>10.4f}{known['learns'][kind]:>13,.0f}{known['plays'][kind][0]:>11,.0f}"
+                  + "".join(f"{speed:>12,.0f}" for speed in known["plays"][kind][1:]))
         if not known["fast"]:
             print("They learned the usual way, not on our kernels.")
         if chance is not None:
             print(f"\nOne training more or less changes a bot by about {chance:.2f} goals.", end="")
         level = [kind for kind in rank if total[rank[0]] - total[kind] < apart]
         fastest = [max(level, key=how) for how in (known["learns"].get, lambda kind: known["plays"][kind][-1])]
-        print(f"\nNetworks less than {apart:.2f} goals apart count as equal. Level with the best: {', '.join(level)}. Of these {fastest[0]} learns fastest and {fastest[1]} plays fastest.", flush=True)
+        print(f"\nNetworks less than {apart:.2f} goals apart count as equal. Level with the best: {', '.join(level)}.\nOf these {fastest[0]} learns fastest and {fastest[1]} plays fastest.", flush=True)
 
     for turn in turns:
         for kind in FOUR:

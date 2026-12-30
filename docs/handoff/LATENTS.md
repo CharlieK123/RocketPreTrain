@@ -137,13 +137,15 @@ For the high-level side yes, and L also teaches details that F doesn't. The yard
 
 **On Charlie's PC** (`remote/small_tests.py --dit`, job 044, two shards, RocketSim 2.2.1): equal time of BC, then 4M decisions of the same PPO. Three trainings of each kind, every bot against all of the other kind, 256 games a match. The error comes from how much the trainings differ.
 
-| DiT, 0.3 to 10 s, 64x2, against | Goals a game |
-|---|---|
-| normal BC | +0.80 (0.41) |
-| La-JEPA as before (L) | **-1.19 (0.31)** |
-| the same without diffusion | -0.32 (0.33) |
+| DiT, 0.3 to 10 s, against | 64x2 (0.48M weights) | 128x4 (3.2M weights) |
+|---|---|---|
+| normal BC | +0.80 (0.41) | +0.49 (0.59) |
+| La-JEPA as before (L) | **-1.19 (0.31)** | **-2.20 (0.46)** |
+| the same without diffusion | -0.32 (0.33) | -0.71 (0.41) |
 
-A DiT step takes 49.8 ms there, one without diffusion 49.0, L 45.5 and normal 27.9.
+So L stays ahead in the larger network, and the diffusion didn't help at either size. L against normal BC wasn't played at 128x4 in this job, both met only the DiT, which puts L about 2.7 ahead. Job 046 plays it directly. Loss on unseen games at 128x4 after equal time: L 2.8642 to 2.8775, DiT 2.8758 to 2.8825, without diffusion 2.8762 to 2.8793, normal 2.8899 to 2.9007.
+
+A DiT step takes 49.8 ms there at 64x2, one without diffusion 49.0, L 45.5 and normal 27.9. At 128x4: 56.2, 54.3, 51.8 and 32.7. The whole job took 193 minutes.
 
 **In the lab,** two trainings a kind, 8,000 steps of BC and 3M decisions of PPO, each against five L bots (128 games a match):
 

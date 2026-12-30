@@ -149,7 +149,7 @@ def main():
     known = json.loads(notes.read_text()) if notes.exists() else {"rows a second": {}, "losses": {}}
     speed, losses = known["rows a second"], known["losses"]
     if "longer 1" in known:  # chosen before networks were added to the list
-        known.setdefault("longer 1 of", [kind for kind in speed if kind != EIT])
+        known.setdefault("longer 1 of", [kind for kind in speed if kind in DECODERS and kind != EIT])
     turns = [([EIT], [])] + [([kind], [(EIT, kind)]) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
     trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
@@ -247,6 +247,13 @@ def main():
                     traceback.print_exc()
         return out
 
+    def add_longer():
+        """The network of the longer training, which is chosen once. Returns its name and how many times as many plays it gets."""
+        best, more = known["longer 1"]
+        kind = f"{best} for longer"
+        kinds_of[kind], longer[kind], speed[kind], book.files[f"{kind} 1"] = kinds_of[best], more, speed[best], path(kind, 1)
+        return best, kind, more / size
+
     ranks, direct = sorted((EIT, *goals), key=lambda kind: goals.get(kind, 0), reverse=True), []
 
     def ranking(note=""):
@@ -268,12 +275,15 @@ def main():
             mean, error = score([match(a, b, turn) for turn in turns])
             first, second = sorted((a, b), key=list(DECODERS).index)
             ahead, behind = (second, first) if mean > 0 else (first, second)
-            print(f"Against each other{', two trainings of both' * (len(turns) > 1)}: {ahead} v {behind} {abs(mean):+.2f} ({error:.2f})" + ", which is level" * (abs(mean) < 2 * error))
-        if (best := known.get("longer 1", [""])[0]) and book.key(pair := named([(EIT, f"{best} for longer")], 1)[0], args.games) in book.played:
+            print(f"Against each other{', two trainings of both' * (len(turns) > 1)}: {ahead} v {behind} {abs(mean):+.2f} ({error:.2f})" + ", which is level" * (abs(mean) <= 2 * error))
+        if longer and book.key(pair := named([(EIT, *longer)], 1)[0], args.games) in book.played:
+            best = known["longer 1"][0]
             print("{} after as many minutes of training as the {}: {:+.2f} ({:.2f}) against it.".format(best, EIT, *score([pair])) + (
                 f" It was chosen from these alone: {', '.join(known['longer 1 of'])}." if {*goals} - {*known["longer 1 of"]} else ""))
         print(flush=True)
 
+    if "longer 1" in known:
+        add_longer()
     ranking(", before the final")
     best, second = ranks[:2]
     if best != SEPARATE:
@@ -290,11 +300,9 @@ def main():
         best = max(fast, key=goals.get)
         known["longer 1"], known["longer 1 of"] = [best, round(size * max(1, speed[best] / speed[EIT]))], list(goals)
         notes.write_text(json.dumps(known, indent=1))
-    best, more = known["longer 1"]
-    kind = f"{best} for longer"
-    kinds_of[kind], longer[kind], speed[kind], book.files[f"{kind} 1"] = kinds_of[best], more, speed[best], path(kind, 1)
+    best, kind, times = add_longer()
     C.stage(f"Of the networks that learn faster than the {EIT}, or of all if none does, {best} did best. Now it learns as many minutes as that did, "
-            f"{more / size:.2f} times as many plays")
+            f"{times:.2f} times as many plays")
     go(1, [kind], named([(EIT, kind)], 1))
     ranking()
 

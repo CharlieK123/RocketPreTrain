@@ -1,0 +1,107 @@
+status: running
+exit code: 
+code: 6aafb583e58f405b736fe3ad0385fded1fc29d23
+seconds: 660
+
+
+##### Job 1 of 3: remote/faster.py --decoders
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060
+
+=== What each block costs: moves a second
+                              weights      plays 64   plays 1,024   plays 4,096      plays 64*   plays 1,024*   plays 4,096*   learns 2,048  a big run takes
+EiT with 4 blocks               14.0M         7,154        92,074       171,108        29,884        148,916        216,254          40,075            5.3 h
+separate FFN                    24.0M         5,911        61,948        96,104        22,869         90,985        105,967          21,686            9.7 h
+1 and 3                          7.4M         7,357       114,002       249,000        44,559        257,519        334,141          57,439            3.7 h
+1 and 3 that writes 4 moves      7.9M         7,433       114,102       248,602        44,664        257,287        334,359          41,143            5.1 h
+1 and 5                          8.7M         6,506       102,688       209,148        39,398        211,104        267,085          47,591            4.4 h
+1 and 7                         10.0M         5,786        90,170       179,895        35,108        178,289        222,252          40,543            5.2 h
+2 and 4                         12.0M         6,365        94,857       182,533        34,825        178,729        224,470          40,382            5.2 h
+1 and 2                          6.7M         7,966       120,217       276,047        47,862        288,284        382,332          63,752            3.3 h
+EiT with 3 blocks               10.0M         7,705       109,390       232,018        41,525        232,517        300,741          51,291            4.1 h
+1 and 3 by an action token       7.4M         7,435       111,034       251,173        44,578        257,158        334,742          57,158            3.7 h
+2 and 2                         10.7M         7,256       103,974       210,968        38,922        211,527        270,356          47,161            4.5 h
+1 and 3 by four tokens          12.9M         6,684        93,699       181,444        34,441        176,073        221,237          40,520            5.2 h
+2 and 5                         12.7M         6,034        90,586       169,972        33,032        166,418        207,015          37,589            5.6 h
+2 and 7                         14.0M         5,391        82,926       150,237        29,964        145,155        179,202          33,209            6.4 h
+* recorded as a CUDA graph
+
+##### Job 2 of 3: remote/ffn_test.py --decoders
+
+=== Checks before anything is written
+53 GB of the disk are free. This needs about 2.5.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. Each bot learns from 19M rows, a quarter of them Nexto's.
+
+=== Short training test: separate FFN
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.5060 | Acc: 9.00% | 21,606 samples/s
+Epoch 1 | Step 60 | Loss: 5.2193 | Acc: 12.84% | 22,382 samples/s
+Saved ~\AppData\Local\Temp\tmpz6ajc0sn\try_1.pt
+
+=== Short training test: 1 and 5
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.5252 | Acc: 7.55% | 48,187 samples/s
+Epoch 1 | Step 60 | Loss: 5.2266 | Acc: 11.93% | 51,369 samples/s
+Saved ~\AppData\Local\Temp\tmpic_pkq36\try_1.pt
+
+=== Short training test: 1 and 7
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.5104 | Acc: 7.64% | 42,065 samples/s
+Epoch 1 | Step 60 | Loss: 5.1765 | Acc: 12.11% | 43,922 samples/s
+Saved ~\AppData\Local\Temp\tmp0spus8br\try_1.pt
+
+=== Short training test: 2 and 4
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.4968 | Acc: 8.61% | 41,732 samples/s
+Epoch 1 | Step 60 | Loss: 5.1891 | Acc: 12.77% | 43,594 samples/s
+Saved ~\AppData\Local\Temp\tmpp103y8nz\try_1.pt
+
+=== Short training test: 1 and 2
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 30 | Loss: 5.5540 | Acc: 7.47% | 67,032 samples/s
+Epoch 1 | Step 60 | Loss: 5.3446 | Acc: 11.62% | 71,801 samples/s
+Saved ~\AppData\Local\Temp\tmpuaknwqzb\try_1.pt
+All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
+"separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.
+In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
+token asks unless it says otherwise.
+"1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
+and then decides again, as all others.
+  round 1, EiT with 4 blocks, and their matches: done after about 0.0 hours
+  round 1, separate FFN, and their matches: done after about 0.4 hours
+  round 1, 1 and 3, and their matches: done after about 0.4 hours
+  round 1, 1 and 3 that writes 4 moves, and their matches: done after about 0.4 hours
+  round 1, 1 and 5, and their matches: done after about 0.7 hours
+  round 1, 1 and 7, and their matches: done after about 0.9 hours
+  round 1, 2 and 4, and their matches: done after about 1.2 hours
+  round 1, 1 and 2, and their matches: done after about 1.5 hours
+  round 1, EiT with 3 blocks, and their matches: done after about 1.6 hours
+  round 1, 1 and 3 by an action token, and their matches: done after about 1.8 hours
+  round 1, 2 and 2, and their matches: done after about 2.1 hours
+  round 1, 1 and 3 by four tokens, and their matches: done after about 2.4 hours
+  the final: done after about 3.2 hours, less if it has begun
+  the best of the faster ones for as long as the EiT with 4 blocks: done after about 3.5 hours, less if it has begun
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+A lower loss is better.
+
+
+
+=== Training: separate FFN, round 1, about 14 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6136 | Acc: 23.10% | 20,949 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2819 | Acc: 26.74% | 20,765 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_separate-FFN_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1549 | Acc: 29.26% | 20,767 samples/s

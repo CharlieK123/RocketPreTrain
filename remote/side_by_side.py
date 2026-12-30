@@ -40,10 +40,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [p for p in (str(HERE.parent), str(HERE)) if p not in sys.path]
 import faster
 
-NETWORKS = {"1 + 3 with own keys and values": {"fitted": (5,), "decoder": 3, "own_keys": True}, "1 + 3": {"fitted": (5,), "decoder": 3},
-            "1 + 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4}, "EiT-3": {"fitted": 3}, "EiT-4": {"fitted": 4}}
-FIRST = "1 + 3 with own keys and values"  # the one that Charlie wants
-COMPILED = FIRST, "EiT-3"
+NETWORKS = {"1 + 3": {"fitted": (5,), "decoder": 3}, "EiT-4": {"fitted": 4}, "2 + 4": {"fitted": (5, 5), "decoder": 4}, "EiT-3": {"fitted": 3},
+            "1 + 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4}, "1 + 3 with own keys and values": {"fitted": (5,), "decoder": 3, "own_keys": True}}
+USUAL = "1 + 3", "EiT-4", "2 + 4", "EiT-3"  # those that can still win, the others only if asked for
+CLOSELY = "1 + 3", "EiT-4"  # torch.compile and where the time goes only for these
 CARS = 64, 1024, 4096
 SAME = .02  # as far as rounding may take the loss
 TRIES, FULL = 4, .9  # each speed is the fastest of so many tries, each begun when the card is this near to the fastest it has been
@@ -55,7 +55,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--seconds", type=float, default=.5, help="that each way of playing is measured for")
     p.add_argument("--steps", type=int, nargs=2, default=(40, 80), help="of learning before the clock starts, and with it")
-    p.add_argument("--networks", nargs="+", choices=NETWORKS, default=list(NETWORKS))
+    p.add_argument("--networks", nargs="+", choices=NETWORKS, default=USUAL)
     p.add_argument("--without-triton", action="store_true", help="no torch.compile and no other products than PyTorch's")
     p.add_argument("--found", type=Path, help=argparse.SUPPRESS)  # what earlier processes found out. Only this script itself gives it
     args = p.parse_args()
@@ -293,12 +293,12 @@ def main():
             matmul.allow_fp16_accumulation = False
             print(f"{str(kind)[6:]:10}{'sums in float16 as well' if short else '':25}{2 * 5 * 4096 * 256 * 1024 * times / (clock() - start) / 1e12:>6.1f} trillion sums and products a second", flush=True)
 
-    def where(way, what):
+    def where(name, way, what):
         """Which kernels take the time."""
-        C.stage(f"Where the time of our kernels goes, {args.networks[0]}: {what}, {way}")
+        C.stage(f"Where the time of our kernels goes, {name}: {what}, {way}")
         head[0] = None
         with products_for(way) as products:
-            net = new(args.networks[0])
+            net = new(name)
             if what == LOOK:
                 jobs = Look(net, 4096, half=half[way])
             else:
@@ -308,10 +308,19 @@ def main():
             if products:
                 print(products.said(), flush=True)
 
+    def summary(*names):
+        """How fast each way of these networks is, and the best next to today's."""
+        for name, what in dict.fromkeys(key[:2] for key in found if key[1] != LOSS and key[0] in names):
+            speeds = {way: found[name, what, way] for way in WAYS if (name, what, way) in found}
+            way = max(speeds, key=speeds.get)
+            print(f"{name} {what}: {', '.join(f'{one} {speed:,.0f}' for one, speed in sorted(speeds.items(), key=lambda pair: -pair[1]))}. Fastest: {way}"
+                  + (f", {speeds[way] / speeds[PLAIN]:.1f} times as fast as it is now" if PLAIN in speeds else ""), flush=True)
+
     names, begun = args.networks, past["begun"]
-    todo = [(multiplying,), *((table, name, way) for name in names for way in (PLAIN, RECORDED, OURS, SHORT, *(() if missing else (BEST, BOTH)))),
-            *((where, way, what) for way in ((OURS, SHORT) if missing else (BEST, BOTH)) for what in (LOOK, STEP)),
-            *((table, name, way) for name in COMPILED if name in names and not missing for way in (COMPILE, MIXED))]
+    closely = [name for name in CLOSELY if name in names]
+    todo = [(multiplying,), *(part for name in names for part in (*((table, name, way) for way in (PLAIN, RECORDED, OURS, SHORT, *(() if missing else (BEST, BOTH)))), (summary, name))),
+            *((where, name, way, what) for name in closely for way in ((OURS, SHORT) if missing else (BEST, BOTH)) for what in (LOOK, STEP)),
+            *((table, name, way) for name in closely if not missing for way in (COMPILE, MIXED))]
     for work, *which in todo:
         part = ": ".join([work.__name__, *which])
         if part in begun:
@@ -331,11 +340,7 @@ def main():
             os._exit(1)
 
     C.stage("Summary")
-    for name, what in dict.fromkeys(key[:2] for key in found if key[1] != LOSS):
-        speeds = {way: found[name, what, way] for way in WAYS if (name, what, way) in found}
-        way = max(speeds, key=speeds.get)
-        print(f"{name} {what}: {', '.join(f'{one} {speed:,.0f}' for one, speed in sorted(speeds.items(), key=lambda pair: -pair[1]))}. Fastest: {way}"
-              + (f", {speeds[way] / speeds[PLAIN]:.1f} times as fast as it is now" if PLAIN in speeds else ""), flush=True)
+    summary(*names)
 
 
 def in_processes():

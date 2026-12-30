@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: aa45e003c564f0f60c963d2b70648e43a48a6a39
-seconds: 646
+seconds: 1289
 
 
 === Checks before anything is written
@@ -25,3 +25,19 @@ It can be stopped at any time. The next start goes on, only the parts that were 
       still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
       still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
       still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
+      still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
+      still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
+  normal BC, training 1, 64x2: 17,500 steps, loss on unseen games 2.8862, 10.7 minutes
+      [5 of 158 parts, about 352 minutes left]
+  BC with La-JEPA, training 1, 64x2: 10,727 steps, loss on unseen games 2.9034, 10.9 minutes
+      [6 of 158 parts, about 281 minutes left]
+  BC with La-JEPA, training 3, 64x2: 10,727 steps, loss on unseen games 2.9043, 11.1 minutes
+      [7 of 158 parts, about 240 minutes left]
+      still running: ppo normal-0-64x2 ppo, ppo latents-0-64x2 ppo, ppo latents-0-64x2 critic
+      still running: ppo normal-0-64x2 ppo, ppo latents-0-64x2 ppo, ppo latents-0-64x2 critic
+  PPO after normal BC, training 1, 64x2: 4.03M decisions, 4.9 minutes, critic explains 83% (after its first 5 rounds 63%), KL from the start 0.30
+      [8 of 158 parts, about 265 minutes left]
+  PPO after BC with La-JEPA, training 1, 64x2: 4.03M decisions, 4.8 minutes, critic explains 83% (after its first 5 rounds 81%), KL from the start 0.25
+      [9 of 158 parts, about 252 minutes left]
+  warm-up (critic), then PPO after BC with La-JEPA, training 1, 64x2: 3.64M decisions, 4.8 minutes, critic explains 83% (after its first 12 rounds 76%), KL from the start 0.27
+      [10 of 158 parts, about 245 minutes left]

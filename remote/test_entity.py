@@ -37,7 +37,7 @@ class TestEntity(unittest.TestCase):
     def test_saved(self):
         """Saved weights say which network they belong to. Muon turns all of its matrices, and none is left out of the learning."""
         for width, kind in ((128, {"blocks": 1}), (128, {"blocks": 3}), (256, {"blocks": 2}), (64, {"blocks": (), "decoder": 1, "path": "tokens"}), (64, {"blocks": 2, "path": "ball"}), (64, {"blocks": (5,), "decoder": 2, "action": True, "thinkers": 3}),
-                            *((128, {("blocks" if name == "fitted" else name): value for name, value in kind.items()}) for kind in DECODERS.values())):
+                            *((128, {("blocks" if name == "fitted" else name): value for name, value in kind.items()}) for kind in DECODERS.values() if "fitted" in kind)):
             net = EntityModel(width=width, **kind).scale_to(self.x)
             again = network_of(net.state_dict())
             again.load_state_dict(net.state_dict())
@@ -62,8 +62,10 @@ class TestEntity(unittest.TestCase):
             net(*self.x.split(SIZES, 1))
             self.assertEqual(set(read), {5})
         for name, kind in {**DECODERS, **FITTED, **faster.FITTED}.items():
+            if "fitted" not in kind:
+                continue
             tokens = max(len(part.key.each) for part in network(**kind).modules() if hasattr(part, "key"))
-            self.assertEqual(tokens, 10 if name == "path as tokens" else 5, name)
+            self.assertEqual(tokens, 5, name)
 
     def test_pads(self):
         """Their token gets 15 numbers for each pad, the first five as they are in the row."""

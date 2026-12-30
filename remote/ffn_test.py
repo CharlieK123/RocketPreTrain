@@ -46,26 +46,21 @@ FITTED = {f"fitted with {blocks} blocks": {"fitted": blocks} for blocks in (4, 8
 KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448},
          **{name: {"ffn": kind} for kind, name in A.FFNS.items() if kind not in ("shared", "own", "bodies", "corrected")}, **FITTED}  # what network of model/entity.py is told
 EIT = "EiT with 4 blocks"
-DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean
+DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The most important ones come first
+            "separate FFN": {"ffn": "own"},
             "1 and 3": {"fitted": (5,), "decoder": 3},
+            "1 and 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4},
             "EiT with 3 blocks": {"fitted": 3},
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
-            "path as tokens": {"fitted": 4, "path": "tokens"},
-            "path in the ball's token": {"fitted": 4, "path": "ball"},
-            "1 and 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4},
             "none and 4": {"fitted": "alone", "decoder": 4},
-            "1 and 5": {"fitted": (5,), "decoder": 5},
-            "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4},
-            "own car and game": {"fitted": (5, 2, 2, 1)}}
-WHAT = """All work on five tokens: own car, other car, ball, game and pads. In "1 and 3" and the like the first number is how many blocks the
-encoder has, the second how many the decoder has, where the own car's token asks unless it says otherwise.
+            "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4}}
+WHAT = """All work on five tokens: own car, other car, ball, game and pads. "separate FFN" is the network of the best bot so far, with 8 blocks.
+In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
+token asks unless it says otherwise.
 "none and 4": other car, ball, game and pads pass a feed-forward network once, without looking at anything, and are only read after that.
-"own car and game": after the first block only these two are worked on.
 "1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
-and then decides again, as all others.
-"path as tokens": as the EiT, but where the ball will be are five more tokens that are only read. In the others each car's token has by how
-much that car will miss the ball."""
+and then decides again, as all others."""
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot, half as many with --decoders. It leaves a checkpoint after each piece

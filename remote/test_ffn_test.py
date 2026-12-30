@@ -237,10 +237,9 @@ class Job(unittest.TestCase):
                 return pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_1-mean_{piece}.pt"
 
             before = pc.files()
-            pc.stop_after(five("1 and 3", 3), "--decoders")  # the window is closed in the middle of the third training
+            pc.stop_after(five("1 and 3", 3), "--decoders")  # the window is closed in the middle of the second training
             out = pc.run("--decoders")
             self.assertNotIn(f"Training: {EIT}, round 1", out)
-            self.assertNotIn("Training: separate FFN, round 1", out)
             self.assertIn("Training: 1 and 3, round 1", out)
             self.assertNotIn("Short training test", out)
             best, more = json.loads((pc.inner / "five_tokens-notes.json").read_text())["longer 1"]

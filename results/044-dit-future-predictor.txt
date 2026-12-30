@@ -1,7 +1,7 @@
-status: running
-exit code: 
+status: ok
+exit code: 0
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 11059
+seconds: 11584
 
 
 === Checks before anything is written
@@ -267,3 +267,28 @@ Those 9 of 108 parts were done before.
   BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 128x4, training 2 against 3: 58-20-178, -2.47 goals a game (standard error 0.22), 139 seconds
       [103 of 108 parts, about 10 minutes left]
       still running: copy normal 2 128x4
+  normal BC, training 3, 128x4: 17,500 steps, loss on unseen games 2.9007, 11.0 minutes
+      [104 of 108 parts, about 5 minutes left]
+      still running: ppo normal-2-128x4 ppo
+      still running: ppo normal-2-128x4 ppo
+  PPO after normal BC, training 3, 128x4: 4.03M decisions, 4.0 minutes, critic explains 80% (after its first 5 rounds 67%), KL from the start 0.30
+      [105 of 108 parts, about 3 minutes left]
+      still running: match dit-2-128x4+ppo normal-2-128x4+ppo 256, match dit-0-128x4+ppo normal-2-128x4+ppo 256, match dit-1-128x4+ppo normal-2-128x4+ppo 256
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 128x4, training 1 against 3: 101-29-126, -0.28 goals a game (standard error 0.23), 162 seconds
+      [106 of 108 parts, about 2 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 128x4, training 2 against 3: 184-26-46, +2.55 goals a game (standard error 0.22), 162 seconds
+      [107 of 108 parts, about 1 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 128x4, training 3: 166-20-70, +1.53 goals a game (standard error 0.21), 162 seconds
+      [108 of 108 parts, about 0 minutes left]
+
+=== Goals a game, the mean over the trainings and its standard error
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2: -0.32 (standard error 0.33), each +0.60, -0.35, -1.11, -0.15, -0.25, -0.96, -0.60, +0.04, -0.14
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 64x2: -1.18 (standard error 0.31), each -0.84, -0.83, -1.44, -1.50, -1.41, -1.91, -1.52, -0.45, -0.77
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2: +0.80 (standard error 0.41), each +0.73, +0.20, +0.21, +0.65, +0.40, +0.23, +1.76, +1.53, +1.53
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4: -0.71 (standard error 0.41), each -1.07, -0.23, -0.52, -1.79, -0.24, -0.67, -0.28, -1.57, -0.03
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 128x4: -2.20 (standard error 0.46), each -1.57, -1.74, -1.59, -3.01, -1.38, -1.87, -2.57, -3.60, -2.47
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 128x4: +0.49 (standard error 0.59), each -0.56, +0.45, +0.41, -0.24, +0.50, +0.04, +1.53, -0.28, +2.55
+  What tells whether the diffusion helps is the DiT against the same DiT without diffusion: both look equally far ahead, at the same rows.
+  BC with La-JEPA only looks up to a second ahead, with a smaller predictor. So against that one, more than one thing is different.
+
+193 minutes this time.

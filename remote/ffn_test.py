@@ -58,7 +58,8 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The mos
             "1 and 5": {"fitted": (5,), "decoder": 5},
             "1 and 7": {"fitted": (5,), "decoder": 7},
             "2 and 4": {"fitted": (5, 5), "decoder": 4},
-            "2 and 4 that writes 4 moves": {"fitted": (5, 5), "decoder": 4, "moves": 4},
+            "1 and 3 with own keys": {"fitted": (5,), "decoder": 3, "own_keys": True},
+            "2 and 4 with own keys": {"fitted": (5, 5), "decoder": 4, "own_keys": True},
             "1 and 2": {"fitted": (5,), "decoder": 2},
             "EiT with 3 blocks": {"fitted": 3},
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
@@ -69,14 +70,17 @@ WHAT = """All work on five tokens: own car, other car, ball, game and pads, and 
 "separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.
 In "1 and 3" and the like the first number is how many blocks the encoder has, the second how many the decoder has, where the own car's
 token asks unless it says otherwise.
-Those that write 4 moves: the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
-and then decides again, as all others."""
+"1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
+and then decides again, as all others.
+"... with own keys": each block of the decoder works out keys and values of its own from what the encoder has left. In the others its blocks
+share one set."""
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot, half as many with --decoders. It leaves a checkpoint after each piece
 UNSEEN = 256  # batches of rows from games that no bot learns from
 ROOM = 5e9  # bytes of the disk that have to be free. All it writes takes about 2.5
-RIVALS = "1 and 3", "EiT with 3 blocks"  # they cost about the same, so they play each other too
+# These play each other too. The first two cost about the same, the others differ only in the keys and values. The second one comes later in DECODERS
+RIVALS = ("1 and 3", "EiT with 3 blocks"), ("1 and 3", "1 and 3 with own keys"), ("2 and 4", "2 and 4 with own keys")
 MATCH = 10  # minutes, about
 CLOSE = .5  # goals a game. One training and one match each can't tell networks apart that are closer than this
 CARS = 64, 1024  # moves in one go, for the playing speed
@@ -156,7 +160,7 @@ def main():
     speed, losses = known["rows a second"], known["losses"]
     if "longer 1" in known:  # chosen before networks were added to the list
         known.setdefault("longer 1 of", [kind for kind in speed if kind in DECODERS and kind != EIT])
-    turns = [([EIT], [])] + [([kind], [(EIT, kind)] + [RIVALS] * (kind == RIVALS[1])) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
+    turns = [([EIT], [])] + [([kind], [(EIT, kind)] + [pair for pair in RIVALS if kind == pair[1]]) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
     trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
@@ -264,7 +268,7 @@ def main():
         return best, kind, more / size
 
     ranks = sorted((EIT, *goals), key=lambda kind: goals.get(kind, 0), reverse=True)
-    direct = {RIVALS: [1]}  # who else has met, and in which rounds
+    direct = {pair: [1] for pair in RIVALS}  # who else has met, and in which rounds
 
     def short(kind):
         return kind.replace("EiT with 3 blocks", "EiT-3").replace(EIT, "EiT-4")

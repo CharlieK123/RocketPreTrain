@@ -122,7 +122,7 @@ For the high-level side yes, and L also teaches details that F doesn't. The yard
 > "i want to continue pushing on JEPA, i want the DiT future predictor, with multi horizons on my computer"
 > "no i want further time periods on DiT because it can model uncertainties"
 
-**Built:** `Agent(foresee="dit")`, class `Dit` in `model/foresee.py`. The predictor of L is one block with one answer. This one is a diffusion transformer, as the World DiT of La-JEPA itself is: it gets the five tokens of the later moment mixed with noise and has to say what they were.
+**Built:** `Agent(foresee="dit")`, class `Dit` in `model/foresee.py`. The predictor of L is one block with one answer. This one is a diffusion transformer: it gets the five tokens of the later moment mixed with noise and has to say what they were. La-JEPA predicts with one too, but **ours isn't built in like theirs**. In the paper (section 3.1) the network of the moves reads the World DiT's keys and values of the present in every layer, in play too, and only the future tokens are dropped. Ours is a head on top of the bot's last block that is thrown away after BC.
 - Two blocks, as wide as the bot. In each the five tokens of the future look at each other and at the five of now, which stay as they are, then a feed-forward network of its own per entity.
 - It looks 4, 15, 45, 90 and 150 decisions ahead (0.3, 1, 3, 6 and 10 s), L only 4, 8 and 15. For each row one of those is drawn that are there, so it costs one extra look at a later row, as L. The horizon and the amount of noise shift, scale and gate every block (adaLN-zero).
 - Flow matching: z = level * x + (1 - level) * noise. The network names x and the error counts as that of the direction x - noise, so it's divided by (1 - level)^2, as in JiT (arXiv 2511.13720). The level's log odds have mean -0.8 and spread 0.8, so mostly noisy.
@@ -152,11 +152,12 @@ A DiT step takes 49.8 ms there, one without diffusion 49.0, L 45.5 and normal 27
 | DiT, 0.3 to 10 s | DF | -2.11 (0.30), its bots -1.90 and -2.32 |
 | the same without diffusion | EF | -1.24 (0.33), its bots -1.06 and -1.43 |
 | DiT at L's distances, 0.27 to 1 s | D | -0.98 (0.36), its bots -0.71 and -1.26 |
-| L's simple predictor up to 1 s, and a DiT for 3, 6 and 10 s at weight 0.3 (`Agent(foresee="latents", dream=(45, 90, 150))`) | X | -0.41 (0.62), its bots -1.00 and +0.17 |
+| L's simple predictor up to 1 s, and a DiT for 3, 6 and 10 s at weight 0.3 (`Agent(foresee="latents", dream=(45, 90, 150))`) | X | -0.48 (0.37), four bots: -1.00, +0.17, -0.97 and -0.12 |
+| the same without diffusion | Y | -0.25 (0.33), its bots -0.41 and -0.09 |
 
-DF against EF directly -0.59, D against DF +0.79 (four matches of 256 games each). So the far distances cost something, and at no distance did the DiT beat the simple predictor. X is open.
+DF against EF directly -0.59, D against DF +0.79 (four matches of 256 games each). So the far distances cost something, and at no distance did the DiT beat the simple predictor. Beside the simple predictor (X, Y) it takes little away, but it adds nothing either: three of the four X bots and both Y bots are below the mean of L.
 
-**What doesn't explain it:** before PPO DF is only 0.29 behind L (four matches of 128 games). Frozen after BC, DF, EF and D know as much as L about who goes back, challenges and scores and where everybody will be, D even a little more (`knows2.py`). So the gap comes up during PPO. **Not separated yet:** no presses told, two blocks instead of one, a layer norm between the bot's tokens and the predictor, and the amounts of noise. The thread "Check all networks for bugs" is testing those.
+**What doesn't explain it:** before PPO DF is only 0.29 behind L (four matches of 128 games). Frozen after BC, DF, EF and D know as much as L about who goes back, challenges and scores and where everybody will be, D even a little more (`knows2.py`). So the gap comes up during PPO. **Not separated yet:** no presses told, two blocks instead of one, a layer norm between the bot's tokens and the predictor, and the amounts of noise. The thread "Check all networks for bugs" is testing those, and has found no bug in the code. Its fit over 16 lab trainings (30 Dec, 06:12 UTC), standard errors in brackets: the DiT's network -1.0 (0.4), the noise -0.6 (0.4), looking 10 s ahead instead of 1 s -0.8 (0.3), presses not told +0.4 (0.4). So several choices cost something each and none alone explains the gap. The paper's own way, later tokens going through the bot's own blocks, is being trained there.
 
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:

@@ -99,7 +99,8 @@ class DitBlock(nn.Module):
 
 
 class Dit(Ahead):
-    """The predictor as a diffusion transformer, like the World DiT of La-JEPA.
+    """The predictor as a diffusion transformer. In La-JEPA the network of the moves reads such a one in every layer, in play too. This one is only a
+    head on top, there in training.
 
     Ahead has one answer for a moment, so when the other player may come or stay, the best it can do is the mean of both, which never happens.
     This one learns to turn noise into the later tokens, step by step, and other noise may become another future (imagine). In training it gets the later

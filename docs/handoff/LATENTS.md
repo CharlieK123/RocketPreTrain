@@ -133,7 +133,30 @@ For the high-level side yes, and L also teaches details that F doesn't. The yard
 
 **What a step costs** (64 wide, 2 blocks, lab core, four trainings side by side): normal 105 ms, L 213, both DiT kinds 271. So for the same time a bot with the DiT gets about 0.39 of the normal steps, L 0.49. Not measured on a graphics card yet.
 
-**On the PC:** `remote/small_tests.py --dit`, see OPERATIONS. Results: none yet.
+**What it learns** (`jepa/lab/levels.py`): two futures that it imagines for the same moment differ by 0.31 at 0.3 s, 0.61 at 1 s, 0.90 at 3 s and 1.03 at 10 s (mean squared, two bots after 8,000 steps), about as much as each misses the real one. So it does know that more can happen further ahead.
+
+**On Charlie's PC** (`remote/small_tests.py --dit`, job 044, two shards, RocketSim 2.2.1): equal time of BC, then 4M decisions of the same PPO. Three trainings of each kind, every bot against all of the other kind, 256 games a match. The error comes from how much the trainings differ.
+
+| DiT, 0.3 to 10 s, 64x2, against | Goals a game |
+|---|---|
+| normal BC | +0.80 (0.41) |
+| La-JEPA as before (L) | **-1.19 (0.31)** |
+| the same without diffusion | -0.32 (0.33) |
+
+A DiT step takes 49.8 ms there, one without diffusion 49.0, L 45.5 and normal 27.9.
+
+**In the lab,** two trainings a kind, 8,000 steps of BC and 3M decisions of PPO, each against five L bots (128 games a match):
+
+| BC with | Name | Goals a game against L |
+|---|---|---|
+| DiT, 0.3 to 10 s | DF | -2.11 (0.30), its bots -1.90 and -2.32 |
+| the same without diffusion | EF | -1.24 (0.33), its bots -1.06 and -1.43 |
+| DiT at L's distances, 0.27 to 1 s | D | -0.98 (0.36), its bots -0.71 and -1.26 |
+| L's simple predictor up to 1 s, and a DiT for 3, 6 and 10 s at weight 0.3 (`Agent(foresee="latents", dream=(45, 90, 150))`) | X | -0.41 (0.62), its bots -1.00 and +0.17 |
+
+DF against EF directly -0.59, D against DF +0.79 (four matches of 256 games each). So the far distances cost something, and at no distance did the DiT beat the simple predictor. X is open.
+
+**What doesn't explain it:** before PPO DF is only 0.29 behind L (four matches of 128 games). Frozen after BC, DF, EF and D know as much as L about who goes back, challenges and scores and where everybody will be, D even a little more (`knows2.py`). So the gap comes up during PPO. **Not separated yet:** no presses told, two blocks instead of one, a layer norm between the bot's tokens and the predictor, and the amounts of noise. The thread "Check all networks for bugs" is testing those.
 
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 4464
+seconds: 5133
 
 
 === Checks before anything is written
@@ -130,3 +130,18 @@ Those 9 of 108 parts were done before.
       still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
       still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
       still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
+      still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
+  normal BC, training 3, 64x2: 17,500 steps, loss on unseen games 2.8968, 10.6 minutes
+      [53 of 108 parts, about 113 minutes left]
+      still running: copy dit 0 128x4, copy plain 0 128x4, ppo normal-2-64x2 ppo
+      still running: copy dit 0 128x4, copy plain 0 128x4, ppo normal-2-64x2 ppo
+  PPO after normal BC, training 3, 64x2: 4.03M decisions, 5.0 minutes, critic explains 83% (after its first 5 rounds 62%), KL from the start 0.33
+      [54 of 108 parts, about 116 minutes left]
+  BC with diffusion La-JEPA (DiT), training 1, 128x4: 10,367 steps, loss on unseen games 2.8825, 15.2 minutes
+      [55 of 108 parts, about 108 minutes left]
+  BC with the same DiT without diffusion, training 1, 128x4: 10,588 steps, loss on unseen games 2.8793, 15.4 minutes
+      [56 of 108 parts, about 101 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 3: 166-31-59, +1.76 goals a game (standard error 0.20), 155 seconds
+      [57 of 108 parts, about 100 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 1 against 3: 156-26-74, +1.53 goals a game (standard error 0.21), 153 seconds
+      [58 of 108 parts, about 100 minutes left]

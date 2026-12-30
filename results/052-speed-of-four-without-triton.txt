@@ -1,0 +1,423 @@
+status: ok
+exit code: 0
+code: 2020ae6fe35935b685d35f986f1e4fb5a0b4003d
+seconds: 149
+
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060. Before the start it is 36 % busy, clocks at 225 MHz and 810 MHz for the memory, 48 degrees, 23.79 W, held back by 0x0000000000000001
+
+=== How fast the card multiplies matrices, as in the feed-forward part of a block with 4,096 cars
+bfloat16                             21.7 trillion sums and products a second
+float16                              23.4 trillion sums and products a second
+float16   sums in float16 as well    31.7 trillion sums and products a second
+float32                               7.5 trillion sums and products a second
+
+=== 1 + 3, 7.4M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        6,783       107,701       245,400     1 s        6e-06, 1e-04         58,172  x 1.00     1 s      2.7530   0.8 GB   22.4 T
+~\RocketPreTrain\.venv\Lib\site-packages\torch\autograd\graph.py:869: UserWarning: The AccumulateGrad node's stream does not match the stream of the node that produced the incoming gradient. This may incur unnecessary synchronization and break CUDA graph capture if the AccumulateGrad node's stream is the default stream. This mismatch is caused by an AccumulateGrad node created prior to the current iteration being kept alive. This can happen if the autograd graph is still being kept alive by tensors such as the loss, or if you are using DDP, which will stash a reference to the node. To resolve the mismatch, delete all references to the autograd graph or ensure that DDP initialization is performed under the same stream as subsequent forwards. If the mismatch is intentional, you can use torch.autograd.graph.set_warn_on_accumulate_grad_stream_mismatch(False) to suppress this warning. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\torch\csrc\autograd\input_buffer.cpp:250.)
+  return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+recorded                       45,007       259,337       336,423     1 s        1e-03, 1e-02         67,868  x 1.17     0 s      2.7530   1.3 GB   22.1 T
+ours                          157,403       692,584       887,923     3 s        6e-06, 9e-05        133,655  x 2.30     0 s      2.7526   1.4 GB   22.4 T
+ours, float16                 183,822       863,033     1,101,320     3 s        2e-06, 2e-05        159,261  x 2.74     0 s      2.7509   1.4 GB   22.3 T
+1 + 3 plays with 64 cars: ours, float16 183,822, ours 157,403, recorded 45,007, as it is 6,783. Fastest: ours, float16, 27.1 times as fast as it is now
+1 + 3 plays with 1,024 cars: ours, float16 863,033, ours 692,584, recorded 259,337, as it is 107,701. Fastest: ours, float16, 8.0 times as fast as it is now
+1 + 3 plays with 4,096 cars: ours, float16 1,101,320, ours 887,923, recorded 336,423, as it is 245,400. Fastest: ours, float16, 4.5 times as fast as it is now
+1 + 3 learns: ours, float16 159,261, ours 133,655, recorded 67,868, as it is 58,172. Fastest: ours, float16, 2.7 times as fast as it is now
+
+=== EiT-4, 14.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        6,665        90,879       182,757     1 s        7e-06, 7e-05         40,396  x 1.00     0 s      2.4518   1.0 GB   22.4 T
+C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\native\cuda\TensorCompare.cu:109: block: [0,0,0], thread: [0,0,0] Assertion `input[0] != 0` failed.
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 254, in table
+    speeds, ready, mean, most, pace = playing(name, way)
+                                      ^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 196, in playing
+    work()
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 175, in once
+    return torch.multinomial(out, 1).cpu()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 265, in table
+    speed, ready, loss, memory, pace = learning(name, way)
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 211, in learning
+    net, times, paces, (warm, count) = new(name), [], [], args.steps
+                                       ^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 126, in new
+    torch.manual_seed(67)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_compile.py", line 54, in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_dynamo\eval_frame.py", line 1263, in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 42, in manual_seed
+    return _manual_seed_impl(seed)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 50, in _manual_seed_impl
+    torch.cuda.manual_seed_all(seed)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 128, in manual_seed_all
+    _lazy_call(cb, seed_all=True)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\__init__.py", line 409, in _lazy_call
+    callable()
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 126, in cb
+    default_generator.manual_seed(seed)
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+recorded                                                                    doesn't play here   doesn't learn here
+The card is spoiled for this process: AcceleratorError("CUDA error: device-side assert triggered\nSearch for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nCUDA kernel errors might be asynchronously reported at some other API call,
+The process ended with 1 at "table: EiT-4: recorded". A new one goes on after that.
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060. Before the start it is 2 % busy, clocks at 457 MHz and 5001 MHz for the memory, 55 degrees, 42.86 W, held back by 0x0000000000000001
+
+=== EiT-4, 14.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+ours                          123,650       448,665       515,334     3 s        6e-06, 8e-05         85,889  x 2.13     1 s      2.4517   1.8 GB   22.2 T
+ours, float16                 152,209       546,251       661,513     3 s        2e-06, 2e-05        100,432  x 2.49     0 s      2.4495   2.4 GB   21.8 T
+EiT-4 plays with 64 cars: ours, float16 152,209, ours 123,650, as it is 6,665. Fastest: ours, float16, 22.8 times as fast as it is now
+EiT-4 plays with 1,024 cars: ours, float16 546,251, ours 448,665, as it is 90,879. Fastest: ours, float16, 6.0 times as fast as it is now
+EiT-4 plays with 4,096 cars: ours, float16 661,513, ours 515,334, as it is 182,757. Fastest: ours, float16, 3.6 times as fast as it is now
+EiT-4 learns: ours, float16 100,432, ours 85,889, as it is 40,396. Fastest: ours, float16, 2.5 times as fast as it is now
+
+=== 2 + 4, 12.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        5,949        91,537       179,482     1 s        9e-06, 1e-04         40,836  x 1.00     0 s      2.3194   0.9 GB   22.2 T
+C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\native\cuda\TensorCompare.cu:109: block: [0,0,0], thread: [0,0,0] Assertion `input[0] != 0` failed.
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 254, in table
+    speeds, ready, mean, most, pace = playing(name, way)
+                                      ^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 196, in playing
+    work()
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 175, in once
+    return torch.multinomial(out, 1).cpu()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 265, in table
+    speed, ready, loss, memory, pace = learning(name, way)
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 211, in learning
+    net, times, paces, (warm, count) = new(name), [], [], args.steps
+                                       ^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 126, in new
+    torch.manual_seed(67)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_compile.py", line 54, in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_dynamo\eval_frame.py", line 1263, in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 42, in manual_seed
+    return _manual_seed_impl(seed)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 50, in _manual_seed_impl
+    torch.cuda.manual_seed_all(seed)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 128, in manual_seed_all
+    _lazy_call(cb, seed_all=True)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\__init__.py", line 409, in _lazy_call
+    callable()
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 126, in cb
+    default_generator.manual_seed(seed)
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+recorded                                                                    doesn't play here   doesn't learn here
+The card is spoiled for this process: AcceleratorError("CUDA error: device-side assert triggered\nSearch for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nCUDA kernel errors might be asynchronously reported at some other API call,
+The process ended with 1 at "table: 2 + 4: recorded". A new one goes on after that.
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060. Before the start it is 3 % busy, clocks at 495 MHz and 5001 MHz for the memory, 55 degrees, 42.76 W, held back by 0x0000000000000001
+
+=== 2 + 4, 12.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+ours                          121,457       467,712       571,463     3 s        9e-06, 1e-04         93,611  x 2.29     1 s      2.3194   1.6 GB   22.4 T
+ours, float16                 147,667       584,326       713,905     3 s        3e-06, 4e-05        108,912  x 2.67     0 s      2.3177   2.1 GB   22.1 T
+2 + 4 plays with 64 cars: ours, float16 147,667, ours 121,457, as it is 5,949. Fastest: ours, float16, 24.8 times as fast as it is now
+2 + 4 plays with 1,024 cars: ours, float16 584,326, ours 467,712, as it is 91,537. Fastest: ours, float16, 6.4 times as fast as it is now
+2 + 4 plays with 4,096 cars: ours, float16 713,905, ours 571,463, as it is 179,482. Fastest: ours, float16, 4.0 times as fast as it is now
+2 + 4 learns: ours, float16 108,912, ours 93,611, as it is 40,836. Fastest: ours, float16, 2.7 times as fast as it is now
+
+=== EiT-3, 10.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        7,235       103,530       228,331     1 s        5e-06, 7e-05         51,730  x 1.00     0 s      2.7811   0.9 GB   22.6 T
+C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\native\cuda\TensorCompare.cu:109: block: [0,0,0], thread: [0,0,0] Assertion `input[0] != 0` failed.
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 254, in table
+    speeds, ready, mean, most, pace = playing(name, way)
+                                      ^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 196, in playing
+    work()
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 175, in once
+    return torch.multinomial(out, 1).cpu()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Traceback (most recent call last):
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 265, in table
+    speed, ready, loss, memory, pace = learning(name, way)
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 211, in learning
+    net, times, paces, (warm, count) = new(name), [], [], args.steps
+                                       ^^^^^^^^^
+  File "~\RocketPreTrain\.claude-runner\code-2020ae6fe359\remote\side_by_side.py", line 126, in new
+    torch.manual_seed(67)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_compile.py", line 54, in inner
+    return disable_fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\_dynamo\eval_frame.py", line 1263, in _fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 42, in manual_seed
+    return _manual_seed_impl(seed)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\random.py", line 50, in _manual_seed_impl
+    torch.cuda.manual_seed_all(seed)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 128, in manual_seed_all
+    _lazy_call(cb, seed_all=True)
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\__init__.py", line 409, in _lazy_call
+    callable()
+  File "~\RocketPreTrain\.venv\Lib\site-packages\torch\cuda\random.py", line 126, in cb
+    default_generator.manual_seed(seed)
+torch.AcceleratorError: CUDA error: device-side assert triggered
+Search for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+recorded                                                                    doesn't play here   doesn't learn here
+The card is spoiled for this process: AcceleratorError("CUDA error: device-side assert triggered\nSearch for `cudaErrorAssert' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nCUDA kernel errors might be asynchronously reported at some other API call,
+The process ended with 1 at "table: EiT-3: recorded". A new one goes on after that.
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060. Before the start it is 3 % busy, clocks at 397 MHz and 5001 MHz for the memory, 55 degrees, 40.72 W, held back by 0x0000000000000001
+
+=== EiT-3, 10.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+ours                          148,375       592,032       703,622     3 s        5e-06, 7e-05        109,311  x 2.11     1 s      2.7808   1.3 GB   22.3 T
+ours, float16                 179,015       719,606       896,396     3 s        2e-06, 2e-05        132,806  x 2.57     0 s      2.7783   1.6 GB   22.1 T
+EiT-3 plays with 64 cars: ours, float16 179,015, ours 148,375, as it is 7,235. Fastest: ours, float16, 24.7 times as fast as it is now
+EiT-3 plays with 1,024 cars: ours, float16 719,606, ours 592,032, as it is 103,530. Fastest: ours, float16, 7.0 times as fast as it is now
+EiT-3 plays with 4,096 cars: ours, float16 896,396, ours 703,622, as it is 228,331. Fastest: ours, float16, 3.9 times as fast as it is now
+EiT-3 learns: ours, float16 132,806, ours 109,311, as it is 51,730. Fastest: ours, float16, 2.6 times as fast as it is now
+
+=== Where the time of our kernels goes, 1 + 3: a look with 4,096 cars, ours
+~\RocketPreTrain\.venv\Lib\site-packages\torch\profiler\profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+The card at 22.3 T. 4.41 ms
+  52.4%    16 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn
+  12.8%    10 jobs  add_norm
+  11.8%     6 jobs  act
+   6.7%     3 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn
+   5.5%     3 jobs  attend_one
+   3.2%     1 jobs  attend_all
+   2.3%     1 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1EEvNT_6ParamsE
+   2.0%     2 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nt
+   1.9%     1 jobs  inputs
+   0.6%     1 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nt
+   0.6%     1 jobs  pick
+
+=== Where the time of our kernels goes, 1 + 3: a step of learning, ours
+The card at 21.5 T. 13.68 ms
+  13.7%    23 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_tn
+  12.4%    16 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn
+   9.9%    10 jobs  _ZN7cutlass7Kernel2I67cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_64x1_nn_align8EEvNT_6Para
+   8.5%     1 jobs  descend
+   5.2%    40 jobs  Memcpy DtoD (Device -> Device)
+   4.9%     5 jobs  ampere_bf16_s16816gemm_bf16_64x64_ldg8_f2f_stages_64x5_nt
+   4.3%     1 jobs  momentum
+   3.6%     3 jobs  unattend_one
+   3.5%    13 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn
+   3.1%     1 jobs  ways
+   3.0%     6 jobs  act
+   2.9%     6 jobs  act_back
+   2.8%    10 jobs  norm_back
+   2.5%     6 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_tn
+   2.2%    20 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1EEvNT_6ParamsE
+   2.1%    10 jobs  add_norm
+   2.1%    10 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1EEvNT_6ParamsE
+   2.0%     1 jobs  unattend_all
+   1.7%     6 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nt
+   1.7%     3 jobs  ampere_s16816gemm_bf16_128x128_ldg8_stages_32x5_nt
+   1.6%     1 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nt
+   0.9%     3 jobs  attend_one
+   0.7%     6 jobs  ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_32x6_nt
+   0.6%     1 jobs  _ZN7cutlass7Kernel2I56cutlass_75_tensorop_bf16_s1688gemm_bf16_128x64_nn_align1EEvNT_6ParamsE
+
+=== Where the time of our kernels goes, 1 + 3: a look with 4,096 cars, ours, float16
+The card at 22.0 T. 3.48 ms
+  34.0%     6 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  16.4%    13 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+  15.5%    10 jobs  add_norm
+  15.3%     6 jobs  act
+   6.9%     3 jobs  attend_one
+   3.7%     1 jobs  attend_all
+   2.6%     1 jobs  _ZN7cutlass7Kernel2I47cutlass_75_tensorop_h1688gemm_128x128_nn_align1EEvNT_6ParamsE
+   2.3%     1 jobs  inputs
+   1.5%     2 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nt
+   1.0%     1 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   0.8%     1 jobs  pick
+   0.1%     4 jobs  Memset (Device)
+
+=== Where the time of our kernels goes, 1 + 3: a step of learning, ours, float16
+The card at 21.5 T. 11.22 ms
+  17.4%    26 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  11.2%    16 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_tn
+  10.0%     1 jobs  descend
+   6.4%    40 jobs  Memcpy DtoD (Device -> Device)
+   5.1%     1 jobs  momentum
+   5.0%     5 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   4.4%     3 jobs  unattend_one
+   3.9%     1 jobs  ways
+   3.5%     6 jobs  act_back
+   3.5%     6 jobs  act
+   3.4%    10 jobs  norm_back
+   3.0%    13 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_tn
+   2.9%    13 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   2.7%    10 jobs  _ZN7cutlass7Kernel2I45cutlass_75_tensorop_h1688gemm_64x64_tn_align1EEvNT_6ParamsE
+   2.7%    20 jobs  _ZN7cutlass7Kernel2I45cutlass_75_tensorop_h1688gemm_64x64_nn_align1EEvNT_6ParamsE
+   2.5%    10 jobs  add_norm
+   2.2%     1 jobs  unattend_all
+   1.7%     9 jobs  ampere_h1688gemm_256x64_ldg8_stages_32x1_nt
+   1.1%     3 jobs  attend_one
+   1.0%     1 jobs  _ZN7cutlass7Kernel2I46cutlass_75_tensorop_h1688gemm_128x64_nt_align1EEvNT_6ParamsE
+   0.9%     3 jobs  ampere_h1688gemm_128x128_ldg8_nt
+   0.8%     2 jobs  ampere_h16816gemm_128x128_ldg8_stages_32x5_nt
+   0.7%     2 jobs  gather
+   0.6%     1 jobs  attend_all
+
+=== Where the time of our kernels goes, EiT-4: a look with 4,096 cars, ours
+The card at 21.6 T. 7.65 ms
+  63.0%    18 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn
+  12.5%     6 jobs  act
+  12.4%     9 jobs  add_norm
+   5.1%     3 jobs  attend_all
+   1.5%     1 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn
+   1.4%     1 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1EEvNT_6ParamsE
+   1.3%     2 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nt
+   1.1%     1 jobs  inputs
+   1.1%     1 jobs  attend_one
+   0.4%     1 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nt
+   0.4%     1 jobs  pick
+
+=== Where the time of our kernels goes, EiT-4: a step of learning, ours
+The card at 21.5 T. 22.17 ms
+  22.9%    34 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn
+  17.5%    27 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_tn
+   9.5%     1 jobs  descend
+   7.5%    11 jobs  ampere_bf16_s16816gemm_bf16_64x64_ldg8_f2f_stages_64x5_nt
+   6.1%    40 jobs  Memcpy DtoD (Device -> Device)
+   5.4%     1 jobs  momentum
+   3.9%     1 jobs  ways
+   3.5%     3 jobs  unattend_all
+   3.4%     6 jobs  act
+   3.3%     6 jobs  act_back
+   3.0%     3 jobs  ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nt
+   2.4%     9 jobs  norm_back
+   2.3%     9 jobs  add_norm
+   1.4%    20 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_nn_align1EEvNT_6ParamsE
+   1.3%    10 jobs  _ZN7cutlass7Kernel2I55cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1EEvNT_6ParamsE
+   1.0%     3 jobs  attend_all
+   0.8%     5 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn
+   0.6%     4 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nt
+   0.5%     2 jobs  ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_tn
+   0.5%     2 jobs  gather
+   0.4%     1 jobs  unattend_one
+   0.4%     1 jobs  squares
+   0.4%     1 jobs  _ZN7cutlass7Kernel2I56cutlass_75_tensorop_bf16_s1688gemm_bf16_128x64_nn_align1EEvNT_6ParamsE
+   0.3%     1 jobs  ampere_s16816gemm_bf16_128x128_ldg8_stages_32x5_nt
+
+=== Where the time of our kernels goes, EiT-4: a look with 4,096 cars, ours, float16
+The card at 22.2 T. 5.98 ms
+  51.3%    14 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  16.2%     9 jobs  add_norm
+  16.1%     6 jobs  act
+   6.7%     3 jobs  attend_all
+   3.6%     5 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   1.5%     1 jobs  _ZN7cutlass7Kernel2I47cutlass_75_tensorop_h1688gemm_128x128_nn_align1EEvNT_6ParamsE
+   1.4%     1 jobs  inputs
+   1.4%     1 jobs  attend_one
+   0.9%     2 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nt
+   0.6%     1 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   0.5%     1 jobs  pick
+   0.0%     2 jobs  Memset (Device)
+
+=== Where the time of our kernels goes, EiT-4: a step of learning, ours, float16
+The card at 22.2 T. 18.77 ms
+  21.4%    34 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  13.7%    24 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_tn
+  11.3%     1 jobs  descend
+   7.7%    11 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   7.3%    40 jobs  Memcpy DtoD (Device -> Device)
+   5.7%     1 jobs  momentum
+   4.6%     1 jobs  ways
+   4.1%     3 jobs  unattend_all
+   4.0%     6 jobs  act
+   3.8%     6 jobs  act_back
+   2.8%     9 jobs  norm_back
+   2.5%     9 jobs  add_norm
+   1.6%    10 jobs  _ZN7cutlass7Kernel2I45cutlass_75_tensorop_h1688gemm_64x64_tn_align1EEvNT_6ParamsE
+   1.6%    20 jobs  _ZN7cutlass7Kernel2I45cutlass_75_tensorop_h1688gemm_64x64_nn_align1EEvNT_6ParamsE
+   1.1%     3 jobs  attend_all
+   0.9%     4 jobs  ampere_h16816gemm_128x128_ldg8_stages_32x5_nt
+   0.7%     5 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_tn
+   0.7%     5 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   0.5%     1 jobs  _ZN7cutlass7Kernel2I46cutlass_75_tensorop_h1688gemm_128x64_nt_align1EEvNT_6ParamsE
+   0.5%     2 jobs  gather
+   0.5%     1 jobs  unattend_one
+   0.5%     1 jobs  squares
+   0.4%     1 jobs  inputs
+   0.3%     3 jobs  ampere_h1688gemm_256x64_ldg8_stages_32x1_nt
+
+=== Summary
+1 + 3 plays with 64 cars: ours, float16 183,822, ours 157,403, recorded 45,007, as it is 6,783. Fastest: ours, float16, 27.1 times as fast as it is now
+1 + 3 plays with 1,024 cars: ours, float16 863,033, ours 692,584, recorded 259,337, as it is 107,701. Fastest: ours, float16, 8.0 times as fast as it is now
+1 + 3 plays with 4,096 cars: ours, float16 1,101,320, ours 887,923, recorded 336,423, as it is 245,400. Fastest: ours, float16, 4.5 times as fast as it is now
+1 + 3 learns: ours, float16 159,261, ours 133,655, recorded 67,868, as it is 58,172. Fastest: ours, float16, 2.7 times as fast as it is now
+EiT-4 plays with 64 cars: ours, float16 152,209, ours 123,650, as it is 6,665. Fastest: ours, float16, 22.8 times as fast as it is now
+EiT-4 plays with 1,024 cars: ours, float16 546,251, ours 448,665, as it is 90,879. Fastest: ours, float16, 6.0 times as fast as it is now
+EiT-4 plays with 4,096 cars: ours, float16 661,513, ours 515,334, as it is 182,757. Fastest: ours, float16, 3.6 times as fast as it is now
+EiT-4 learns: ours, float16 100,432, ours 85,889, as it is 40,396. Fastest: ours, float16, 2.5 times as fast as it is now
+2 + 4 plays with 64 cars: ours, float16 147,667, ours 121,457, as it is 5,949. Fastest: ours, float16, 24.8 times as fast as it is now
+2 + 4 plays with 1,024 cars: ours, float16 584,326, ours 467,712, as it is 91,537. Fastest: ours, float16, 6.4 times as fast as it is now
+2 + 4 plays with 4,096 cars: ours, float16 713,905, ours 571,463, as it is 179,482. Fastest: ours, float16, 4.0 times as fast as it is now
+2 + 4 learns: ours, float16 108,912, ours 93,611, as it is 40,836. Fastest: ours, float16, 2.7 times as fast as it is now
+EiT-3 plays with 64 cars: ours, float16 179,015, ours 148,375, as it is 7,235. Fastest: ours, float16, 24.7 times as fast as it is now
+EiT-3 plays with 1,024 cars: ours, float16 719,606, ours 592,032, as it is 103,530. Fastest: ours, float16, 7.0 times as fast as it is now
+EiT-3 plays with 4,096 cars: ours, float16 896,396, ours 703,622, as it is 228,331. Fastest: ours, float16, 3.9 times as fast as it is now
+EiT-3 learns: ours, float16 132,806, ours 109,311, as it is 51,730. Fastest: ours, float16, 2.6 times as fast as it is now

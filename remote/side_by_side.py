@@ -271,6 +271,7 @@ def main():
     def where(way, what):
         """Which kernels take the time."""
         C.stage(f"Where the time of our kernels goes, {args.networks[0]}: {what}, {way}")
+        head[0] = None
         with set_for(way) as products:
             net = new(args.networks[0])
             if what == LOOK:

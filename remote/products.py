@@ -88,6 +88,8 @@ class Fastest:
     def kernel(self, x, w, out, old=None, *factors):
         key = x.dtype, torch.backends.cuda.matmul.allow_fp16_accumulation, tuple(x.shape), w.shape[2], x.stride(2) == 1, w.stride(2) == 1, old is not None
         if key not in self.best:
+            if old is not None and old.data_ptr() == out.data_ptr():  # what is tried mustn't be added to it
+                old = out = old.clone()
             ways = {None: (lambda: self.usual[0](x, w, out=out)) if old is None else lambda: self.usual[1](old, x, w, beta=factors[1], alpha=factors[0], out=out)}
             ways |= {kernel: lambda kernel=kernel: by_triton(kernel, x, w, out, old, *factors) for kernel in KERNELS}
             took = {kernel: seconds(work) for kernel, work in ways.items()}

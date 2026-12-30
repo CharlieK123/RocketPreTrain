@@ -130,9 +130,9 @@ class Games:
     def look(self, rows):
         return hide(unfold(self.inputs[rows].float()))
 
-    def batch(self, rows, turn=True, times=None, rival=False, told=True):
+    def batch(self, rows, turn=True, times=None, rival=False, told=True, dream=None):
         """The rows as the bot sees them, a random half in the mirror, the odds of the person's moves, and
-        a dictionary with what later() says if there are times, and rival() if it's asked for."""
+        a dictionary with what later() says if there are times, the same for the times of `dream` under names of their own, and rival() if it's asked for."""
         x, ids, odds = self.look(rows), self.moves[rows].long(), self.odds[rows].float()
         kick = self.kick[rows]
         if (some := torch.nonzero(kick >= 0)[:, 0]).numel():
@@ -147,7 +147,8 @@ class Games:
             x = torch.where(turned, torch.cat(self.mirror.image(x.split(DIMS, 1)), 1), x)
             ids = torch.where(turned, self.mirror.move[ids], ids)
             odds = torch.where(turned, found / total.clamp_min(1e-9), odds)
-        return x, ids, odds, {**(self.later(rows, turned, times, told) if times else {}), **(self.rival(rows, turned) if rival else {})}
+        return x, ids, odds, {**(self.later(rows, turned, times, told) if times else {}), **(self.rival(rows, turned) if rival else {}),
+                              **({f"dream_{name}": v for name, v in self.later(rows, turned, dream, told=False).items()} if dream else {})}
 
     def orders(self, size, seed):
         """Batches of row numbers, pass after pass, each in an order of its own."""
@@ -174,13 +175,15 @@ def people_loss(agent, games, batches=30, size=2048):
     return total / min(batches, games.rows // size)
 
 
-def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0., far=0., anywhere=0.):
+def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow=.996, unseen=None, say=print, share=1., rival=0., far=0., anywhere=0., dream=0.):
     """Teach an agent people's moves. Returns the running mean of its weights as an agent, which is what plays.
 
     weight: what the foreseen moments count next to the moves. slow: how much of itself the network's slow copy keeps in every step.
     share: for how much of each batch it also has to foresee. rival: what the guess of the other player's move counts, if the agent has that head. far: what the big picture counts, if it has that one.
     anywhere: it learns that from other rows than the moves, from anywhere in the games, so many as a share of a batch. The rows to copy are the
-    good plays, which hardly ever end in a goal against."""
+    good plays, which hardly ever end in a goal against. dream: what the diffusion transformer beside the predictor counts, if it has one."""
+    if bool(dream) != bool(agent.dream) or dream and not (agent.ahead and agent.ahead.kind == "latents"):
+        raise ValueError("a weight for the dreams goes with an agent that has them, beside a predictor of latents")
     if bool(far) != bool(agent.far) or far and games.far is None:
         raise ValueError("the big picture needs a weight, an agent with Far, and far.npz of foresee_kinds.py in the games' folders")
     if bool(rival) != bool(agent.rival):
@@ -192,14 +195,14 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
     teacher = cloning.deepcopy(agent).requires_grad_(False) if agent.ahead and agent.ahead.kind == "latents" else None
     watched = list(zip(teacher.net.parameters(), agent.net.parameters())) if teacher else []
     batches, start, log = games.orders(size, seed), time.perf_counter(), []
-    seen = torch.zeros(4, device=device)
+    seen = torch.zeros(5, device=device)
     if anywhere:
         anyone, luck = torch.nonzero((games.far >= 0).any(1) & (games.kick < 0))[:, 0], torch.Generator(device).manual_seed(seed + 11)
     for step in range(steps):
         for group in optim.param_groups:
             group["lr"] = lr * min(1, .01 + 20 * step / steps) * (1 + math.cos(math.pi * step / steps))
         rows = next(batches)
-        x, ids, odds, more = games.batch(rows, times=agent.ahead.times if agent.ahead else None, rival=bool(rival), told=agent.about["told"])
+        x, ids, odds, more = games.batch(rows, times=agent.ahead.times if agent.ahead else None, rival=bool(rival), told=agent.about["told"], dream=agent.dream.times if dream else None)
         with half(device):
             tokens = agent.tokens(x)
             logits = agent.moves(tokens)
@@ -209,11 +212,17 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
             m = round(size * share)
             k, y, pressed, known = (more[name] for name in ("k", "y", "pressed", "known"))
             with torch.no_grad(), half(device):
-                target = agent.ahead.target(teacher.tokens(y[:m]) if teacher else None, agent.scaled(y[:m]))
+                later = teacher.tokens(torch.cat((y[:m], more["dream_y"][:m])) if dream else y[:m]) if teacher else None
+                target = agent.ahead.target(later[:m] if teacher else None, agent.scaled(y[:m]))
             with half(device):
                 missed = agent.ahead.loss(tokens[:m], k[:m], None if pressed is None else pressed[:m], target, known[:m])
             seen[1] += missed.detach()
             loss = loss + weight * missed
+            if dream:
+                with half(device):
+                    missed = agent.dream.loss(tokens[:m], more["dream_k"][:m], None, agent.dream.target(later[m:], None), more["dream_known"][:m])
+                seen[4] += missed.detach()
+                loss = loss + dream * missed
         if rival:
             with half(device):
                 guess = agent.rival(tokens)
@@ -246,6 +255,8 @@ def copy(agent, games, steps, lr, size=2048, weight=1., seed=0, average=.1, slow
                 log[-1]["rival"] = round(float(seen[2]) / n, 4)
             if far:
                 log[-1]["far"] = round(float(seen[3]) / n, 4)
+            if dream:
+                log[-1]["dream"] = round(float(seen[4]) / n, 4)
             if agent.ahead:
                 log[-1]["spread"] = round(spread(tokens[:1024].detach()), 1)
             seen.zero_()
@@ -342,7 +353,7 @@ class Practice:
         self.sim = simulator(matches, seed * 131 + 17, load_action_table(), **about) if simulator else Matches(matches, seed * 131 + 17, load_action_table(), weights=rewards, workers=workers, **about)
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
         self.target, self.warm, self.rate, self.phase, self.hold, self.prepare = target, warm, lr, phase, hold, prepare
-        self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival or name.startswith("far."))]
+        self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival or name.startswith(("far.", "dream.")))]
         apart = {id(p) for part in (agent.eye, agent.critic, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
         # The policy's weights, and those of a critic with an eye. Each is clipped for itself.
         self.groups, self.critic_lr = [g for g in ([p for p in self.weights if id(p) not in apart], [p for p in self.weights if id(p) in apart]) if g], critic_lr

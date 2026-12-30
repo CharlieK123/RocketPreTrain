@@ -1,4 +1,5 @@
 """python test_ffn_test.py: the networks with an FFN for each entity, and ffn_test.py on a small copy of the PC."""
+import json
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import torch.nn as nn
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
+from ffn_test import DECODERS, EIT
 from main import Model
 from model.light import network_of
 from model.modules import MLP, Block, CorrectedFFN, EntityAttention, EntityFFN, SplitFFN
@@ -230,6 +232,30 @@ class Job(unittest.TestCase):
             pc.stop_after(bot("shared-FFN", 2), "--rounds", "2")  # another round starts from other weights
             first, second = (torch.load(bot("shared-FFN", turn), weights_only=True)["model"]["transformer.policy.fc2.weight"] for turn in (1, 2))
             self.assertFalse(torch.allclose(first, second, atol=.02))
+
+            before, old = pc.files(), trained()
+            pc.stop_after(bot("1-and-3", 1, 3), "--decoders")  # the window is closed in the middle of the second training
+            out = pc.run("--decoders")
+            self.assertNotIn("Training: EiT, round 1", out)
+            self.assertIn("Training: 1 and 3, round 1", out)
+            self.assertNotIn("Short training test", out)
+            best, more = json.loads((pc.inner / "ffn_test-notes.json").read_text())["longer 1"]
+            played = {name: match["goals"] for name, match in json.loads((pc.inner / "ffn_test-matches.json").read_text()).items()}
+            goals = {kind: goals for kind in DECODERS for name, goals in played.items() if f"| {bot(kind.replace(' ', '-'), 1).name}" in name}
+            self.assertEqual(set(goals), set(DECODERS) - {EIT})
+            self.assertEqual(goals[best], max(goals.values()))
+            self.assertGreaterEqual(more, 1)
+            kinds = [*DECODERS, f"{best} for longer"]
+            self.assertEqual([name for name in trained() if name not in old], sorted(bot(kind.replace(" ", "-"), 1).name for kind in kinds))
+            self.assertEqual(end(out), ([(kind, EIT) for kind in kinds[1:]], kinds))
+            longer = torch.load(bot(kinds[-1].replace(" ", "-"), 1), weights_only=True)
+            self.assertEqual(int(longer["optimizer"]["state"][0]["step"]), 8 * more)
+            after = pc.files()
+            self.assertEqual({k: after[k] for k in before if k.suffix != ".json"}, {k: before[k] for k in before if k.suffix != ".json"})
+            out = pc.run("--decoders")
+            self.assertNotIn("=== Training", out)
+            self.assertNotIn("=== Matches", out)
+            self.assertEqual(pc.files(), after)
 
 
 if __name__ == "__main__":

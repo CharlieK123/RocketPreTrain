@@ -77,6 +77,15 @@ class TestFaster(unittest.TestCase):
         self.assertNotIn("ANOTHER LOSS", out.stdout)
         self.assertIn("own FFNs, 2 blocks", out.stdout)
 
+    def test_decoders(self):
+        out = subprocess.run([sys.executable, str(HERE / "faster.py"), "--device", "cpu", "--seconds", "0", "--warm", "2", "--rows", "32", "--decoders"],
+                             capture_output=True, text=True, timeout=1500)
+        print(out.stdout, out.stderr, flush=True)
+        self.assertEqual(out.returncode, 0)
+        lines = [line for line in out.stdout.splitlines() if "M" in line and line.endswith(" h")]
+        self.assertEqual(len(lines), 9)
+        self.assertNotIn(" - ", out.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

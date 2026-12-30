@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 9739
+seconds: 10423
 
 
 === Checks before anything is written
@@ -230,3 +230,25 @@ Those 9 of 108 parts were done before.
       [87 of 108 parts, about 33 minutes left]
       still running: ppo dit-2-128x4 ppo, copy latents 2 128x4, ppo plain-2-128x4 ppo
       still running: ppo dit-2-128x4 ppo, copy latents 2 128x4, ppo plain-2-128x4 ppo
+  PPO after BC with diffusion La-JEPA (DiT), training 3, 128x4: 4.03M decisions, 7.0 minutes, critic explains 84% (after its first 5 rounds 71%), KL from the start 0.27
+      [88 of 108 parts, about 31 minutes left]
+      still running: copy latents 2 128x4, ppo plain-2-128x4 ppo, match dit-2-128x4+ppo plain-0-128x4+ppo 256
+  PPO after BC with the same DiT without diffusion, training 3, 128x4: 4.03M decisions, 6.6 minutes, critic explains 84% (after its first 5 rounds 77%), KL from the start 0.29
+      [89 of 108 parts, about 29 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 3 against 1: 98-42-116, -0.24 goals a game (standard error 0.20), 182 seconds
+      [90 of 108 parts, about 28 minutes left]
+      still running: copy latents 2 128x4, match dit-2-128x4+ppo plain-1-128x4+ppo 256, match dit-2-128x4+ppo plain-2-128x4+ppo 256
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 3 against 2: 93-26-137, -0.67 goals a game (standard error 0.20), 170 seconds
+      [91 of 108 parts, about 27 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 3: 105-25-126, -0.28 goals a game (standard error 0.21), 170 seconds
+      [92 of 108 parts, about 26 minutes left]
+  BC with La-JEPA, training 3, 128x4: 11,050 steps, loss on unseen games 2.8642, 14.0 minutes
+      [93 of 108 parts, about 21 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 1 against 3: 70-34-152, -1.57 goals a game (standard error 0.22), 165 seconds
+      [94 of 108 parts, about 20 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 2 against 3: 115-21-120, -0.03 goals a game (standard error 0.22), 165 seconds
+      [95 of 108 parts, about 19 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 128x4, training 3 against 1: 81-23-152, -1.38 goals a game (standard error 0.21), 165 seconds
+      [96 of 108 parts, about 18 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 128x4, training 3 against 2: 64-20-172, -1.87 goals a game (standard error 0.20), 173 seconds
+      [97 of 108 parts, about 17 minutes left]

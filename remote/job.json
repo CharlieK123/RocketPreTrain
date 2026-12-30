@@ -1,7 +1,8 @@
 {
-  "id": "051-speed-of-four",
-  "about": "How much faster do 1 and 3, 2 and 4, EiT-3 and EiT-4 play and learn on kernels of our own than before? About 15 to 20 minutes, and nothing else runs after it. Today's code, our kernels and torch.compile side by side. It prints a line after each way and keeps nothing. Please leave games and videos off meanwhile, they slow the graphics card down",
+  "id": "052-speed-of-four-without-triton",
+  "about": "How much faster do 1 and 3, EiT-4, 2 and 4 and EiT-3 play and learn on kernels of our own than before? About 10 minutes, and nothing else runs after it. Without triton, whose kernels didn't compile in 051, so also without torch.compile. It prints a line after each way and keeps nothing. Please leave games and videos off meanwhile, they slow the graphics card down",
   "command": [
-    "remote/side_by_side.py"
+    "remote/side_by_side.py",
+    "--without-triton"
   ]
 }

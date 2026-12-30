@@ -112,6 +112,61 @@ class SmallTests(unittest.TestCase):
         again = subprocess.run([*self.command, "--steps", "13"], capture_output=True, text=True, encoding="utf-8", env=ENV)
         self.assertIn("begun with other settings", again.stdout + again.stderr)
 
+    def test_4_the_two_lists(self):
+        """--dit first, closed in the middle, then the long list for a while, then --dit to its end. Neither minds the other's parts."""
+        data = Path(self.tmp.name) / "again/data"
+        shutil.copytree(self.data, data, ignore=shutil.ignore_patterns("small-tests"))
+        command = [str(data) if part == str(self.data) else part for part in self.command]
+        done = lambda: {p: p.read_bytes() for p in (data / "processed/small-tests/done").glob("*.json")}
+
+        def until(finished, *more):
+            """The list until a part of this kind is finished. Returns what it wrote."""
+            run, lines = subprocess.Popen([*command, *more], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=ENV), []
+            for line in run.stdout:
+                lines.append(line)
+                if finished in line:
+                    break
+            run.kill()
+            run.stdout.close()
+            run.wait()
+            print(text := "".join(lines), flush=True)
+            self.assertIn(finished, text)
+            return text
+        text = until("BC with diffusion La-JEPA (DiT), training 1, 64x2: ", "--dit")
+        self.assertLess(text.index("BC with diffusion La-JEPA (DiT), alone: 64x2"), text.index("(DiT), training 1"))
+        first = done()
+        text = until("PPO after normal BC, training 1, 64x2", )
+        self.assertIn("parts were done before", text)
+        second = done()
+        self.assertEqual({p: second[p] for p in first}, first)
+        out = subprocess.run([*command, "--dit"], capture_output=True, text=True, encoding="utf-8", env=ENV)
+        print(out.stdout[-3000:], flush=True)
+        self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
+        last = done()
+        self.assertEqual({p: last[p] for p in second}, second)
+        for other in "BC with La-JEPA", "normal BC", "BC with the same DiT without diffusion":
+            self.assertRegex(out.stdout, rf"BC with diffusion La-JEPA \(DiT\) against {other}, after PPO, 64x2: [+-]\d")
+        self.assertRegex(out.stdout, r"BC with diffusion La-JEPA \(DiT\) against BC with La-JEPA, after PPO, 128x4: [+-]\d")
+
+    def test_5_errors_of_crossed_matches(self):
+        """Every bot plays all of the other kind: the error comes from how much the bots differ, not from the number of matches."""
+        import contextlib
+        import io
+        from types import SimpleNamespace
+        import small_tests as S
+        folder = Path(self.tmp.name) / "crossed"
+        (folder / "done").mkdir(parents=True)
+        better, worse, parts = [1., 2., 3.], [0., .5, 1.], {}
+        for a, x in enumerate(better):
+            for b, y in enumerate(worse):
+                parts[name := f"match dit-{a}-64x2+ppo latents-{b}-64x2+ppo 256"] = []
+                (folder / "done" / f"{name.replace(' ', '_')}.json").write_text(json.dumps({"ahead": x - y}))
+        args = SimpleNamespace(folder=folder, parts={"clock 64x2 128x4": [], **parts}, matches=8, length=8, onward=[1], longest=1)
+        (folder / "done/clock_64x2_128x4.json").write_text(json.dumps({"sizes": {"64x2": {"seconds": {"ppo": 1}}}, "need": {}, "free": 0}))
+        with contextlib.redirect_stdout(said := io.StringIO()):
+            S.summary(args)
+        self.assertIn("after PPO, 64x2: +1.50 (standard error 0.65)", said.getvalue())  # (1 / 3 + .25 / 3) ** .5
+
     def test_3_who_scores(self):
         """goals() alone says what foresee_kinds.py writes beside the kinds of situation."""
         import foresee_ppo as P

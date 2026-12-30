@@ -118,6 +118,21 @@ For the high-level side yes, and L also teaches details that F doesn't. The yard
 
 **Foreseeing plain positions instead of latents** (P, the same predictor, the later inputs as its target, two bots): after 3M of PPO +0.89 and +0.61 against N, and 1.77 (0.24) behind the five L bots, so less than half of the gain.
 
+## A diffusion transformer as the predictor (Charlie, 30 Dec 2026)
+> "i want to continue pushing on JEPA, i want the DiT future predictor, with multi horizons on my computer"
+
+**Built:** `Agent(foresee="dit")`, class `Dit` in `model/foresee.py`. The predictor of L is one block with one answer. This one is a diffusion transformer, as the World DiT of La-JEPA itself is: it gets the five tokens of the later moment mixed with noise and has to say what they were.
+- Two blocks, as wide as the bot. In each the five tokens of the future look at each other and at the five of now, which stay as they are, then a feed-forward network of its own per entity.
+- One of the three horizons (4, 8 or 15 decisions) is drawn per row, so the bot costs one extra look at a later row, as L. The horizon and the amount of noise shift, scale and gate every block (adaLN-zero).
+- Flow matching: z = level * x + (1 - level) * noise. The network names x and the error counts as that of the direction x - noise, so it's divided by (1 - level)^2, as in JiT (arXiv 2511.13720). The level's log odds have mean -0.8 and spread 0.8, so mostly noisy.
+- It isn't told what the players press. So there is more than one future, which is what the noise is for. The target is that of L: a slow copy of the network, no gradient.
+- `imagine()` turns noise into one possible future in 10 steps. A test has a moment with two possible futures: this one imagines one or the other, about equally often, and the same network without noise only knows their mean.
+- `foresee="dit-plain"` is the same transformer without noise. It tells the effect of the diffusion from that of the larger predictor.
+
+**What a step costs** (64 wide, 2 blocks, lab core, four trainings side by side): normal 105 ms, L 213, both DiT kinds 271. So for the same time a bot with the DiT gets about 0.39 of the normal steps, L 0.49. Not measured on a graphics card yet.
+
+**On the PC:** `remote/small_tests.py --dit`, see OPERATIONS. Results: none yet.
+
 ## What explains it
 - **Normal BC throws the state of the match away.** A small reader on the frozen tokens, 40 unseen games, area under the ROC curve (0.5 is guessing), mean of two bots:
 

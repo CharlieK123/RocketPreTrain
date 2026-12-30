@@ -219,6 +219,9 @@ def main():
                         except Exception:
                             traceback.print_exc()
                             line = f"{'doesn' + chr(39) + 't play here':>{14 * len(CARS) + 28}}"
+                    if way == RECORDED and NETWORKS[name].get("moves"):
+                        print(f"{way:23}{line}   the trainer can't record this network", flush=True)
+                        continue
                     try:
                         speed, ready, loss, memory = learning(name, way)
                         usual = first.setdefault(name, (speed, loss))

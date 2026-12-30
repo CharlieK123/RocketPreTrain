@@ -274,7 +274,7 @@ class TestBuilds(unittest.TestCase):
     def test_for_the_card(self):
         """NVIDIA's compiler, which only PyTorch for graphics cards brings along, takes the kernels for an RTX 3060."""
         try:
-            model.card.compiler()
+            print(model.card.compiler()._name, flush=True)
         except (OSError, StopIteration):
             self.skipTest("this PyTorch is for processors only")
         source = (HERE.parent / "model" / "card.cu").read_text(encoding="utf-8")

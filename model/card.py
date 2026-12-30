@@ -37,7 +37,7 @@ KINDS = {torch.bfloat16: [], torch.float16: ["-DFP16"], torch.float32: ["-DFULL"
 def compiler():
     """NVIDIA's compiler as PyTorch brings it along: a file beside its own ones in Windows, a package of its own in Linux."""
     if sys.platform == "win32":
-        return ctypes.CDLL(str(next((Path(torch.__file__).parent / "lib").glob("nvrtc64_*.dll"))))
+        return ctypes.CDLL(str(next(file for file in (Path(torch.__file__).parent / "lib").glob("nvrtc64_*.dll") if ".alt" not in file.name)))  # that one lacks a part
     folder = next(Path(torch.__file__).parent.parent.glob("nvidia/cu*/lib/libnvrtc.so*")).parent
     ctypes.CDLL(str(next(folder.glob("libnvrtc-builtins.so*"))), mode=ctypes.RTLD_GLOBAL)
     return ctypes.CDLL(str(next(folder.glob("libnvrtc.so*"))))

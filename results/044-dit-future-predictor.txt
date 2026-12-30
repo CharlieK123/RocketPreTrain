@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 660
+seconds: 1329
 
 
 === Checks before anything is written
@@ -34,3 +34,17 @@ Those 9 of 108 parts were done before.
   PPO after BC with La-JEPA, training 3, 64x2: 4.03M decisions, 5.0 minutes, critic explains 86% (after its first 5 rounds 78%), KL from the start 0.26
       [12 of 108 parts, about 313 minutes left]
       still running: copy dit 0 64x2, copy plain 0 64x2, copy dit 1 64x2
+      still running: copy dit 0 64x2, copy plain 0 64x2, copy dit 1 64x2
+  BC with the same DiT without diffusion, training 1, 64x2: 9,870 steps, loss on unseen games 2.9117, 11.0 minutes
+      [13 of 108 parts, about 254 minutes left]
+  BC with diffusion La-JEPA (DiT), training 1, 64x2: 9,993 steps, loss on unseen games 2.9100, 11.1 minutes
+      [14 of 108 parts, about 206 minutes left]
+      still running: copy dit 1 64x2, ppo plain-0-64x2 ppo, ppo dit-0-64x2 ppo
+      still running: copy dit 1 64x2, ppo plain-0-64x2 ppo, ppo dit-0-64x2 ppo
+  PPO after BC with the same DiT without diffusion, training 1, 64x2: 4.03M decisions, 4.8 minutes, critic explains 82% (after its first 5 rounds 76%), KL from the start 0.27
+      [15 of 108 parts, about 218 minutes left]
+  PPO after BC with diffusion La-JEPA (DiT), training 1, 64x2: 4.03M decisions, 4.8 minutes, critic explains 84% (after its first 5 rounds 75%), KL from the start 0.33
+      [16 of 108 parts, about 207 minutes left]
+  BC with diffusion La-JEPA (DiT), training 2, 64x2: 9,993 steps, loss on unseen games 2.9088, 11.1 minutes
+      [17 of 108 parts, about 179 minutes left]
+      still running: copy plain 1 64x2, match dit-0-64x2+ppo plain-0-64x2+ppo 256, match dit-0-64x2+ppo latents-0-64x2+ppo 256

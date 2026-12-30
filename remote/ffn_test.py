@@ -27,6 +27,9 @@ needs to pick the move, with several numbers of blocks for both (DECODERS). All 
 plays in the same order and the same recipe. Each learns half as long as those above and plays the EiT. Then the final: the best one
 plays the kind of the best bot, and if the second is close, both learn once more from other weights and play each other. At the end the
 best of the faster ones learns for as many minutes as the EiT took. What comes out is one ranking: goals, learning speed, playing speed.
+--card with the name of a network asks something else: is it as good if it learns on kernels of our own (model/card.py)? It learns once more on
+them in bfloat16 and once in float16, from the same weights and the same plays, and both play the one that has learned as usual. Only the
+learned kick-offs that stand in for people's, about 8% of the rows, are drawn anew for each training.
 
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
@@ -65,6 +68,7 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean. The mos
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
             "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4}}
+ON_OUR_KERNELS = {" on our kernels": "bfloat16", " on our kernels in float16": "float16"}
 DEEPER = {"2 and 5": {"fitted": (5, 5), "decoder": 5}, "2 and 7": {"fitted": (5, 5), "decoder": 7}}  # faster.py measures them, they learn only with --deeper
 WHAT = """All work on five tokens: own car, other car, ball, game and pads, and get the same numbers.
 "separate FFN" is the network of the best bot so far, with 8 blocks. Only its inputs are those of the others now.
@@ -93,6 +97,7 @@ def main():
     p.add_argument("--fitted", action="store_true", help="Also the network of model/entity.py, against own FFNs")
     p.add_argument("--decoders", action="store_true", help="Only the networks of DECODERS")
     p.add_argument("--deeper", action="store_true", help="With --decoders, also those of DEEPER")
+    p.add_argument("--card", choices=[kind.replace(" ", "-") for kind in DECODERS if kind != SEPARATE], help="Only this network, trained on our own kernels, against the same trained as usual")
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--steps", type=int, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
@@ -100,12 +105,15 @@ def main():
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
+    args.decoders |= bool(args.card)
     if args.decoders and args.rounds > 1:
         p.error("--decoders trains the best two a second time by itself.")
     args.steps = args.steps or STEPS // (1 + args.decoders)
     if args.deeper:
         DECODERS.update(DEEPER)
-    kinds_of = dict(DECODERS if args.decoders else KINDS)
+    twin = (args.card or "").replace("-", " ")
+    ours = {twin + name: half for name, half in ON_OUR_KERNELS.items()} if twin else {}
+    kinds_of = dict.fromkeys((twin, *ours), DECODERS[twin]) if twin else dict(DECODERS if args.decoders else KINDS)
 
     import torch
     import compare_bots
@@ -144,8 +152,9 @@ def main():
     def train(kind, turn, epochs, batches, to, go_on=None, log_every=1000):
         torch.manual_seed(66 + turn)
         model = network(**kinds_of[kind]).scale_to(usual)
+        card = kind in ours and {"half": getattr(torch, ours[kind])}
         Optimise(epochs=epochs, minibatch_size=A.BATCH, shards=batches, model=model, device=args.device, log_every=log_every, checkpoint_prefix=str(to),
-                 label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(longer.get(kind, size) * PIECES * A.BATCH), about=about)
+                 label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(longer.get(kind, size) * PIECES * A.BATCH), about=about, card=card)
 
     def prepare_for(kind):
         """Only a network that writes several moves gets the next ones along with a row."""
@@ -161,6 +170,8 @@ def main():
     if "longer 1" in known:  # chosen before networks were added to the list
         known.setdefault("longer 1 of", [kind for kind in speed if kind in DECODERS and kind != EIT])
     turns = [([EIT], [])] + [([kind], [(EIT, kind)] + [pair for pair in RIVALS if kind == pair[1]]) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
+    if twin:
+        turns = [([twin], [])] + [([kind], [(twin, kind)]) for kind in ours]
     trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
@@ -174,7 +185,7 @@ def main():
     def named(pairs, turn):
         return [tuple(f"{kind} {turn}{C.COOL}" for kind in pair) for pair in pairs]
 
-    print(WHAT * args.decoders, flush=True)
+    print(WHAT * (args.decoders and not twin), flush=True)
     hours, plan = 0, []
     for turn in range(1, args.rounds + 1):
         for kinds, pairs in turns:
@@ -183,7 +194,7 @@ def main():
             hours += left / 3600 + sum(book.key(pair, args.games) not in book.played for pair in pairs) * MATCH / 60
             plan.append((turn, kinds, pairs))
             print(f"  round {turn}, {', '.join(kinds)}, and their matches: done after about {hours:.1f} hours", flush=True)
-    if args.decoders:
+    if args.decoders and not twin:
         once = size * PIECES * A.BATCH / speed[EIT] / 3600
         for what, trainings, matches in ("the final", 2, 3), (f"the best of the faster ones for as long as the {EIT}", 1, 1):
             hours += trainings * once + matches * MATCH / 60
@@ -231,7 +242,7 @@ def main():
     for turn, kinds, pairs in plan:
         if (played := go(turn, kinds, pairs)):
             goals[kinds[-1]] = played[0]["goals"]  # against the EiT, with --decoders
-    if not args.decoders:
+    if not args.decoders or twin:
         return
 
     def pair_of(a, b):

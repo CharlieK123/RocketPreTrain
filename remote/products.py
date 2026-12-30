@@ -1,8 +1,8 @@
 """The matrix products of model/card.py, each by whatever is fastest on this graphics card: PyTorch's own, or one of triton's kernels.
 
-Once the small jobs are gone, a network's time goes into its products. NVIDIA's library, which PyTorch uses, picks a kernel for each of them by the size of the
-matrices alone. Here every product tries some on the card itself when it's first needed, in about 0.1 seconds, and keeps the fastest. remote/side_by_side.py
-measures whether that is worth it.
+Once the small jobs are gone, a network's time goes into its products. NVIDIA's cuBLAS, which PyTorch uses, picks a kernel for each of them by the size of the
+matrices alone. Here every product tries that, NVIDIA's other library cuBLASLt, and some of triton's on the card itself when it's first needed, in about 0.1
+seconds, and keeps the fastest. remote/side_by_side.py measures whether that is worth it.
 
     with Fastest() as fastest:
         look = Look(net, 4096).record()
@@ -17,7 +17,7 @@ import triton.language as tl
 
 # Rows and columns of the result that a block of threads works out, how much of what is summed up it reads at a time, its warps, and how many reads are under way
 KERNELS = (128, 128, 64, 8, 3), (128, 128, 32, 8, 4), (128, 64, 64, 4, 3), (64, 128, 64, 4, 3), (64, 256, 64, 8, 3), (64, 64, 64, 4, 3)
-TIMES = 12
+TIMES, OTHER = 12, "cuBLASLt"
 
 
 @triton.jit
@@ -60,7 +60,7 @@ def by_triton(kernel, x, w, out, old=None, alpha=1, beta=1):
 
 class Fastest:
     """While it's entered, whatever is built out of torch.bmm and torch.baddbmm gets the fastest products. best: for each kind of product what it takes and by
-    which kernel, None for PyTorch's own."""
+    which kernel."""
 
     def __init__(self):
         self.best, self.calls = {}, collections.Counter()
@@ -76,23 +76,31 @@ class Fastest:
     def bmm(self, x, w, *, out=None):
         if out is None:  # not from model/card.py
             return self.usual[0](x, w)
-        kernel = self.kernel(x, w, out)
-        self.usual[0](x, w, out=out) if kernel is None else by_triton(kernel, x, w, out)
+        self.product(self.kernel(x, w, out), x, w, out)
 
     def baddbmm(self, old, x, w, *, out=None, alpha=1, beta=1):
         if out is None:
             return self.usual[1](old, x, w, beta=beta, alpha=alpha)
-        kernel = self.kernel(x, w, out, old, alpha, beta)
-        self.usual[1](old, x, w, beta=beta, alpha=alpha, out=out) if kernel is None else by_triton(kernel, x, w, out, old, alpha, beta)
+        self.product(self.kernel(x, w, out, old, alpha, beta), x, w, out, old, alpha, beta)
+
+    def product(self, kernel, x, w, out, old=None, alpha=1, beta=1):
+        """kernel: None for cuBLAS, OTHER, or one of KERNELS."""
+        if isinstance(kernel, tuple):
+            return by_triton(kernel, x, w, out, old, alpha, beta)
+        library = torch.backends.cuda.preferred_blas_library
+        usual = library()
+        library("cublaslt" if kernel else "cublas")
+        try:
+            self.usual[0](x, w, out=out) if old is None else self.usual[1](old, x, w, beta=beta, alpha=alpha, out=out)
+        finally:
+            library(usual)
 
     def kernel(self, x, w, out, old=None, *factors):
         key = x.dtype, torch.backends.cuda.matmul.allow_fp16_accumulation, tuple(x.shape), w.shape[2], x.stride(2) == 1, w.stride(2) == 1, old is not None
         if key not in self.best:
             if old is not None and old.data_ptr() == out.data_ptr():  # what is tried mustn't be added to it
                 old = out = old.clone()
-            ways = {None: (lambda: self.usual[0](x, w, out=out)) if old is None else lambda: self.usual[1](old, x, w, beta=factors[1], alpha=factors[0], out=out)}
-            ways |= {kernel: lambda kernel=kernel: by_triton(kernel, x, w, out, old, *factors) for kernel in KERNELS}
-            took = {kernel: seconds(work) for kernel, work in ways.items()}
+            took = {kernel: seconds(lambda: self.product(kernel, x, w, out, old, *factors)) for kernel in (None, OTHER, *KERNELS)}
             self.best[key] = min(took, key=took.get), min(took.values()), took[None]
         self.calls[key] += 1
         return self.best[key][0]
@@ -105,8 +113,8 @@ class Fastest:
             times, sums = self.calls[key] // runs, 2 * many * rows * inner * columns / 1e12
             whole = [whole[0] + times * usual, whole[1] + times * fastest]
             lines.append(f"  {f'{times} of {many} x {rows:,} x {inner:,} x {columns:,}':33}{times * usual * 1000:>8.3f} ms, {sums / usual:>4.1f} trillion a second"
-                         f"{times * fastest * 1000:>10.3f} ms, {sums / fastest:>4.1f} trillion a second by {'PyTorch' if kernel is None else kernel}")
-        return f"  Its products take {whole[0] * 1000:.2f} ms by PyTorch, {whole[1] * 1000:.2f} ms by the fastest. The largest:\n" + "\n".join(lines[:most])
+                         f"{times * fastest * 1000:>10.3f} ms, {sums / fastest:>4.1f} trillion a second by {kernel or 'cuBLAS'}")
+        return f"  Its products take {whole[0] * 1000:.2f} ms by cuBLAS, {whole[1] * 1000:.2f} ms by the fastest. The largest:\n" + "\n".join(lines[:most])
 
 
 def seconds(work):

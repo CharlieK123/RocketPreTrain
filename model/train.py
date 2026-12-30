@@ -130,6 +130,7 @@ def Optimise(
         f"BF16: {use_bf16} | "
         f"Compiled: {compile_model} | "
         + "Recorded | " * bool(record)
+        + "Own kernels | " * bool(card)
         + ("Muon" if muon else f"Fused AdamW: {using_cuda}")
     )
 

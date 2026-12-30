@@ -164,7 +164,8 @@ def lines(n):
 class Jobs:
     """The way through a network for `rows` rows at a time.
 
-    half: what its values and weights are in between two kernels: torch.bfloat16 as in PyTorch's autocast, torch.float16 or torch.float32."""
+    half: what its values and weights are in between two kernels: torch.bfloat16 as in PyTorch's autocast, torch.float16 or torch.float32. In float16 the sums of
+    the products are kept in float16 too. That is twice as fast on paper, and still nearer to float32 than bfloat16 is (docs/handoff/ARCHITECTURE.md)."""
 
     learns = False
 
@@ -206,8 +207,13 @@ class Jobs:
 
     @torch.no_grad()
     def run(self):
-        for job in self.jobs:
-            job()
+        sums = torch.backends.cuda.matmul
+        usual, sums.allow_fp16_accumulation = sums.allow_fp16_accumulation, torch.float16 in (self.half, self.turned)
+        try:
+            for job in self.jobs:
+                job()
+        finally:
+            sums.allow_fp16_accumulation = usual
 
     def record(self):
         """From now on the processor starts all jobs with a single call."""
@@ -378,13 +384,14 @@ class Look(Jobs):
 class Learner(Jobs):
     """A step of learning as model/train.py takes it with Muon: the slopes, no longer than 1 together, the step (model/muon.py) and the running mean.
 
-    larger: slopes are worked out so many times too large. torch.float16 needs it, because it knows no numbers as small as the slopes of a mean over a batch.
+    larger: slopes are worked out so many times too large. torch.float16 needs it, because it knows no numbers as small as the slopes of a mean over a batch. It
+    gets half as many as there are rows, if nothing else is said.
     turned: what Muon turns its matrices in, if not `half`."""
 
     learns = True
 
-    def __init__(self, net, rows, larger=1., decay=.01, **kind):
-        self.larger, self.decay, self.steps = float(larger), decay, 0
+    def __init__(self, net, rows, larger=None, decay=.01, **kind):
+        self.larger, self.decay, self.steps = float(larger or (rows / 2 if kind.get("half") == torch.float16 else 1)), decay, 0
         super().__init__(net, rows, **kind)
 
     def finish(self):

@@ -92,7 +92,7 @@ It's the same network, and a checkpoint of either way goes on with the other. `r
 | float16 | 0.2e-5 | 0.2% | 0.7% |
 | float16, sums in float16 | 0.4e-5 | 0.3% | 1.4% |
 
-`Look(net, cars, half=torch.float16)` and `Optimise(card={"half": torch.float16, "larger": 1024.})` with `torch.backends.cuda.matmul.allow_fp16_accumulation = True` do that. `larger` keeps small slopes from becoming 0. 1/2, 8 and 128 times the rows of a batch gave the same. And NVIDIA's library picks its kernel by the size of the matrices alone. `remote/products.py` tries six kernels of triton's beside it on the card for each product and keeps the fastest. `remote/side_by_side.py` measures all of it next to today's code and `torch.compile`.
+`Look(net, cars, half=torch.float16)` and `Optimise(card={"half": torch.float16})` do that. The slopes are worked out half as many times too large as there are rows, so that small ones don't become 0. 8 and 128 times as many gave the same. And NVIDIA's cuBLAS, which PyTorch uses, picks its kernel by the size of the matrices alone. `remote/products.py` tries NVIDIA's other library, cuBLASLt, and six kernels of triton's beside it on the card for each product and keeps the fastest. `remote/side_by_side.py` measures all of it next to today's code and `torch.compile`.
 
 **Attention of its own for each entity (29 Dec 2026).** `Model(attention="own")` gives each entity queries, keys, values and an output layer of its own (`EntityAttention`), next to `ffn="own"`. Weights of the full size with sight: 7,112,731 with everything shared, 15,534,107 with own attention, 23,930,907 with own feed-forward networks, 32,352,283 with both. The sums per row stay the same. It hasn't been trained on the PC, and its speed there isn't measured.
 

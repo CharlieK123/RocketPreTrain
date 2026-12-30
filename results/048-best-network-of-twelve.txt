@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 6aafb583e58f405b736fe3ad0385fded1fc29d23
-seconds: 2732
+seconds: 3730
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -229,3 +229,86 @@ Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-5_1-mean_8.pt
 === Matches
 
 1 and 5 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 92, drew 32, lost 132
+Goal difference per game: -0.50 (95% interval -0.86 to -0.14)
+                                      EiT with 4 blocks 1 network alone at temperature 0.5            1 and 5 1 network alone at temperature 0.5
+  goals per game                                                                      4.95                                                  4.45
+    within 6 s of a kick-off                                                          0.06                                                  0.09
+  ball touches per minute                                                             40.8                                                  41.7
+  flips per minute                                                                    12.2                                                  12.1
+  full boost tanks per minute                                                          3.2                                                   3.2
+  clean landings                                                                     77.8%                                                 78.2%
+  time with wheels down                                                              66.7%                                                 67.1%
+  time driving on walls                                                               4.6%                                                  4.7%
+  time stuck on roof or side                                                          1.0%                                                  1.0%
+  average speed (uu/s)                                                                1357                                                  1353
+  average speed towards ball                                                           502                                                   497
+  average boost                                                                         42                                                    42
+
+                                              8 of 10 people  EiT with 4 blocks 1 network alone at temperature 0.5            1 and 5 1 network alone at temperature 0.5
+  ball touches per minute                       15.2 to 23.5                                                 21.5                                                  21.4 
+    with the other car close by                   4.7 to 9.0                                                 10.3*                                                 10.3*
+  shots on goal per minute                      1.89 to 4.30                                                 2.54                                                  2.40 
+  touches with wheels off the ground              49% to 71%                                                  47%*                                                  45%*
+  speed when touching the ball                  1352 to 1601                                                 1296*                                                 1281*
+  speed the ball gains towards the goal           289 to 672                                                  418                                                   409 
+  flips per minute                              10.1 to 15.1                                                  9.9*                                                  9.6*
+  full boost tanks per minute                     3.2 to 5.3                                                  3.5                                                   3.4 
+  small boost pads per minute                    8.8 to 14.0                                                  6.4*                                                  6.3*
+  boost used per minute                           433 to 567                                                  310*                                                  305*
+  boost in the tank                                 36 to 49                                                   44                                                    44 
+  time behind the ball                            69% to 81%                                                  71%                                                   71% 
+  time nearer to the ball than the other          41% to 58%                                                  49%                                                   50% 
+  time within 250 units of the ball                6% to 12%                                                  15%*                                                  15%*
+  distance to the ball                          1133 to 1556                                                 1123*                                                 1119*
+  time with wheels down                           49% to 64%                                                  69%*                                                  70%*
+  time driving on walls                             4% to 9%                                                   5%                                                    5% 
+  time at top speed                               12% to 22%                                                   9%*                                                   8%*
+  speed                                         1402 to 1593                                                 1334*                                                 1330*
+  speed towards the ball                          355 to 584                                                  410                                                   404 
+  how unlike the average person                        0.78                                                  1.39                                                  1.45 
+  (7.8 minutes)
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+separate FFN 1                24.0M         20,443   loss 3.2850, agreed 27.1%   loss 2.5646, agreed 41.2%
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+1 and 3 that writes 4 moves 1     7.9M         35,965   loss 3.2754, agreed 27.3%   loss 2.5669, agreed 40.8%
+1 and 5 1                      8.7M         43,358   loss 3.2882, agreed 27.1%   loss 2.5708, agreed 40.7%
+EiT with 3 blocks 1           10.0M         45,946   loss 3.2856, agreed 27.2%   loss 2.5665, agreed 41.0%
+A lower loss is better.
+
+separate FFN 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 116, drew  23, lost 117, goals per game -0.09 (SE 0.20), +0.01 of it within 6 s of a kick-off, unlike people 1.46 v 1.37
+1 and 3 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  88, drew  44, lost 124, goals per game -0.47 (SE 0.19), +0.08 of it within 6 s of a kick-off, unlike people 1.41 v 1.41
+1 and 3 that writes 4 moves 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won 104, drew  39, lost 113, goals per game -0.24 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.42 v 1.41
+1 and 5 1 network alone at temperature 0.5 v EiT with 4 blocks 1 network alone at temperature 0.5 won  92, drew  32, lost 132, goals per game -0.50 (SE 0.19), +0.04 of it within 6 s of a kick-off, unlike people 1.45 v 1.39
+
+=== Training: 1 and 7, round 1, about 7 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6003 | Acc: 23.15% | 38,390 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2752 | Acc: 26.85% | 38,610 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1481 | Acc: 29.50% | 38,626 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0474 | Acc: 31.70% | 38,390 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9796 | Acc: 33.04% | 38,994 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9208 | Acc: 34.36% | 38,550 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8873 | Acc: 35.12% | 38,580 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8689 | Acc: 35.47% | 38,909 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-7_1-mean_8.pt
+
+=== Matches
+
+1 and 7 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 102, drew 29, lost 125

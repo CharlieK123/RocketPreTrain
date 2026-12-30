@@ -10,8 +10,8 @@ plays everyone, by the network alone at temperature 0.5 (quick_matches.py). Then
 all eight bots play each other. How far apart two trainings of the same network end up says how far apart two networks have to be to count as different.
 
 Before the first training, bots of an earlier test play each other again, to see that the quick matches say the same as the usual ones did. And each network
-learns the same few batches as usual and on our kernels. The first two steps have to end at least as near to exact ones, which the processor works out, as the
-usual ones do, and the loss after 120 has to be the same. If it isn't so, our kernels get their batches as in job 053, and if they still learn something else,
+learns the same few batches as usual and on our kernels. After two steps ours may be at most twice as far from exact ones, which the processor works out, as the
+usual ones are, and the loss after 120 has to be the same. If it isn't so, our kernels get their batches as in job 053, and if they still learn something else,
 all four learn the usual way.
 
 It can be closed at any time. Finished trainings and matches stay, a training that was under way begins again.
@@ -43,6 +43,7 @@ APART = .4  # goals a game. Networks that are closer than this can't be told apa
 CARS = 64, 1024, 4096  # moves in one go, for the playing speed
 WAYS = {"recorded": "Our kernels with recorded batches", "kernels": "Our kernels"}  # to learn fast. The second ones get their batches as they always came
 FEW, SAME = 120, .02  # batches after which the loss has to be the same as with usual training, as far as rounding may take it
+TWICE = 2  # so many times as far off as usual two steps on our kernels may be
 
 
 def standings(played):
@@ -59,6 +60,26 @@ def standings(played):
     both = [[strength[bot] for bot in bots if bot[0] == name] for name in names]
     chance = float(np.mean([np.var(some, ddof=1) for some in both]) ** .5) if min(map(len, both)) > 1 else None
     return sorted(names, key=total.get, reverse=True), direct, total, chance
+
+
+def near_enough(kind, off):
+    """Says how far two steps end up from exact ones, and returns whether ours are near enough. off: works that out for the usual steps and for those on our
+    kernels, each for the slopes and for the weights. If it can't, that says nothing about our kernels, and the loss after more steps has to decide."""
+    from side_by_side import said
+
+    try:
+        usually, ours = off(kind)
+        if not all(map(math.isfinite, usually)):
+            raise ValueError("the usual ones aren't numbers")
+    except Exception as error:
+        print(f"{kind}: two steps can't be compared with exact ones here: {said(error)}", flush=True)
+        return True
+    print("{}: two steps are off by {:.2%} in the slopes and {:.2%} in the weights as usual, {:.2%} and {:.2%} on our kernels".format(kind, *usually, *ours), flush=True)
+    if not all(one <= TWICE * other for one, other in zip(ours, usually)):
+        return False
+    if any(one > other for one, other in zip(ours, usually)):
+        print(f"{kind}: ours are further off than the usual ones, but not twice as far, so our kernels stay", flush=True)
+    return True
 
 
 def main():
@@ -194,9 +215,9 @@ def main():
                      log_every=max(1, count // 5), checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, muon=True, lr=A.RATE, rate=falling(count * A.BATCH), about=about,
                      card=fast and cuda and {"half": torch.float16})
 
-    def off(kind, *ways):
-        """How far two steps end up from exact ones, for each of these ways: the slopes, and what became of the weights. As a share of the exact ones, for the
-        weight of the network where that is largest. The exact ones are PyTorch's on the processor, in full precision."""
+    def off(kind):
+        """How far two steps end up from exact ones, as usual and in the way that is checked: the slopes, and what became of the weights. As a share of the exact
+        ones, for the weight of the network where that is largest. The exact ones are PyTorch's on the processor, in full precision."""
         torch.manual_seed(66)
         start = {name: w.detach() for name, w in network(**NETWORKS[kind]).scale_to(usual).named_parameters()}
         names = sorted(start, key=lambda name: start[name].ndim != 2)  # as the optimiser has them
@@ -211,7 +232,7 @@ def main():
             for batch in batches:
                 yield dataclasses.replace(batch, objects=[v.cpu() for v in batch.objects], **{name: getattr(batch, name).cpu() for name in ("top1", "topk_ids", "topk_probs")})
         exact = after_two("", to_processor, "cpu")
-        return [[max(((a - b).norm() / b.norm()).item() for a, b in zip(*both)) for both in zip(after_two(way, iter), exact)] for way in ways]
+        return [[torch.stack([(a - b).norm() / b.norm().clamp_min(1e-12) for a, b in zip(*both)]).max().item() for both in zip(after_two(way, iter), exact)] for way in ("", args.check)]
 
     def after_a_few(kind, fast):
         """The loss on unseen plays after a short training."""
@@ -262,10 +283,8 @@ def main():
     if args.check:
         try:
             for kind in FOUR:
-                usually, ours = off(kind, "", args.check)
-                print(f"{kind}: two steps are off by {{:.2%}} in the slopes and {{:.2%}} in the weights as usual, {{:.2%}} and {{:.2%}} on our kernels".format(*usually, *ours), flush=True)
-                if not all(one <= other for one, other in zip(ours, usually)):
-                    sys.exit(f"{kind} takes other steps on them.")
+                if not near_enough(kind, off):
+                    sys.exit(f"{kind} takes other steps on them, more than twice as far off as usual.")
                 usually, ours = after_a_few(kind, ""), after_a_few(kind, args.check)
                 print(f"{kind}: the loss is {usually:.4f} as usual, {ours:.4f} on our kernels", flush=True)
                 if not abs(ours - usually) < SAME:

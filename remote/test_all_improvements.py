@@ -369,7 +369,7 @@ class SmallPC:
         return out
 
     def stop_after(self, checkpoint, *more):
-        """Start the job, and close its window as soon as this checkpoint is there."""
+        """Start the job, and close its window as soon as this checkpoint is there. Returns what it said until then."""
         with tempfile.TemporaryFile() as out:
             job, end = self.start(*more, out=out), time.monotonic() + 600
             while not checkpoint.exists() and time.monotonic() < end and job.poll() is None:
@@ -377,11 +377,13 @@ class SmallPC:
             ended = job.poll()
             job.kill()
             job.wait()
+            out.seek(0)
+            said = out.read().decode("utf-8", "replace")
             if not checkpoint.exists():
-                out.seek(0)
-                print(out.read().decode("utf-8", "replace"))
+                print(said)
                 raise AssertionError(f"{checkpoint.name} was never written, exit code {ended}, {platform.processor()}")
         time.sleep(1)
+        return said
 
     def files(self):
         return {name: content for name, content in hashes(self.root).items() if name.suffix != ".alive"}

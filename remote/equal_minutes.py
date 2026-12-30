@@ -10,8 +10,9 @@ plays everyone, by the network alone at temperature 0.5 (quick_matches.py). Then
 all eight bots play each other. How far apart two trainings of the same network end up says how far apart two networks have to be to count as different.
 
 Before the first training, bots of an earlier test play each other again, to see that the quick matches say the same as the usual ones did. And each network
-learns the same few batches as usual and on our kernels, to see that the loss is the same. If it isn't, our kernels get their batches as in job 053, and if they
-still learn something else, all four learn the usual way.
+learns the same few batches as usual and on our kernels. The first two steps have to end at least as near to exact ones, which the processor works out, as the
+usual ones do, and the loss after 120 has to be the same. If it isn't so, our kernels get their batches as in job 053, and if they still learn something else,
+all four learn the usual way.
 
 It can be closed at any time. Finished trainings and matches stay, a training that was under way begins again.
 
@@ -19,6 +20,7 @@ It can be closed at any time. Finished trainings and matches stay, a training th
 """
 import argparse
 import contextlib
+import dataclasses
 import gc
 import io
 import itertools
@@ -182,15 +184,34 @@ def main():
     check, unseen = Plays(new_games, best=True, plans=(True, False), air=False, device=args.device), A.NextoPlay("validation", plays, A.BATCH, plain=True)
     usual = A.some_rows(plays, args.device).cpu()
 
-    def train(kind, turn, count, to, fast, watched=None):
+    def train(kind, turn, count, to, fast, watched=None, device=args.device):
         """fast: one of WAYS, or nothing. watched: a short try, and what its batches go through on their way."""
         torch.manual_seed(66 + turn)
         gc.collect(), torch.cuda.empty_cache()
         batches = Stream(plays, turn, fast in ("recorded", True))  # True: in notes from before there were two ways
         with contextlib.redirect_stdout(io.StringIO() if watched else sys.stdout):
-            Optimise(epochs=1, minibatch_size=A.BATCH, shards=lambda epoch: (watched or iter)(batches(count)), model=network(**NETWORKS[kind]).scale_to(usual), device=args.device,
+            Optimise(epochs=1, minibatch_size=A.BATCH, shards=lambda epoch: (watched or iter)(batches(count)), model=network(**NETWORKS[kind]).scale_to(usual), device=device,
                      log_every=max(1, count // 5), checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, muon=True, lr=A.RATE, rate=falling(count * A.BATCH), about=about,
                      card=fast and cuda and {"half": torch.float16})
+
+    def off(kind, *ways):
+        """How far two steps end up from exact ones, for each of these ways: the slopes, and what became of the weights. As a share of the exact ones, for the
+        weight of the network where that is largest. The exact ones are PyTorch's on the processor, in full precision."""
+        torch.manual_seed(66)
+        start = {name: w.detach() for name, w in network(**NETWORKS[kind]).scale_to(usual).named_parameters()}
+        names = sorted(start, key=lambda name: start[name].ndim != 2)  # as the optimiser has them
+
+        def after_two(*how):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+                train(kind, 0, 2, f"{tmp}/try", *how)
+                bot = torch.load(f"{tmp}/try_1.pt", map_location="cpu", weights_only=True)
+            return [bot["optimizer"]["state"][k]["mean"] for k in range(len(names))], [bot["model"][name] - start[name] for name in names]
+
+        def to_processor(batches):
+            for batch in batches:
+                yield dataclasses.replace(batch, objects=[v.cpu() for v in batch.objects], **{name: getattr(batch, name).cpu() for name in ("top1", "topk_ids", "topk_probs")})
+        exact = after_two("", to_processor, "cpu")
+        return [[max(((a - b).norm() / b.norm()).item() for a, b in zip(*both)) for both in zip(after_two(way, iter), exact)] for way in ways]
 
     def after_a_few(kind, fast):
         """The loss on unseen plays after a short training."""
@@ -241,8 +262,12 @@ def main():
     if args.check:
         try:
             for kind in FOUR:
+                usually, ours = off(kind, "", args.check)
+                print(f"{kind}: two steps are off by {{:.2%}} in the slopes and {{:.2%}} in the weights as usual, {{:.2%}} and {{:.2%}} on our kernels".format(*usually, *ours), flush=True)
+                if not all(one <= other for one, other in zip(ours, usually)):
+                    sys.exit(f"{kind} takes other steps on them.")
                 usually, ours = after_a_few(kind, ""), after_a_few(kind, args.check)
-                print(f"{kind}: {usually:.4f} as usual, {ours:.4f} on our kernels", flush=True)
+                print(f"{kind}: the loss is {usually:.4f} as usual, {ours:.4f} on our kernels", flush=True)
                 if not abs(ours - usually) < SAME:
                     sys.exit(f"{kind} learns something else on them.")
             return measure(args.check)

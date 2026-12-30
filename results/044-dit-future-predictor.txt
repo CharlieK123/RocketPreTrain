@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 3805
+seconds: 4464
 
 
 === Checks before anything is written
@@ -115,3 +115,18 @@ Those 9 of 108 parts were done before.
       [45 of 108 parts, about 122 minutes left]
   BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 64x2, training 1 against 3: 95-38-123, -0.45 goals a game (standard error 0.21), 147 seconds
       [46 of 108 parts, about 121 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 3: 96-21-139, -0.60 goals a game (standard error 0.21), 149 seconds
+      [47 of 108 parts, about 120 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 1 against 3: 110-33-113, +0.04 goals a game (standard error 0.21), 148 seconds
+      [48 of 108 parts, about 120 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 64x2, training 2 against 3: 113-32-111, -0.14 goals a game (standard error 0.22), 148 seconds
+      [49 of 108 parts, about 119 minutes left]
+  BC with diffusion La-JEPA (DiT) against BC with La-JEPA, after PPO, 64x2, training 2 against 3: 91-39-126, -0.77 goals a game (standard error 0.20), 147 seconds
+      [50 of 108 parts, about 118 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 3 against 1: 121-32-103, +0.40 goals a game (standard error 0.21), 143 seconds
+      [51 of 108 parts, about 118 minutes left]
+  BC with diffusion La-JEPA (DiT) against normal BC, after PPO, 64x2, training 3 against 2: 112-37-107, +0.23 goals a game (standard error 0.21), 145 seconds
+      [52 of 108 parts, about 117 minutes left]
+      still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
+      still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4
+      still running: copy normal 2 64x2, copy dit 0 128x4, copy plain 0 128x4

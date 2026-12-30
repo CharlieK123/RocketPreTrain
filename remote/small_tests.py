@@ -22,6 +22,12 @@ because they only hold the best plays, and what comes after a play is often miss
 everything takes and gives all kinds the same time. Several parts run at once, as many as the memory of the graphics card and the computer allows.
 
 It can be closed at any time. Every finished part is kept, and a double-click goes on with the next. It ends by itself.
+
+--dit: only what tells whether a diffusion transformer is the better predictor of the future. Its parts are the same as on the long list where
+both have them, so nothing is trained twice, whichever list comes first.
+       dit        latents 0.3, 1, 3, 6 and 10 seconds ahead. That far ahead much can happen, and a diffusion transformer can make any of it out of noise
+       plain      the same transformer without noise, just as far ahead, which has one answer for what comes. So it tells what the diffusion is good for
+     Both kinds, latents (up to one second ahead) and normal, in both sizes, for the same time of training, then the same PPO. Every bot plays all bots of the other kind.
 """
 import argparse
 import json
@@ -41,12 +47,15 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import numpy as np
 
 BEST = "checkpoint_v4_all-improvements-with-Nexto-plain-own-FFNs_all-mean_20.pt"
-KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}, "picture": {"foresee": "latents", "far": 256}}
+TIMES, FAR = (4, 8, 15), (4, 15, 45, 90, 150)  # decisions ahead, 15 a second
+KINDS = {"normal": {}, "latents": {"foresee": "latents"}, "goals": {"far": 1}, "picture": {"foresee": "latents", "far": 256},
+         "dit": {"foresee": "dit", "told": False, "times": FAR}, "plain": {"foresee": "dit-plain", "told": False, "times": FAR}}
 BESIDE = {"goals": {"far": 1., "anywhere": .5}, "picture": {"far": .3}}  # how much that counts next to the moves
-WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next", "picture": "BC with high-level La-JEPA"}
+WORDS = {"normal": "normal BC", "latents": "BC with La-JEPA", "goals": "BC with who scores next", "picture": "BC with high-level La-JEPA",
+         "dit": "BC with diffusion La-JEPA (DiT)", "plain": "BC with the same DiT without diffusion"}
 WAYS = {"ppo": (False, False), "critic": (True, False), "both": (True, True)}  # prepared, and with latents
-TIMES = 4, 8, 15
 SMALL, BIGGER = "64x2", "128x4"
+DITS = "dit", "plain"  # the kinds of --dit, each measured by a tick of its own
 RATE = 5e-3
 PPO = dict(lr=2e-4, target=.01, tether=.03, epochs=2, entropy=.003, gamma=.995)
 FROZEN, STILL, PREPARE = 5, 4, 8  # rounds that only teach the critic's head before PPO, the same before preparing, and rounds of preparing
@@ -114,7 +123,7 @@ def rows(args, number):
         game, player, row = (kept[name][some].astype(np.int64) for name in ("game", "player", "row"))
         key = (game * 2 + player) * (1 << 24) + row
         text.append(f"{some.sum():,} rows of {len(np.unique(game)):,} games {'to learn from' if split == 'train' else 'to check on'}, "
-                    f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later")
+                    f"{float((key[15:] == key[:-15] + 15).mean()):.0%} have the row a second later, {float((key[150:] == key[:-150] + 150).mean()):.0%} the one 10 seconds later")
     del room
     (home / "room.npy").unlink()
     return f"every play of shard {number}: {', and '.join(text)}", {}
@@ -188,12 +197,17 @@ def pace(args, plays, kind, size):
 
 def tick(args, kind, *sizes):
     """The same as clock for one kind that came later."""
-    plays, out = games(args, far=f"far-{teacher_of(0)}"), {}
+    import torch
+    plays, out = games(args, far=f"far-{teacher_of(0)}" if kind == "picture" else "goals"), {}
     for size in sizes:
         ms, normal = pace(args, plays, kind, size), pace(args, plays, "normal", size)
         out[size] = {"ms": {kind: ms}, "steps": {kind: max(1, round(args.steps * normal / ms))}}
     text = [f"{size} {v['ms'][kind]:.1f} ms a step, {v['steps'][kind]:,} steps" for size, v in out.items()]
-    return f"{WORDS[kind]}, alone: {', '.join(text)}", {"sizes": out}
+    need = {"copy": torch.cuda.max_memory_reserved() + 5e8} if args.device == "cuda" else {}
+    if "times" in KINDS[kind]:
+        left = plays.left[plays.learn]
+        text.append("of the rows to learn from " + ", ".join(f"{float((left >= t).float().mean()):.0%} go on for {t / 15:.1f} seconds" for t in KINDS[kind]["times"]) + ", and only those foresee that far")
+    return f"{WORDS[kind]}, alone: {', '.join(text)}", {"sizes": out, "need": need}
 
 
 def clock(args, *sizes):
@@ -256,6 +270,8 @@ def measured(args):
         for size, more in later["sizes"].items():
             for name, values in more.items():
                 found[0]["sizes"][size][name].update(values)
+        for what, most in later.get("need", {}).items():
+            found[0]["need"][what] = max(most, found[0]["need"].get(what, 0))
     return found[0]
 
 
@@ -309,7 +325,8 @@ def match(args, a, b, count):
     bots = [P.load(file_of(args, name), args.device)[0].eval() for name in (a, b)]
     start, seed = time.perf_counter(), 100 + sum(map(ord, a + b))
     r = P.result(P.duel(*bots, int(count), seed=seed, device=args.device, steps=args.play, simulator=Matches))
-    return f"{against(args, a, b)}, training {int(a.split('-')[1]) + 1}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
+    first, second = (int(name.split("-")[1]) + 1 for name in (a, b))
+    return f"{against(args, a, b)}, training {first}{f' against {second}' if first != second else ''}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
 
 
 def look(args, name):
@@ -365,14 +382,17 @@ def plan(args):
     def bot(name):
         """The parts that make this bot, and the last of them."""
         start, _, way = name.partition("+")
-        last = f"copy {start.replace('-', ' ')}"
+        last, needs = f"copy {start.replace('-', ' ')}", [ready]
         if start.startswith("picture"):
             view = f"kinds {teacher_of(start.split('-')[1])}"
             parts.setdefault(view, [bot(f"latents-{view[6:]}-{SMALL}")])
             first = f"kinds {teacher_of(0)}"
             parts.setdefault(first, [bot(f"latents-{first[6:]}-{SMALL}")])
             parts.setdefault(f"tick picture {SMALL} {BIGGER}", [first])
-        parts.setdefault(last, [f"tick picture {SMALL} {BIGGER}", view] if start.startswith("picture") else [ready])
+            needs = [f"tick picture {SMALL} {BIGGER}", view]
+        if start.startswith(DITS):
+            needs = [f"tick {start.split('-')[0]} {SMALL} {BIGGER}"]
+        parts.setdefault(last, needs)
         for way in ["ppo", *marks[:marks.index(way) + 1]] if way in marks else [way] if way else []:
             parts.setdefault(f"ppo {start} {way}", [last])
             last = f"ppo {start} {way}"
@@ -380,6 +400,15 @@ def plan(args):
 
     def match(a, b, count):
         parts[f"match {a} {b} {count}"] = [bot(a), bot(b)]
+
+    if args.dit:
+        parts |= {f"tick {kind} {SMALL} {BIGGER}": [ready] for kind in DITS}
+        for size in SMALL, BIGGER:
+            for new in range(args.trainings):
+                for other in "plain", "latents", "normal":
+                    for a, b in [(new, old) for old in range(new + 1)] + [(old, new) for old in range(new)]:
+                        match(f"dit-{a}-{size}+ppo", f"{other}-{b}-{size}+ppo", args.games)
+        return parts
 
     def go_on(seed):
         for k, mark in enumerate(marks):
@@ -525,14 +554,22 @@ def run(args, beside):
 
 def summary(args):
     """Every comparison over its trainings."""
-    found = defaultdict(list)
+    found = defaultdict(dict)
     for name in args.parts:
         if name.startswith("match") and note(args, name).exists():
             _, a, b, _ = name.split()
-            found[against(args, a, b)].append(known(args, name)["ahead"])
-    for words, ahead in found.items():
-        spread = f"(standard error {np.std(ahead, ddof=1) / len(ahead) ** .5:.2f})" if len(ahead) > 1 else "(one training)"
-        print(f"  {words}: {np.mean(ahead):+.2f} {spread}, each {', '.join(f'{v:+.2f}' for v in ahead)}", flush=True)
+            found[against(args, a, b)][a.split("-")[1], b.split("-")[1]] = known(args, name)["ahead"]
+    for words, played in found.items():
+        ahead, bots = list(played.values()), [sorted(set(some)) for some in zip(*played)]
+        error = np.std(ahead, ddof=1) / len(ahead) ** .5 if len(ahead) > 1 else None
+        if len(ahead) > max(map(len, bots)):  # Every bot played several of the other kind. What counts is how much the bots of a kind differ, not how many matches there were.
+            means = [[np.mean([v for pair, v in played.items() if pair[side] == bot]) for bot in some] for side, some in enumerate(bots)]
+            error = sum(np.var(some, ddof=1) / len(some) for some in means if len(some) > 1) ** .5
+        print(f"  {words}: {np.mean(ahead):+.2f} {'(one training)' if error is None else f'(standard error {error:.2f})'}, each {', '.join(f'{v:+.2f}' for v in ahead)}", flush=True)
+
+
+DIT = """What tells whether the diffusion helps is the DiT against the same DiT without diffusion: both look equally far ahead, at the same rows.
+  BC with La-JEPA only looks up to a second ahead, with a smaller predictor. So against that one, more than one thing is different."""
 
 
 def main():
@@ -555,6 +592,7 @@ def main():
     p.add_argument("--games", type=int, default=256, help="of a match after PPO, half as many before it")
     p.add_argument("--play", type=int, default=5 * 900, help="decisions of a car in a game")
     p.add_argument("--beside", type=int, default=3, help="parts at once, at most")
+    p.add_argument("--dit", action="store_true", help="only what tells whether a diffusion transformer is the better predictor of the future")
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
     if not args.data:
@@ -576,7 +614,7 @@ def main():
         stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
     for name in "done", "logs", "bots", "rows":
         (args.folder / name).mkdir(parents=True, exist_ok=True)
-    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "best", "beside", "device", "trainings")}
+    settings = {name: v for name, v in vars(args).items() if name not in ("data", "folder", "parts", "best", "beside", "device", "trainings", "dit")}
     file = args.folder / "settings.json"
     if file.exists() and json.loads(file.read_text()) != settings:
         stop(f"{args.folder.name} was begun with other settings: {file.read_text()}")
@@ -601,6 +639,8 @@ def main():
         failed = run(args, 1)
     stage("Goals a game, the mean over the trainings and its standard error")
     summary(args)
+    if args.dit:
+        print(f"  {DIT}", flush=True)
     print(f"\n{(time.monotonic() - start) / 60:.0f} minutes this time.", flush=True)
     if failed:
         stop(f"{len(failed)} parts failed twice: {', '.join(failed)}. The next start tries them again.")

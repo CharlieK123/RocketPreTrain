@@ -102,6 +102,24 @@ class Foreseeing(unittest.TestCase):
                 np.testing.assert_allclose(pressed[i, who, :steps].numpy(), want, atol=1e-5)
                 self.assertEqual(float(pressed[i, who, steps:].abs().sum()), 0)
 
+    def test_ten_seconds_ahead(self):
+        """Up to 10 seconds later it's still the right row, and where the game or the play ends before that, a nearer one or none is taken."""
+        times, (game, player, row) = (4, 15, 45, 90, 150), self.where
+        rows = torch.arange(len(row))
+        turned = torch.zeros(len(rows), 1, dtype=torch.bool)
+        for told in True, False:
+            more = self.games.later(rows, turned, times, told)
+            self.assertEqual(more["pressed"] is None, not told)
+            steps, left = np.array(times)[more["k"]], 399 - row
+            np.testing.assert_array_equal(more["known"], left >= 4)
+            there = left >= 4
+            self.assertTrue((steps[there] <= left[there]).all())
+            self.assertEqual(set(steps[there & (left < 90)]), {4, 15, 45})
+            share = np.bincount(more["k"][torch.from_numpy(left >= 150)], minlength=5) / (left >= 150).sum()
+            self.assertTrue((np.abs(share - .2) < .05).all(), share)
+            what = self.seen[row[there] + steps[there], game[there], player[there]]
+            np.testing.assert_allclose(more["y"][torch.from_numpy(there)], self.P.hide(torch.from_numpy(what)), atol=2e-2)
+
     def test_later_in_ppo(self):
         """The same for rows that the bot played itself. No later row lies behind the end of a play."""
         agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents")
@@ -133,13 +151,56 @@ class Foreseeing(unittest.TestCase):
         self.assertIsNone(later.grad)
         self.assertGreater(float(agent.net.encoder.ball_encoder.fc1.weight.grad.abs().sum()), 0)
 
+    def test_the_diffusion_transformer(self):
+        """Of a moment with two possible futures it imagines one or the other, for each horizon the right ones. Without noise it only knows their mean."""
+        from model.foresee import Dit
+        torch.manual_seed(0)
+        now, both = torch.randn(8, 5, 64), torch.nn.functional.layer_norm(torch.randn(3, 8, 5, 64), (64,))
+        both[:, :, 1:] = both[:, :, :1]  # what one entity does fits what the others do
+        found = {}
+        for noisy in True, False:
+            dit = Dit(64, False, (4, 8, 15), noisy, blocks=1)
+            optim = torch.optim.AdamW(dit.parameters(), 3e-3)
+            for step in range(300):
+                k, row, side = torch.randint(3, (256,)), torch.randint(8, (256,)), torch.randint(2, (256,)) * 2. - 1
+                optim.param_groups[0]["lr"] = 3e-3 * (1 - step / 300)
+                loss = dit.loss(now[row], k, None, (both[k, row] * side[:, None, None]).unbind(1), torch.ones(256, dtype=torch.bool))
+                optim.zero_grad()
+                loss.backward()
+                optim.step()
+            k, row = torch.arange(3).repeat_interleave(8 * 50), torch.arange(8).repeat(3 * 50)
+            found[noisy] = (dit.imagine(now[row], k) * both[k, row]).mean(2)  # 1: exactly the one future, -1: the other
+        self.assertGreater(float((found[True].abs() > .7).float().mean()), .9)
+        each = (found[True][:, 0] > 0).view(3, 50, 8).float().mean(1)
+        self.assertGreater(float(each.min()), .1)
+        self.assertLess(float(each.max()), .9)
+        self.assertGreater(float((found[True].sign() == found[True][:, :1].sign()).float().mean()), .95)
+        self.assertLess(float(found[False].abs().mean()), .1)
+
+    def test_the_diffusion_transformer_teaches_the_network(self):
+        """The network that looks at now learns from it, the later moment gets no gradient, and rows without one count nothing."""
+        from model.foresee import Agent
+        for kind in "dit", "dit-plain":
+            for told in True, False:
+                agent = Agent(64, 1, kind, told, times=(4, 8, 15))
+                torch.nn.init.normal_(agent.ahead.out[0].weight)  # it starts at zero, and then nothing passes it in the first step
+                x, k, pressed, known = torch.randn(32, 234), torch.randint(3, (32,)), torch.rand(32, 2, 15, 8), torch.arange(32) < 20
+                later = torch.randn(32, 5, 64, requires_grad=True)
+                tokens = agent.tokens(x)
+                tokens.retain_grad()
+                agent.ahead.loss(tokens, k, pressed, agent.ahead.target(later, None), known).backward()
+                self.assertIsNone(later.grad)
+                self.assertGreater(float(agent.net.encoder.ball_encoder.fc1.weight.grad.abs().sum()), 0)
+                self.assertTrue((tokens.grad[:20].abs().sum((1, 2)) > 0).all())
+                self.assertEqual(float(tokens.grad[20:].abs().sum()), 0)
+
     def test_hidden_as_in_training(self):
         from every_play import tell
         x = torch.randn(16, 234)
         self.assertTrue(torch.equal(self.P.hide(x), tell(x, torch.full((16,), -1), torch.full((16,), -1), air=False)))
 
     def test_all_of_it_and_going_on(self):
-        for kind, rival, times in ("", False, AHEAD), ("latents", False, AHEAD), ("inputs", False, (3,)), ("latents", True, (4, 30)), ("", True, AHEAD):
+        for kind, rival, times in ("", False, AHEAD), ("latents", False, AHEAD), ("inputs", False, (3,)), ("latents", True, (4, 30)), ("", True, AHEAD), ("dit", False, (4, 15, 45, 90, 150)), ("dit-plain", False, (4,)):
             agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee=kind, rival=rival, times=times)
             guess = {"rival": .5} if rival else {}
             bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, unseen=self.games, say=lambda s: None, **guess)

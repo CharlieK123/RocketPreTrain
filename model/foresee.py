@@ -6,24 +6,26 @@ last block each entity has a token, and from the five tokens of now a small extr
 decisions later, told what both players press until then. What it should have predicted comes from the network itself (a slow copy of it, or how it saw that moment
 in play) and gets no gradient, so it can't make its own homework easier. In play the extra block isn't used at all.
 
-    agent = Agent(width=256, blocks=8, foresee="latents")   # "inputs": it predicts the plain numbers of later rows instead
+    agent = Agent(width=256, blocks=8, foresee="latents")   # "inputs": it predicts the plain numbers of later rows instead. "dit": a diffusion transformer
     tokens = agent.tokens(x)                                # x [n, 234]
     agent.moves(tokens), agent.worth(agent.seen(x, tokens)) # log odds of the 279 moves, and the critic's value for PPO
     agent.ahead.loss(tokens, k, pressed, agent.ahead.target(later, x_later), known)
 """
 import copy
+import math
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 from main import Model
-from model.modules import MLP, Block, MultiHeadAttPool
+from model.modules import MLP, Block, MultiHeadAttPool, ffn_of
 
 DIMS = 26, 22, 9, 7, 170
 AHEAD = 1, 2, 4, 8, 15  # decisions, 67 ms each. An agent can have others
+WAVES = 64  # numbers that say how much noise there is
 HIDDEN = 6, 7, 8, 57, 58, 60, 61, 62, 63  # its own turning, clock, score and kick-off, as in every_play.tell without plans
-KINDS = "", "latents", "inputs"
+KINDS = "", "latents", "inputs", "dit", "dit-plain"  # the last two foresee latents too, with a diffusion transformer, and the same one without noise (Dit)
 
 
 def hide(x):
@@ -73,6 +75,91 @@ class Ahead(nn.Module):
         return sum(((guess.float() - true) ** 2).mean(1) @ share for guess, true in zip(self(tokens, k, pressed), target)) / len(self.sizes)
 
 
+class DitBlock(nn.Module):
+    """A block of a diffusion transformer (Peebles and Xie, 2023). The five tokens of the future look at each other and at the five of now, which
+    stay as they are. How much noise there is and how far ahead it looks shift and scale what goes into both halves and what comes out (adaLN-zero)."""
+
+    def __init__(self, width, heads):
+        super().__init__()
+        self.heads = heads
+        self.norm = nn.LayerNorm(width, eps=1e-6, elementwise_affine=False)
+        self.ask, self.answer, self.now, self.out = nn.Linear(width, width), nn.Linear(width, 2 * width), nn.Linear(width, 2 * width), nn.Linear(width, width)
+        self.fwd = ffn_of("own", width, 4 * width)
+        self.steer = nn.Linear(width, 6 * width)
+        nn.init.zeros_(self.steer.weight)
+        nn.init.zeros_(self.steer.bias)
+
+    def forward(self, x, now, how):
+        shift, scale, gate, shift2, scale2, gate2 = self.steer(how)[:, None].chunk(6, -1)
+        z = self.norm(x) * (1 + scale) + shift
+        keys, values = torch.cat((self.answer(z), self.now(now)), 1).chunk(2, -1)
+        split = [part.unflatten(-1, (self.heads, -1)).transpose(1, 2) for part in (self.ask(z), keys, values)]
+        x = x + gate * self.out(F.scaled_dot_product_attention(*split).transpose(1, 2).flatten(2))
+        return x + gate2 * self.fwd(self.norm(x) * (1 + scale2) + shift2)
+
+
+class Dit(Ahead):
+    """The predictor as a diffusion transformer, like the World DiT of La-JEPA.
+
+    Ahead has one answer for a moment, so when the other player may come or stay, the best it can do is the mean of both, which never happens.
+    This one learns to turn noise into the later tokens, step by step, and other noise may become another future (imagine). In training it gets the later
+    tokens x mixed with noise, z = level * x + (1 - level) * noise, and has to say what x was. That's the flow matching of the paper with the network
+    naming x instead of the direction x - noise, which works better for tokens with few directions of their own (JiT, arXiv 2511.13720), and its
+    error counts as the error of that direction. The levels are mostly noisy, else z gives the answer away and nothing is learned about now.
+
+    noisy: without it the level is always 0 and there is no noise either. So it's the same network, with one answer like Ahead."""
+    LEVEL = -.8, .8  # mean and spread of the level's log odds, from JiT
+
+    def __init__(self, width, told, times, noisy=True, blocks=2):
+        super().__init__(width, "latents", told, times)
+        self.noisy, heads = noisy, width // 64
+        self.block = nn.ModuleList(DitBlock(width, heads) for _ in range(blocks))
+        self.before = nn.LayerNorm(width)
+        self.own, self.into = nn.Linear(width, width), nn.Linear(width, width) if noisy else None
+        self.level = MLP(WAVES, width, width) if noisy else None
+        self.last = nn.Linear(width, 2 * width)
+        self.norm = nn.LayerNorm(width, eps=1e-6, elementwise_affine=False)
+        for layer in self.last, *self.out:
+            nn.init.zeros_(layer.weight)
+            nn.init.zeros_(layer.bias)
+
+    def forward(self, tokens, k, pressed, noised=None, level=None):
+        """noised [n, 5, width], level [n]: only if it's noisy."""
+        now = self.before(tokens)
+        how, x = self.when(k), self.own(now)
+        if self.presses:
+            how = how + sum(layer(p.flatten(1)) for layer, p in zip(self.presses, pressed.unbind(1)))
+        if self.noisy:
+            angle = 1000 * level[:, None] * torch.exp(-math.log(10_000) * torch.arange(WAVES // 2, device=level.device) / (WAVES // 2))
+            how, x = how + self.level(torch.cat((angle.cos(), angle.sin()), 1)), x + self.into(noised)
+        how = F.silu(how)
+        for block in self.block:
+            x = block(x, now, how)
+        shift, scale = self.last(how)[:, None].chunk(2, -1)
+        x = self.norm(x) * (1 + scale) + shift
+        return [layer(x[:, i]) for i, layer in enumerate(self.out)]
+
+    def loss(self, tokens, k, pressed, target, known):
+        if not self.noisy:
+            return super().loss(tokens, k, pressed, target, known)
+        x, share = torch.stack(target, 1), known.float() / known.sum().clamp_min(1)
+        level = torch.sigmoid(self.LEVEL[0] + self.LEVEL[1] * torch.randn(len(x), device=x.device))
+        noised = torch.lerp(torch.randn_like(x), x, level[:, None, None])
+        off = torch.stack(self(tokens, k, pressed, noised, level), 1).float() - x
+        return (off ** 2).mean((1, 2)) / (1 - level).clamp_min(.05) ** 2 @ share
+
+    @torch.no_grad()
+    def imagine(self, tokens, k, pressed=None, steps=10):
+        """One possible future of each row [n, 5, width]: from pure noise in some steps to later tokens. Other noise gives another one."""
+        if not self.noisy:
+            return torch.stack(self(tokens, k, pressed), 1).float()
+        x, levels = torch.randn(tokens.shape, device=tokens.device), torch.linspace(0, 1, steps + 1).tolist()
+        for a, b in zip(levels, levels[1:]):
+            clean = torch.stack(self(tokens, k, pressed, x, torch.full((len(x),), a, device=x.device)), 1).float()
+            x = x + (b - a) * (clean - x) / (1 - a)
+        return x
+
+
 class Far(nn.Module):
     """The big picture: which kind of situation the match is in 3, 6 and 10 seconds later (remote/foresee_kinds.py), or a goal before that.
     It isn't told what anybody presses. It gives odds, so when the other player may come or stay, both can be likely at once. Only there in training."""
@@ -110,7 +197,8 @@ class Agent(nn.Module):
         self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
         nn.init.zeros_(self.critic[1].fc2.weight)
         about = self.about
-        self.ahead = Ahead(width, about["foresee"], about["told"], about["times"]) if about["foresee"] else None
+        kind, told, times = about["foresee"], about["told"], about["times"]
+        self.ahead = Dit(width, told, times, noisy=kind == "dit") if kind.startswith("dit") else Ahead(width, kind, told, times) if kind else None
 
     def look(self, like=None):
         """From now on the critic and the predictor look with a copy of the network of `like`, any agent, or of this one."""

@@ -113,10 +113,9 @@ class Book:
     def play(self, matches, games, tell=lambda pair, goals: None):
         """The goals of each match and the early ones, both [games, 2]. tell: hears of each new match when it's over."""
         left = [pair for pair in dict.fromkeys(matches) if self.key(pair, games) not in self.played]
-        for tries, at_once in enumerate((min(self.workers, MOST), 2, 1)):
-            if not left:
-                break
-            pool = ProcessPoolExecutor(min(at_once, len(left)), multiprocessing.get_context("spawn"))
+        at_once, whole = min(self.workers, MOST, len(left)), True
+        while left:
+            pool = ProcessPoolExecutor(at_once, multiprocessing.get_context("spawn"))
             try:
                 jobs = {pool.submit(one, ([self.files[bot] for bot in pair], games, zlib.crc32(self.key(pair, games).encode()) >> 2, self.steps, self.device, self.kernels)): pair
                         for pair in left}
@@ -128,8 +127,9 @@ class Book:
             except Exception as error:  # most likely out of memory
                 if at_once == 1:
                     raise
-                if not tries:
+                if whole:
                     print(f"{len(left)} matches are left, now with fewer at once: {type(error).__name__}: {' '.join(str(error).split())[:200]}", flush=True)
+                at_once, whole = at_once // 2, False
             finally:
                 pool.shutdown(cancel_futures=True)
         return [tuple(np.array(v) for v in self.played[self.key(pair, games)]) for pair in matches]

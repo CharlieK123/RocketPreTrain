@@ -10,7 +10,8 @@ plays everyone, by the network alone at temperature 0.5 (quick_matches.py). Then
 all eight bots play each other. How far apart two trainings of the same network end up says how far apart two networks have to be to count as different.
 
 Before the first training, bots of an earlier test play each other again, to see that the quick matches say the same as the usual ones did. And each network
-learns the same few batches as usual and on our kernels, to see that the loss is the same. If it isn't, all four learn the usual way.
+learns the same few batches as usual and on our kernels, to see that the loss is the same. If it isn't, our kernels get their batches as in job 053, and if they
+still learn something else, all four learn the usual way.
 
 It can be closed at any time. Finished trainings and matches stay, a training that was under way begins again.
 
@@ -38,6 +39,7 @@ FOUR = "1 + 3", "2 + 4", "EiT-3", "EiT-4"
 EARLIER = "1-and-3", "2-and-4", "EiT-with-3-blocks", "EiT-with-4-blocks"  # what they are called in the checkpoints of ffn_test.py
 APART = .4  # goals a game. Networks that are closer than this can't be told apart by two trainings each, because one training can be off by 0.2 to 0.3
 CARS = 64, 1024, 4096  # moves in one go, for the playing speed
+WAYS = {"recorded": "Our kernels with recorded batches", "kernels": "Our kernels"}  # to learn fast. The second ones get their batches as they always came
 FEW, SAME = 120, .02  # batches after which the loss has to be the same as with usual training, as far as rounding may take it
 
 
@@ -66,7 +68,7 @@ def main():
     p.add_argument("--match-steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--device", default="cuda")
-    p.add_argument("--check", action="store_true", help=argparse.SUPPRESS)  # only whether our kernels work here, and how fast. This script starts itself with it
+    p.add_argument("--check", choices=WAYS, help=argparse.SUPPRESS)  # only whether they can learn this way here, and how fast. This script starts itself with it
     args = p.parse_args()
 
     import numpy as np
@@ -166,11 +168,14 @@ def main():
             print("So the networks play the usual way, which is slower.", flush=True)
         if "learns" not in known:
             C.stage(f"Do they learn the same on our kernels as usual, and how fast? The loss after {few} batches")
-            job = subprocess.run([sys.executable, __file__, *sys.argv[1:], "--check"], stderr=subprocess.PIPE, encoding="utf-8", errors="replace")  # a kernel that fails spoils the card for its process
-            read()
-            if "learns" not in known:
-                print(f"Our kernels don't work here: {(job.stderr.strip() or f'exit code {job.returncode}').splitlines()[-1]}\n"
-                      "So all four learn the usual way, which gives them less than half as many plays in the same minutes.", flush=True)
+            for way, what in WAYS.items():
+                job = subprocess.run([sys.executable, __file__, *sys.argv[1:], "--check", way], stderr=subprocess.PIPE, encoding="utf-8", errors="replace")  # a kernel that fails spoils the card for its process
+                read()
+                if "learns" in known:
+                    break
+                print(f"{what} don't work here: {(job.stderr.strip() or f'exit code {job.returncode}').splitlines()[-1]}", flush=True)
+            else:
+                print("So all four learn the usual way, which gives them less than half as many plays in the same minutes.", flush=True)
         C.stage("Kick-offs: the run-ups that win the ball drive against each other in the simulator")
     folders, new_games = [data / FOLDER / f"shard_{i:05d}" for i in big["shards"]], [data / FOLDER / f"shard_{A.SHARDS:05d}"]
     plays = A.Lessons(folders, args.device, min(A.MORE_KICK_OFFS, args.steps * A.BATCH or A.MORE_KICK_OFFS), A.NEXTO, plain=True)
@@ -178,10 +183,10 @@ def main():
     usual = A.some_rows(plays, args.device).cpu()
 
     def train(kind, turn, count, to, fast, watched=None):
-        """fast: on our kernels and from recorded batches. watched: a short try, and what its batches go through on their way."""
+        """fast: one of WAYS, or nothing. watched: a short try, and what its batches go through on their way."""
         torch.manual_seed(66 + turn)
         gc.collect(), torch.cuda.empty_cache()
-        batches = Stream(plays, turn, fast)
+        batches = Stream(plays, turn, fast in ("recorded", True))  # True: in notes from before there were two ways
         with contextlib.redirect_stdout(io.StringIO() if watched else sys.stdout):
             Optimise(epochs=1, minibatch_size=A.BATCH, shards=lambda epoch: (watched or iter)(batches(count)), model=network(**NETWORKS[kind]).scale_to(usual), device=args.device,
                      log_every=max(1, count // 5), checkpoint_prefix=str(to), label_version="v2", average=C.AVERAGE, muon=True, lr=A.RATE, rate=falling(count * A.BATCH), about=about,
@@ -236,17 +241,17 @@ def main():
     if args.check:
         try:
             for kind in FOUR:
-                usually, ours = after_a_few(kind, False), after_a_few(kind, True)
+                usually, ours = after_a_few(kind, ""), after_a_few(kind, args.check)
                 print(f"{kind}: {usually:.4f} as usual, {ours:.4f} on our kernels", flush=True)
                 if not abs(ours - usually) < SAME:
                     sys.exit(f"{kind} learns something else on them.")
-            return measure(True)
+            return measure(args.check)
         except Exception as error:
             sys.exit(said(error))
     print(f"{plays.rows:,} best plays from {len(folders)} shards and {plays.nexto.rows:,} rows of Nexto's own play. A quarter of each batch is Nexto's.", flush=True)
     if "learns" not in known:
         C.stage("How fast this card learns and plays with each of them the usual way")
-        measure(False)
+        measure("")
     count = {kind: args.steps or round(args.minutes * 60 * known["learns"][kind] / A.BATCH) for kind in FOUR}
 
     print("\nEach network learns for {:g} minutes: {}.".format(args.minutes, ", ".join(f"{kind} {n * A.BATCH / 1e6:.0f}M rows" for kind, n in count.items())))

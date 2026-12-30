@@ -60,7 +60,7 @@ class Job(unittest.TestCase):
 
             pc.stop_after(bot("2 + 4", 1))  # the window is closed in the first round
             known = saved("_10-notes")
-            self.assertTrue(known["fast"])
+            self.assertEqual(known["fast"], "recorded")
             self.assertEqual({name: sorted(known[name]) for name in ("learns", "plays")}, {name: sorted(FOUR) for name in ("learns", "plays")})
             known["minutes"].pop(bot("2 + 4", 1).name, None)  # and before that was written down
             (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps(known))

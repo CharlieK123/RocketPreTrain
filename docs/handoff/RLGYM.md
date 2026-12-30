@@ -54,6 +54,14 @@ Charlie played the big run bot (`checkpoint_v4_all-improvements-with-Nexto-plain
 - The car's own moves driven again in RocketSim: 8 ticks later the car was within 0.03 units of the simulator's place half of the time on the floor (95% within 1.76, 1,621 moves) and within 0.04 in the air (95% within 2.04, 330 moves). RocketSim compared with itself in the same way gives 0.00 to 0.58 and 0.9 to 4.8, so no difference was found beyond the check's own error. Left out are moves with a jump, flip or handbrake, and those near the ball or the other car.
 - A delay of 0 ticks fitted best (0 to 3 were tried), though a move took the PC 11.0 ms and a tick lasts 8.3. That can be right if the game is drawn about 60 times a second, as it then does two ticks at once and waits 16.7 ms, but this wasn't measured. The estimate finds delays of 0, 1, 2 and 3 ticks that were put into simulated games. Later matches print how often the game shows something new and how well each delay from 0 to 6 ticks fits.
 
+**Second match, 30 Dec 2026,** against the best bot (own feed-forward networks, `...plain-own-FFNs_all-mean_20.pt`): the bot won 8-0 in 5 minutes (`results/040-play-best-bot.txt`, commit `a72b554`, code `64fe80e`).
+
+- It chose 4,790 moves, 99.4% of them 8 ticks after the last one (longest 32). A move took 10.7 ms, the slowest 1% over 19.7 ms. The first match's bot, with 7.1M weights and without `faster`, took 11.0.
+- On the floor half of the time within 0.04 units of the simulator (95% within 2.54, 1,314 moves), in the air within 0.04 (95% within 1.27, 257 moves), as in the first match.
+- Delays of 0 to 6 ticks leave the simulator off by 0.414, 0.584, 0.822, 1.036, 1.193, 1.310 and 1.393 units, judged by 880 moves that differ clearly from the one before. So 0 fits best, and 1 is worse by 0.170 (standard error 0.018).
+- The game showed something new 116 times a second. So it isn't drawn at 60, and that explanation for a delay of 0 is wrong. Why a move that takes longer than a tick still fits best without a delay isn't known.
+- After the match the window ended with a `ConnectionAbortedError`, because RLBot had closed before the player typed q. Fixed, the job counts as failed for that reason only.
+
 So nothing here asks for a delay or other physics in PPO's simulator. Jumps, flips and touches in the real game haven't been compared.
 
 Limits: small bots, a simulated kind of replay, one shape of car (Octane). Not tested: bumps and demolitions against real games, PPO itself.

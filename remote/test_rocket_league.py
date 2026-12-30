@@ -96,9 +96,10 @@ class Game:
 class StandIn:
     """RLBotServer and Rocket League in one. It sends a packet for every tick and waits for the bot's answer."""
 
-    def __init__(self, port, skip=0.):
+    def __init__(self, port, skip=0., leaves=False):
+        """leaves: it closes after the first match by itself."""
         self.listener = socket.create_server(("127.0.0.1", port))
-        self.port, self.skip = self.listener.getsockname()[1], skip
+        self.port, self.skip, self.leaves = self.listener.getsockname()[1], skip, leaves
         self.links, self.config, self.inputs, self.running = [], None, [], True
 
     def run(self):
@@ -151,6 +152,7 @@ class StandIn:
                     self.links.remove(other)
             case flat.InitComplete() if link["agent"]:
                 self.play(link)
+                self.running = not self.leaves
             case flat.DisconnectSignal():
                 self.links.remove(link)
             case flat.StopCommand():
@@ -336,7 +338,8 @@ class TestRocketLeague(unittest.TestCase):
         self.assertEqual(R.name_of(Path(ten_shards + ".pt")), ten_shards)
 
     def test_whole_program(self):
-        """As with a double-click: two matches, the second with lost packets like the first, and then it ends and leaves nothing running."""
+        """As with a double-click: two matches, the second with lost packets like the first, and then it ends and leaves nothing running.
+        On 30 Dec 2026 RLBot was gone when Charlie typed q. That is no error, and a rematch then says what to do."""
         import torch
         from errand import ErrandNet
         from main import Model
@@ -348,20 +351,34 @@ class TestRocketLeague(unittest.TestCase):
             (inner / "data/gc/states/shard_00000.zst").touch()
             for n in (4, 20):
                 torch.save({"model": Model(sight=True, fine=True, ffn="own").state_dict(), "tanks": ErrandNet().state_dict()}, inner / R.BOT.replace("*", str(n)))
-            call = f'"{sys.executable}" "{Path(__file__).resolve()}" --stand-in'
-            if os.name == "nt":
-                server = Path(tmp) / "RLBotServer.bat"
-                server.write_text(f"@{call} %1\n")
-            else:
-                server = Path(tmp) / "RLBotServer"
-                server.write_text(f"#!/bin/sh\nexec {call} $1\n")
-                server.chmod(0o755)
             import rlbot
             env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(REPO), str(Path(rlbot.__file__).parents[1])]), "PYTHONUTF8": "1"}  # for the stand-in
-            start = time.monotonic()
-            job = subprocess.run([sys.executable, str(REPO / "remote/rocket_league.py"), "--store", "NoLaunch", "--server", str(server)], cwd=root, env=env,
-                                 input="\nq\n", text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
-            print(job.stdout, f"\n{time.monotonic() - start:.0f}s")
+
+            def play(typed, *how):
+                call = " ".join([f'"{sys.executable}" "{Path(__file__).resolve()}" --stand-in', *how])
+                if os.name == "nt":
+                    server = Path(tmp) / "RLBotServer.bat"
+                    server.write_text(f"@{call} %1\n")
+                else:
+                    server = Path(tmp) / "RLBotServer"
+                    server.write_text(f"#!/bin/sh\nexec {call} $1\n")
+                    server.chmod(0o755)
+                start = time.monotonic()
+                job = subprocess.run([sys.executable, str(REPO / "remote/rocket_league.py"), "--store", "NoLaunch", "--server", str(server)], cwd=root, env=env,
+                                     input=typed, text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+                print(job.stdout, f"\n{time.monotonic() - start:.0f}s")
+                self.assertNotIn("Traceback", job.stdout)
+                return job
+
+            job = play("q\n", "--leaves")
+            self.assertEqual(job.returncode, 0)
+            self.assertEqual(job.stdout.count("FINAL  You"), 1)
+            self.assertIn("Before you play online again", job.stdout)
+            job = play("\n", "--leaves")
+            self.assertEqual(job.returncode, 1)
+            self.assertIn("RLBot has closed", job.stdout)
+
+            job = play("\nq\n")
             self.assertEqual(job.returncode, 0)
             self.assertIn("own-FFNs_all-mean_20.pt is loaded", job.stdout)
             self.assertIn("You (blue) against the big run bot own FFNs (orange)", job.stdout)
@@ -421,6 +438,6 @@ class TestRocketLeague(unittest.TestCase):
 
 if __name__ == "__main__":
     if "--stand-in" in sys.argv:
-        StandIn(int(sys.argv[-1]), skip=.02).run()
+        StandIn(int(sys.argv[-1]), skip=.02, leaves="--leaves" in sys.argv).run()
     else:
         unittest.main()

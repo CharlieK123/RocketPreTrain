@@ -58,6 +58,35 @@ def built(source, *options):
     return out.raw
 
 
+@functools.lru_cache(None)
+def driver():
+    """NVIDIA's driver."""
+    return ctypes.CDLL("nvcuda.dll" if sys.platform == "win32" else "libcuda.so.1")
+
+
+def check(failed):
+    if failed:
+        name = ctypes.c_char_p()
+        driver().cuGetErrorName(failed, ctypes.byref(name))
+        raise RuntimeError(f"The graphics card refused a kernel: {(name.value or b'?').decode()}")
+
+
+def load(code, *names):
+    """These kernels out of machine code, ready to be started."""
+    module, kernels = ctypes.c_void_p(), [ctypes.c_void_p() for _ in names]
+    check(driver().cuModuleLoadData(ctypes.byref(module), code))
+    for kernel, name in zip(kernels, names):
+        check(driver().cuModuleGetFunction(ctypes.byref(kernel), module, name.encode()))
+    return kernels
+
+
+def start(kernel, blocks, threads, held, shared=0):
+    """Starts a kernel in PyTorch's queue. blocks: how many, in three directions, each with so many threads. held: its arguments as ctypes. shared: bytes of
+    memory that the threads of a block share, if the kernel itself doesn't say."""
+    pointers = (ctypes.c_void_p * len(held))(*map(ctypes.addressof, held))
+    check(driver().cuLaunchKernel(kernel, *blocks, threads, 1, 1, shared, ctypes.c_void_p(torch.cuda.current_stream().cuda_stream), pointers, None))
+
+
 def options_for(width, moves, half, turned=None):
     """What card.cu has to know about a network. turned: what Muon turns its matrices in, if not in the same kind of number."""
     return [f"-DWIDTH={width}", f"-DMOVES={moves}", *KINDS[half], *["-DTURN_FP16"] * (turned == torch.float16)]
@@ -71,25 +100,13 @@ class Card:
         source = Path(__file__).with_name("card.cu").read_text(encoding="utf-8")
         torch.zeros(1, device="cuda")  # makes PyTorch open the card
         generation, step = torch.cuda.get_device_capability()
-        self.driver, module, self.kernels = ctypes.CDLL("nvcuda.dll" if sys.platform == "win32" else "libcuda.so.1"), ctypes.c_void_p(), {}
-        self.check(self.driver.cuModuleLoadData(ctypes.byref(module), built(source, f"--gpu-architecture=sm_{generation}{step}", *options_for(*kind))))
-        for name in re.findall(r"__global__ void (\w+)\(", source):
-            self.kernels[name] = ctypes.c_void_p()
-            self.check(self.driver.cuModuleGetFunction(ctypes.byref(self.kernels[name]), module, name.encode()))
-
-    def check(self, failed):
-        if failed:
-            name = ctypes.c_char_p()
-            self.driver.cuGetErrorName(failed, ctypes.byref(name))
-            raise RuntimeError(f"The graphics card refused a kernel: {(name.value or b'?').decode()}")
+        names = re.findall(r"__global__ void (\w+)\(", source)
+        self.kernels = dict(zip(names, load(built(source, f"--gpu-architecture=sm_{generation}{step}", *options_for(*kind)), *names)))
 
     def __call__(self, name, threads, block, *args):
         """Starts at least so many threads, in blocks of `block`."""
-        held = [ctypes.c_void_p(a.data_ptr()) if isinstance(a, torch.Tensor) else ctypes.c_void_p(a) if a is None else (ctypes.c_float if isinstance(a, float) else ctypes.c_int)(a)
-                for a in args]
-        pointers = (ctypes.c_void_p * len(held))(*map(ctypes.addressof, held))
-        stream = ctypes.c_void_p(torch.cuda.current_stream().cuda_stream)
-        self.check(self.driver.cuLaunchKernel(self.kernels[name], -(-threads // block), 1, 1, block, 1, 1, 0, stream, pointers, None))
+        start(self.kernels[name], (-(-threads // block), 1, 1), block, [ctypes.c_void_p(a.data_ptr()) if isinstance(a, torch.Tensor) else ctypes.c_void_p(a) if a is None else
+                                                                       (ctypes.c_float if isinstance(a, float) else ctypes.c_int)(a) for a in args])
 
 
 # ---- How the weights lie

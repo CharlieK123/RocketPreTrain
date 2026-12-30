@@ -1,0 +1,215 @@
+status: running
+exit code: 
+code: f68f5b1d6b6fd45ff94c38ab59603cd944e5991e
+seconds: 608
+
+
+##### Job 1 of 2: remote/side_by_side.py --networks '1 + 3' EiT-4 --ways 'as it is' recorded 'ours, float16' 'ours, both' torch.compile
+triton is there.
+
+=== Checks
+PyTorch 2.11.0+cu128, Python 3.12.6, NVIDIA GeForce RTX 3060. Before the start it is 0 % busy, clocks at 210 MHz and 405 MHz for the memory, 44 degrees, 15.98 W, held back by 0x0000000000000001
+
+=== How fast the card multiplies matrices, as in the feed-forward part of a block with 4,096 cars
+bfloat16                             20.9 trillion sums and products a second
+float16                              23.8 trillion sums and products a second
+float16   sums in float16 as well    32.7 trillion sums and products a second
+float32                               7.7 trillion sums and products a second
+
+=== 1 + 3, 7.4M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        7,027       110,702       251,966     1 s        6e-06, 1e-04         68,629  x 1.00     2 s      2.7530   0.8 GB   22.8 T
+recorded                       46,177       265,606       346,401     1 s        6e-06, 1e-04         72,366  x 1.05     0 s      2.7530   1.3 GB   22.7 T
+ours, float16                 189,972       900,450     1,151,332     3 s        2e-06, 2e-05        224,859  x 3.28     0 s      2.7538   1.4 GB   22.7 T
+[W1231 10:37:03.000000000 Context.cpp:528] Warning: torch.backends.cuda.preferred_blas_library is an experimental feature. It is not supported on Windows. (function operator ())
+ours, both                    193,607       965,353     1,153,325     8 s        2e-06, 2e-05        231,270  x 3.37    24 s      2.7514   1.6 GB   22.5 T
+1 + 3 plays with 64 cars: ours, both 193,607, ours, float16 189,972, recorded 46,177, as it is 7,027. Fastest: ours, both, 27.6 times as fast as it is now
+1 + 3 plays with 1,024 cars: ours, both 965,353, ours, float16 900,450, recorded 265,606, as it is 110,702. Fastest: ours, both, 8.7 times as fast as it is now
+1 + 3 plays with 4,096 cars: ours, both 1,153,325, ours, float16 1,151,332, recorded 346,401, as it is 251,966. Fastest: ours, both, 4.6 times as fast as it is now
+1 + 3 learns: ours, both 231,270, ours, float16 224,859, recorded 72,366, as it is 68,629. Fastest: ours, both, 3.4 times as fast as it is now
+
+=== EiT-4, 14.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+as it is                        6,770        93,584       187,966     1 s        7e-06, 7e-05         45,949  x 1.00     0 s      2.4518   1.0 GB   22.8 T
+recorded                       35,806       185,446       236,239     1 s        7e-06, 7e-05         47,683  x 1.04     0 s      2.4518   1.8 GB   22.6 T
+ours, float16                 156,463       564,151       688,231     1 s        2e-06, 2e-05        139,387  x 3.03     0 s      2.4527   2.5 GB   22.3 T
+ours, both                    167,647       608,836       687,205     2 s        2e-06, 2e-05        143,053  x 3.11     5 s      2.4606   2.6 GB   22.0 T
+EiT-4 plays with 64 cars: ours, both 167,647, ours, float16 156,463, recorded 35,806, as it is 6,770. Fastest: ours, both, 24.8 times as fast as it is now
+EiT-4 plays with 1,024 cars: ours, both 608,836, ours, float16 564,151, recorded 185,446, as it is 93,584. Fastest: ours, both, 6.5 times as fast as it is now
+EiT-4 plays with 4,096 cars: ours, float16 688,231, ours, both 687,205, recorded 236,239, as it is 187,966. Fastest: ours, float16, 3.7 times as fast as it is now
+EiT-4 learns: ours, both 143,053, ours, float16 139,387, recorded 47,683, as it is 45,949. Fastest: ours, both, 3.1 times as fast as it is now
+
+=== Where the time of our kernels goes, 1 + 3: a look with 4,096 cars, ours, both
+The card at 22.8 T. 3.38 ms
+  34.4%     6 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  18.3%    14 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+  15.6%    10 jobs  add_norm
+  15.1%     6 jobs  act
+   7.1%     3 jobs  attend_one
+   3.9%     1 jobs  attend_all
+   2.4%     1 jobs  inputs
+   1.5%     2 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nt
+   0.8%     1 jobs  pick
+   0.8%     1 jobs  product
+   0.1%     4 jobs  Memset (Device)
+  Its products take 1.92 ms by cuBLAS, 1.91 ms by the fastest. The largest:
+  1 of 5 x 4,096 x 256 x 1,024        0.326 ms, 33.0 trillion a second     0.325 ms, 33.1 trillion a second by cuBLASLt
+  1 of 5 x 4,096 x 1,024 x 256        0.256 ms, 42.0 trillion a second     0.252 ms, 42.6 trillion a second by cuBLASLt
+  1 of 5 x 4,096 x 256 x 768          0.243 ms, 33.2 trillion a second     0.243 ms, 33.2 trillion a second by cuBLAS
+  3 of 1 x 4,096 x 256 x 1,024        0.220 ms, 29.3 trillion a second     0.219 ms, 29.4 trillion a second by cuBLASLt
+  3 of 1 x 4,096 x 1,024 x 256        0.206 ms, 31.2 trillion a second     0.206 ms, 31.3 trillion a second by cuBLASLt
+  2 of 5 x 4,096 x 256 x 256          0.180 ms, 29.8 trillion a second     0.180 ms, 29.8 trillion a second by cuBLAS
+  1 of 5 x 4,096 x 256 x 512          0.171 ms, 31.4 trillion a second     0.171 ms, 31.4 trillion a second by cuBLAS
+  6 of 1 x 4,096 x 256 x 256          0.139 ms, 23.1 trillion a second     0.139 ms, 23.1 trillion a second by cuBLAS
+  1 of 1 x 4,096 x 512 x 280          0.055 ms, 21.5 trillion a second     0.055 ms, 21.5 trillion a second by cuBLASLt
+  1 of 1 x 4,096 x 256 x 512          0.037 ms, 28.8 trillion a second     0.037 ms, 28.8 trillion a second by cuBLAS
+  1 of 3 x 4,096 x 57 x 256           0.036 ms,  9.9 trillion a second     0.027 ms, 13.3 trillion a second by (64, 64, 64, 4, 3)
+  1 of 1 x 4,096 x 510 x 256          0.036 ms, 30.1 trillion a second     0.035 ms, 30.1 trillion a second by cuBLASLt
+
+=== Where the time of our kernels goes, 1 + 3: a step of learning, ours, both
+The card at 22.6 T. 8.18 ms
+  31.0%    58 jobs  product
+   7.3%    10 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_tn
+   7.0%    16 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+   5.7%     3 jobs  unattend_one
+   5.6%     1 jobs  descend
+   4.9%     6 jobs  act_back
+   4.6%    10 jobs  norm_back
+   3.4%     6 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   3.2%    10 jobs  add_norm
+   3.1%     6 jobs  act
+   3.1%     1 jobs  unattend_all
+   3.0%     7 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_tn
+   2.7%     1 jobs  momentum
+   2.2%     1 jobs  ways
+   1.7%     4 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   1.5%     3 jobs  attend_one
+   1.3%     3 jobs  ampere_h16816gemm_128x128_ldg8_stages_32x5_nt
+   1.3%     3 jobs  ampere_h1688gemm_256x64_ldg8_stages_32x1_nt
+   1.2%     3 jobs  ampere_h1688gemm_128x128_ldg8_nt
+   0.9%     2 jobs  gather
+   0.8%    10 jobs  shift
+   0.8%     1 jobs  attend_all
+   0.8%     1 jobs  inputs
+   0.6%     6 jobs  ampere_h16816gemm_128x64_ldg8_stages_32x6_nn
+  Its products take 5.31 ms by cuBLAS, 4.95 ms by the fastest. The largest:
+  5 of 45 x 256 x 256 x 256           0.361 ms, 20.9 trillion a second     0.307 ms, 24.6 trillion a second by cuBLASLt
+  5 of 45 x 256 x 256 x 256           0.340 ms, 22.2 trillion a second     0.293 ms, 25.8 trillion a second by (128, 64, 64, 4, 3)
+  5 of 45 x 256 x 256 x 256           0.304 ms, 24.8 trillion a second     0.294 ms, 25.7 trillion a second by (128, 64, 64, 4, 3)
+  5 of 9 x 256 x 256 x 1,024          0.243 ms, 24.8 trillion a second     0.211 ms, 28.6 trillion a second by (128, 128, 32, 8, 4)
+  5 of 9 x 1,024 x 256 x 256          0.234 ms, 25.8 trillion a second     0.214 ms, 28.3 trillion a second by (128, 128, 32, 8, 4)
+  5 of 9 x 256 x 1,024 x 256          0.206 ms, 29.4 trillion a second     0.206 ms, 29.4 trillion a second by cuBLASLt
+  5 of 9 x 256 x 1,024 x 256          0.202 ms, 29.9 trillion a second     0.202 ms, 29.9 trillion a second by cuBLASLt
+  1 of 5 x 2,048 x 256 x 1,024        0.185 ms, 29.1 trillion a second     0.182 ms, 29.5 trillion a second by (128, 64, 64, 4, 3)
+  1 of 5 x 2,048 x 256 x 1,024        0.173 ms, 31.1 trillion a second     0.156 ms, 34.4 trillion a second by (128, 128, 32, 8, 4)
+  1 of 5 x 256 x 2,048 x 1,024        0.151 ms, 35.6 trillion a second     0.138 ms, 38.9 trillion a second by (128, 128, 32, 8, 4)
+  1 of 5 x 1,024 x 2,048 x 256        0.149 ms, 36.0 trillion a second     0.139 ms, 38.7 trillion a second by (128, 128, 32, 8, 4)
+  1 of 5 x 256 x 2,048 x 768          0.148 ms, 27.2 trillion a second     0.128 ms, 31.4 trillion a second by (64, 128, 64, 4, 3)
+
+=== Where the time of our kernels goes, EiT-4: a look with 4,096 cars, ours, both
+The card at 22.7 T. 5.77 ms
+  51.9%    14 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+  16.2%     9 jobs  add_norm
+  15.9%     6 jobs  act
+   6.8%     3 jobs  attend_all
+   4.6%     6 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   1.4%     1 jobs  inputs
+   1.4%     1 jobs  attend_one
+   0.9%     2 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nt
+   0.5%     1 jobs  product
+   0.5%     1 jobs  pick
+   0.0%     2 jobs  Memset (Device)
+  Its products take 3.38 ms by cuBLAS, 3.36 ms by the fastest. The largest:
+  3 of 5 x 4,096 x 256 x 1,024        0.976 ms, 33.0 trillion a second     0.971 ms, 33.2 trillion a second by cuBLASLt
+  3 of 5 x 4,096 x 1,024 x 256        0.758 ms, 42.5 trillion a second     0.758 ms, 42.5 trillion a second by cuBLASLt
+  3 of 5 x 4,096 x 256 x 768          0.734 ms, 32.9 trillion a second     0.734 ms, 32.9 trillion a second by cuBLAS
+  4 of 5 x 4,096 x 256 x 256          0.368 ms, 29.2 trillion a second     0.365 ms, 29.4 trillion a second by cuBLASLt
+  1 of 5 x 4,096 x 256 x 512          0.172 ms, 31.3 trillion a second     0.171 ms, 31.4 trillion a second by cuBLASLt
+  1 of 1 x 4,096 x 256 x 1,024        0.074 ms, 29.2 trillion a second     0.074 ms, 29.2 trillion a second by cuBLASLt
+  1 of 1 x 4,096 x 1,024 x 256        0.070 ms, 30.8 trillion a second     0.070 ms, 30.8 trillion a second by cuBLAS
+  1 of 1 x 4,096 x 512 x 280          0.055 ms, 21.3 trillion a second     0.055 ms, 21.3 trillion a second by cuBLAS
+  2 of 1 x 4,096 x 256 x 256          0.048 ms, 22.5 trillion a second     0.048 ms, 22.5 trillion a second by cuBLASLt
+  1 of 1 x 4,096 x 256 x 512          0.038 ms, 28.4 trillion a second     0.038 ms, 28.5 trillion a second by cuBLASLt
+  1 of 3 x 4,096 x 57 x 256           0.037 ms,  9.6 trillion a second     0.027 ms, 13.1 trillion a second by (64, 64, 64, 4, 3)
+  1 of 1 x 4,096 x 510 x 256          0.036 ms, 29.8 trillion a second     0.036 ms, 29.8 trillion a second by cuBLAS
+
+=== Where the time of our kernels goes, EiT-4: a step of learning, ours, both
+The card at 22.5 T. 13.56 ms
+  39.4%    73 jobs  product
+  10.4%    16 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_tn
+   6.3%     8 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nn
+   6.3%     1 jobs  descend
+   5.6%     3 jobs  unattend_all
+   5.3%     6 jobs  act_back
+   3.9%     9 jobs  norm_back
+   3.5%     9 jobs  add_norm
+   3.4%     6 jobs  act
+   3.1%     1 jobs  momentum
+   2.5%     1 jobs  ways
+   1.5%     3 jobs  attend_all
+   1.4%     5 jobs  ampere_h16816gemm_128x128_ldg8_stages_32x5_nt
+   0.8%    10 jobs  shift
+   0.7%     2 jobs  gather
+   0.7%     3 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_tn
+   0.7%     1 jobs  unattend_one
+   0.6%     1 jobs  squares
+   0.6%     1 jobs  ampere_h16816gemm_256x128_ldg8_stages_32x3_nt
+   0.5%     2 jobs  ampere_h1688gemm_128x128_ldg8_stages_32x1_nn
+   0.5%     1 jobs  inputs
+   0.3%     6 jobs  ampere_h16816gemm_128x64_ldg8_stages_32x6_nn
+   0.3%     5 jobs  ampere_h16816gemm_64x64_ldg8_stages_64x5_nt
+   0.3%     1 jobs  attend_one
+  Its products take 8.86 ms by cuBLAS, 8.31 ms by the fastest. The largest:
+  3 of 5 x 2,048 x 256 x 1,024        0.557 ms, 28.9 trillion a second     0.546 ms, 29.5 trillion a second by (128, 64, 64, 4, 3)
+  5 of 81 x 256 x 256 x 256           0.547 ms, 24.8 trillion a second     0.510 ms, 26.6 trillion a second by (64, 128, 64, 4, 3)
+  3 of 5 x 2,048 x 256 x 1,024        0.519 ms, 31.1 trillion a second     0.469 ms, 34.4 trillion a second by (128, 128, 32, 8, 4)
+  5 of 81 x 256 x 256 x 256           0.477 ms, 28.5 trillion a second     0.474 ms, 28.7 trillion a second by cuBLASLt
+  5 of 81 x 256 x 256 x 256           0.469 ms, 29.0 trillion a second     0.464 ms, 29.3 trillion a second by cuBLASLt
+  3 of 5 x 256 x 2,048 x 1,024        0.455 ms, 35.4 trillion a second     0.414 ms, 38.9 trillion a second by (128, 128, 32, 8, 4)
+  3 of 5 x 1,024 x 2,048 x 256        0.447 ms, 36.0 trillion a second     0.416 ms, 38.7 trillion a second by (128, 128, 32, 8, 4)
+  3 of 5 x 256 x 2,048 x 768          0.444 ms, 27.2 trillion a second     0.385 ms, 31.4 trillion a second by (64, 128, 64, 4, 3)
+  5 of 17 x 256 x 256 x 1,024         0.411 ms, 27.8 trillion a second     0.363 ms, 31.4 trillion a second by (128, 128, 32, 8, 4)
+  5 of 17 x 256 x 1,024 x 256         0.404 ms, 28.2 trillion a second     0.367 ms, 31.1 trillion a second by (64, 128, 64, 4, 3)
+  5 of 17 x 256 x 1,024 x 256         0.397 ms, 28.8 trillion a second     0.351 ms, 32.5 trillion a second by (128, 128, 32, 8, 4)
+  3 of 5 x 2,048 x 256 x 768          0.395 ms, 30.5 trillion a second     0.358 ms, 33.8 trillion a second by (128, 128, 32, 8, 4)
+
+=== 1 + 3, 7.4M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+torch.compile                  79,377       360,765       439,780    73 s        6e-06, 6e-05         82,834  x 1.21    36 s      2.7530   0.8 GB   22.9 T
+
+=== EiT-4, 14.0M weights
+                             plays 64   plays 1,024   plays 4,096   ready         odds off by   learns 2,048           ready  loss after   memory     card
+torch.compile                  61,646       251,790       300,880    42 s        6e-06, 7e-05         55,764  x 1.21    31 s      2.4518   1.2 GB   22.7 T
+
+=== Summary
+1 + 3 plays with 64 cars: ours, both 193,607, ours, float16 189,972, torch.compile 79,377, recorded 46,177, as it is 7,027. Fastest: ours, both, 27.6 times as fast as it is now
+1 + 3 plays with 1,024 cars: ours, both 965,353, ours, float16 900,450, torch.compile 360,765, recorded 265,606, as it is 110,702. Fastest: ours, both, 8.7 times as fast as it is now
+1 + 3 plays with 4,096 cars: ours, both 1,153,325, ours, float16 1,151,332, torch.compile 439,780, recorded 346,401, as it is 251,966. Fastest: ours, both, 4.6 times as fast as it is now
+1 + 3 learns: ours, both 231,270, ours, float16 224,859, torch.compile 82,834, recorded 72,366, as it is 68,629. Fastest: ours, both, 3.4 times as fast as it is now
+EiT-4 plays with 64 cars: ours, both 167,647, ours, float16 156,463, torch.compile 61,646, recorded 35,806, as it is 6,770. Fastest: ours, both, 24.8 times as fast as it is now
+EiT-4 plays with 1,024 cars: ours, both 608,836, ours, float16 564,151, torch.compile 251,790, recorded 185,446, as it is 93,584. Fastest: ours, both, 6.5 times as fast as it is now
+EiT-4 plays with 4,096 cars: ours, float16 688,231, ours, both 687,205, torch.compile 300,880, recorded 236,239, as it is 187,966. Fastest: ours, float16, 3.7 times as fast as it is now
+EiT-4 learns: ours, both 143,053, ours, float16 139,387, torch.compile 55,764, recorded 47,683, as it is 45,949. Fastest: ours, both, 3.1 times as fast as it is now
+
+##### Job 2 of 2: remote/equal_minutes.py
+
+=== Checks before anything is written
+51 GB of the disk are free. This needs about 1.
+
+=== Do the quick matches say the same as the usual ones?
+  EiT-4 (earlier test) v EiT-3 (earlier test): won 93, drew 36, lost 127, -0.63 goals a game, after 1.6 minutes
+  EiT-4 (earlier test) v 2 + 4 (earlier test): won 128, drew 35, lost 93, +0.45 goals a game, after 1.6 minutes
+  EiT-4 (earlier test) v 1 + 3 (earlier test): won 92, drew 25, lost 139, -0.70 goals a game, after 1.6 minutes
+1 + 3 against EiT-4: -0.47 goals a game in the usual matches, +0.70 in the quick ones
+2 + 4 against EiT-4: +0.12 goals a game in the usual matches, -0.45 in the quick ones
+EiT-3 against EiT-4: -0.51 goals a game in the usual matches, +0.63 in the quick ones
+On average +0.58 apart. Chance alone makes it about 0.16.
+
+=== Do they learn the same on our kernels as usual, and how fast? The loss after 120 batches
+1 + 3: two steps are off by 1.13% in the slopes and 10.45% in the weights as usual, 0.30% and 5.29% on our kernels
+1 + 3: the loss is 3.6993 as usual, 3.7000 on our kernels
+2 + 4: two steps are off by 1.39% in the slopes and 10.09% in the weights as usual, 0.39% and 5.14% on our kernels
+2 + 4: the loss is 3.6929 as usual, 3.6926 on our kernels
+EiT-3: two steps are off by 1.38% in the slopes and 10.50% in the weights as usual, 0.40% and 10.17% on our kernels
+EiT-3: the loss is 3.6976 as usual, 3.6975 on our kernels
+EiT-4: two steps are off by 1.43% in the slopes and 10.06% in the weights as usual, 0.43% and 5.18% on our kernels

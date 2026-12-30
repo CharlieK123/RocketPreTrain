@@ -1,0 +1,65 @@
+status: running
+exit code: 
+code: ac4312b77b8969fdf76a76b8d2d527954ac4f69e
+seconds: 757
+
+
+=== Checks before anything is written
+51 GB of the disk are free. This needs about 2.5.
+
+=== Kick-offs: the run-ups that win the ball drive against each other in the simulator
+113,933,005 best plays from 109 shards and 15,000,000 rows of Nexto's own play. Each bot learns from 19M rows, a quarter of them Nexto's.
+
+=== Short training test: 1 and 3 on our kernels in float16
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 1 | Step 30 | Loss: 5.5652 | Acc: 5.94% | 135,431 samples/s
+Epoch 1 | Step 60 | Loss: 5.3282 | Acc: 10.91% | 139,081 samples/s
+Saved ~\AppData\Local\Temp\tmp71pmsytv\try_1.pt
+
+=== Short training test: 1 and 3 on our kernels
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 1 | Step 30 | Loss: 5.5651 | Acc: 5.94% | 90,919 samples/s
+Epoch 1 | Step 60 | Loss: 5.3283 | Acc: 10.89% | 110,438 samples/s
+Saved ~\AppData\Local\Temp\tmpjnp4k0g6\try_1.pt
+
+  round 1, 1 and 3, and their matches: done after about 0.0 hours
+  round 1, 1 and 3 on our kernels in float16, and their matches: done after about 0.2 hours
+  round 1, 1 and 3 on our kernels, and their matches: done after about 0.4 hours
+Close this window whenever you like. What is finished stays, and the next double-click goes on.
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+1 and 3 1                      7.4M         50,920   loss 3.2935, agreed 27.0%   loss 2.5829, agreed 40.4%
+A lower loss is better.
+
+
+
+=== Training: 1 and 3 on our kernels in float16, round 1, about 2 minutes
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6096 | Acc: 23.18% | 108,507 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_1.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2698 | Acc: 26.90% | 101,544 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_2.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1556 | Acc: 29.20% | 101,847 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_3.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0579 | Acc: 31.34% | 112,334 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_4.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9908 | Acc: 32.78% | 105,454 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_5.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9327 | Acc: 34.07% | 115,665 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_6.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 7 | Step 1,000 | Loss: 2.9005 | Acc: 34.86% | 118,837 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_7.pt
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8819 | Acc: 35.21% | 108,445 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3-on-our-kernels-in-float16_1-mean_8.pt
+
+=== Matches
+
+1 and 3 on our kernels in float16 1 network alone at temperature 0.5 vs 1 and 3 1 network alone at temperature 0.5: 256 games, won 115, drew 45, lost 96

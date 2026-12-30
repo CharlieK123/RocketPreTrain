@@ -67,16 +67,18 @@ class Source:
 
 
 class Stream:
-    def __init__(self, lessons, turn=0, recorded=True):
-        """lessons: with Nexto's rows. turn: another order of all of them for each. recorded: as one job for the graphics card, if there is one."""
+    def __init__(self, lessons, turn=0, recorded=True, begin=0):
+        """lessons: with Nexto's rows. turn: another order of all of them for each. recorded: as one job for the graphics card, if there is one.
+        begin: the share of the first pass to leave out at its start, for a training in pieces. Each then has the rows that all_improvements.lessons gives it."""
         if lessons.later:
             raise ValueError("The next moves of a row don't come along here")
         people, kick_offs, nexto = (copy.copy(one) for one in (lessons, lessons, lessons.nexto))
         nexto.lessons = kick_offs  # it gets its learned kick-offs from there, in a thread of its own
-        people.rng, kick_offs.rng = (np.random.default_rng([67, turn, k]) for k in range(2))
+        start = round(100 * begin)
+        people.rng, kick_offs.rng = (np.random.default_rng([67, turn, k, start]) for k in range(2))
         self.lessons, self.mirror = lessons, Mirror(load_action_table(), PAD_XY, lessons.device)
-        self.sources = [Source(people, itertools.chain.from_iterable(map(people.pools, itertools.count(100 * turn))), [68, turn]),
-                        Source(nexto, itertools.chain.from_iterable(map(nexto.pools, lessons.of_nexto(100 * turn))), [69, turn])]
+        self.sources = [Source(people, itertools.chain.from_iterable(people.pools(100 * turn + k, 0 if k else begin) for k in itertools.count()), [68, turn, start]),
+                        Source(nexto, itertools.chain.from_iterable(map(nexto.pools, lessons.of_nexto(100 * turn, begin))), [69, turn, start])]
         self.out, self.recorded = None, recorded and lessons.device == "cuda"
 
     def make(self):

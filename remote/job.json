@@ -1,6 +1,6 @@
 {
-  "id": "048-best-network-of-twelve",
-  "about": "Which network is the best one now? Goes on with 047, whatever that has trained and played counts. New are the best bot's network with the same inputs as all others (\"separate FFN\"), 1 and 5, 1 and 7, 2 and 4, 1 and 2, and a match of 1 and 3 against EiT-3. Then comes a final between the best ones and one ranking of all. First it measures the speeds of all of them, and of 2 and 5 and 2 and 7, about 6 minutes. It prints its own times. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
+  "id": "049-own-keys",
+  "about": "Which network is the best one now? Goes on with 047 and 048, whatever they have trained and played counts. New and first in line: 1 and 3 and 2 and 4 with own keys, where each block of the decoder works out keys and values of its own instead of sharing one set. Each plays EiT-4 and its version with the shared set. Then what is left of the list, a final between the best ones and one ranking of all fourteen. First it measures the speeds again, about 6 minutes. At the end the rest of the small La-JEPA tests goes on by itself. Close it whenever you like, the next double-click goes on",
   "command": [
     "remote/in_turn.py",
     "remote/faster.py --decoders",

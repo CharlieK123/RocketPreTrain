@@ -1,8 +1,9 @@
 {
-  "id": "052-speed-of-four-without-triton",
-  "about": "How much faster do 1 and 3, EiT-4, 2 and 4 and EiT-3 play and learn on kernels of our own than before? About 10 minutes, and nothing else runs after it. Without triton, whose kernels didn't compile in 051, so also without torch.compile. It prints a line after each way and keeps nothing. Please leave games and videos off meanwhile, they slow the graphics card down",
+  "id": "053-as-good-on-our-kernels",
+  "about": "Does 1 and 3 play as well if it learns on kernels of our own? It learns once more on them in float16, from the same weights and the same 19 million rows, and plays 256 games against the 1 and 3 that has learned as usual. That is the answer that counts, after about 13 minutes. Then the same in bfloat16, about 12 minutes more. Close it whenever you like, the next double-click goes on. Please leave games and videos off meanwhile",
   "command": [
-    "remote/side_by_side.py",
-    "--without-triton"
+    "remote/ffn_test.py",
+    "--card",
+    "1-and-3"
   ]
 }

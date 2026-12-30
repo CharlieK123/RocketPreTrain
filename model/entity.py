@@ -2,12 +2,16 @@
 Here everything knows what it is:
 
 - Each entity has its own queries, keys, values and feed-forward network.
-- Where the ball will be in 0.25 to 2 seconds (model/sight.py) belongs to the ball's token, not to the game's.
+- Where the ball will be in 0.25 to 2 seconds (model/sight.py) belongs to the cars, not to the game: each knows by how much it would miss it.
+- The token of the pads knows how to get to each of them. No pad is a token of its own.
 - The last block works on the own car alone, and the move is read off its token. Nobody would look at the others after it.
 
 It can also be split into an encoder and a decoder. The encoder's blocks work on all entities. The decoder's then work on one token
 only, the own car's or a learned one, which asks for what it needs to pick the move (cross-attention). Keys and values of all that it
 reads are worked out once, so a block of the decoder costs about a seventh of one of the encoder.
+
+Such a decoder can also write several moves in a row (moves=4), one for each decision, as a language model writes words: each token knows
+the moves before it. In play the first is all that's needed, and costs the same as without the others.
 
 It sees what main.Model(sight=True, fine=True) sees, and is trained and played in the same way.
 """
@@ -57,8 +61,9 @@ def attention(*layers):
 
 
 class Block(nn.Module):
-    def __init__(self, dim, heads, hidden, works, tells):
-        """works: so many tokens, from the first one on, are worked on. tells: so many get keys and values here, by which they are read."""
+    def __init__(self, dim, heads, hidden, works, tells, writes=False):
+        """works: so many tokens, from the first one on, are worked on. tells: so many get keys and values here, by which they are read.
+        writes: it can also work on tokens for several moves (write)."""
         super().__init__()
         self.heads, self.works = heads, works
         self.norm1, self.norm2 = nn.LayerNorm(dim, eps=1e-6), nn.LayerNorm(dim, eps=1e-6)
@@ -67,6 +72,9 @@ class Block(nn.Module):
         if tells:
             self.key, self.value = Own(tells, dim, dim), Own(tells, dim, dim)
             attention(self.key, self.value)
+        if writes:
+            self.move_key, self.move_value = Own(1, dim, dim), Own(1, dim, dim)
+            attention(self.move_key, self.move_value)
         self.up, self.down = Own(works, dim, hidden), Own(works, hidden, dim)
         for one in self.out.each:
             nn.init.zeros_(one.bias)
@@ -81,6 +89,17 @@ class Block(nn.Module):
         x = x[:self.works] + self.out(heard.permute(2, 0, 1, 3).flatten(2))
         return x + self.down(F.gelu(self.up(self.norm2(x))))
 
+    def write(self, x, known):
+        """x [moves, rows, dim]: a token for each move, all with the same weights. Each reads what is known and the tokens before it."""
+        moves, rows, dim = x.shape
+        z = self.norm1(x).view(1, -1, dim)
+        ask, key, value = (heads_of(layer(z).view(moves, rows, -1), self.heads) for layer in (self.query, self.move_key, self.move_value))
+        key, value = (torch.cat(both, 2) for both in zip(known, (key, value)))
+        before = torch.ones(moves, key.shape[2], dtype=torch.bool, device=x.device).tril(key.shape[2] - moves - 1)
+        heard = F.scaled_dot_product_attention(ask, key, value, before)
+        x = x + self.out(heard.permute(2, 0, 1, 3).reshape(1, -1, dim)).view(moves, rows, dim)
+        return x + self.down(F.gelu(self.up(self.norm2(x).view(1, -1, dim)))).view(moves, rows, dim)
+
 
 def network(fitted=0, **kind):
     """The one here with these blocks, as remote/ffn_test.py and remote/faster.py try it, or main.Model of this kind."""
@@ -89,24 +108,29 @@ def network(fitted=0, **kind):
 
 
 class EntityModel(nn.Module):
-    def __init__(self, action_space=279, width=256, blocks=4, decoder=0, action=False, thinkers=1, path_tokens=False, more_on_pads=False):
+    def __init__(self, action_space=279, width=256, blocks=4, decoder=0, action=False, thinkers=1, path="cars", moves=1):
         """width: numbers per token. A head of attention has 64 of them.
         blocks: how many. The last one works on the own car alone. Or for each one, how many entities it works on. All are read in each.
                 "alone": none, but each entity but the own car passes a feed-forward network of its own once, without having looked at anything.
         decoder: so many blocks come after them, in which one token asks for what the blocks before have left.
         action: that token is a learned one, not the own car's. thinkers: so many tokens ask there, the others learned ones, and also
         each other (Perceiver IO).
-        path_tokens: the ball's path is five more tokens that are only read. more_on_pads: their token gets the numbers of look_at."""
+        path: who gets the 85 numbers on where the ball will be, "cars": each car by how much it would miss it, the own one also from which
+        side, or "ball", or "tokens": five more that are only read.
+        moves: so many in a row the decoder can write."""
         super().__init__()
         alone = blocks == "alone"
         works = () if alone else (ENTITIES,) * (blocks - 1) + (1,) if isinstance(blocks, int) else blocks
         if not decoder and (action or thinkers > 1 or works[-1:] != (1,)):
             raise ValueError("The last block has to work on one token alone.")
-        self.sight, self.heads, self.path_tokens, self.more_on_pads = Sight(True), width // 64, path_tokens, more_on_pads
-        tokens = ENTITIES + len(TIMES) * path_tokens
-        sizes = 26 + FINE[0], 7 + SIZE - sum(PATH), 22 + FINE[1], 9 + FINE[2] + sum(PATH) * (not path_tokens), 15 * PADS if more_on_pads else 170
-        self.encoders = nn.ModuleList(MLP(size, width, width) for size in sizes)
-        if path_tokens:
+        if moves > 1 and (not decoder or thinkers > 1):
+            raise ValueError("Several moves need a decoder in which one token asks.")
+        self.sight, self.heads, self.path, self.moves = Sight(True), width // 64, path, moves
+        tokens, times = ENTITIES + len(TIMES) * (path == "tokens"), len(TIMES)
+        more = {"cars": (sum(PATH) - times, 0, times, 0, 0), "ball": (0, 0, 0, sum(PATH), 0), "tokens": (0,) * ENTITIES}[path]
+        sizes = 26 + FINE[0], 7 + SIZE - sum(PATH), 22 + FINE[1], 9 + FINE[2], 15 * PADS
+        self.encoders = nn.ModuleList(MLP(size + extra, width, width) for size, extra in zip(sizes, more))
+        if path == "tokens":
             self.path_up, self.path_down = Own(len(TIMES), 17, width), Own(len(TIMES), width, width)
         self.blocks = nn.ModuleList(Block(width, self.heads, 4 * width, some, tokens) for some in works)
         if alone:
@@ -114,10 +138,14 @@ class EntityModel(nn.Module):
         if decoder:
             self.norm, self.key, self.value = nn.LayerNorm(width, eps=1e-6), Own(tokens, width, width), Own(tokens, width, width)
             attention(self.key, self.value)
-        self.decoder = nn.ModuleList(Block(width, self.heads, 4 * width, thinkers if i < decoder - 1 else 1, thinkers if thinkers > 1 else 0) for i in range(decoder))
+        self.decoder = nn.ModuleList(Block(width, self.heads, 4 * width, thinkers if i < decoder - 1 else 1, thinkers if thinkers > 1 else 0, moves > 1) for i in range(decoder))
         self.action, learned = action, action + thinkers - 1
         if learned:
             self.learned = nn.Parameter(torch.randn(learned, 1, width) / 2)
+        if moves > 1:
+            from bc_loader import load_action_table
+            self.register_buffer("table", torch.as_tensor(load_action_table(), dtype=torch.float32))
+            self.said, self.turn = MLP(8, width, width), nn.Parameter(torch.randn(moves - 1, 1, width) / 2)
         self.policy = MLP(width, 2 * width, action_space)
 
     def scale_to(self, rows):
@@ -125,16 +153,19 @@ class EntityModel(nn.Module):
         self.sight.scale_to(rows)
         return self
 
-    def forward(self, *objects):
+    def forward(self, *objects, said=None):
+        """Odds of the move now [rows, moves]. said [rows, n]: the numbers of this move and the next ones. Then the odds of n + 1 moves
+        in a row, each knowing those before it [n + 1, rows, moves]."""
         rows, times = torch.cat(objects, -1), len(TIMES)
-        own, other, ball, game, pads, path, distances, moment, *closer = self.sight(rows).split((26, 22, 9, 7, 170, *PATH, SIZE - sum(PATH), *FINE), 1)
+        own, other, ball, game, _, path, distances, moment, *closer = self.sight(rows).split((26, 22, 9, 7, 170, *PATH, SIZE - sum(PATH), *FINE), 1)
         own, other, ball = (torch.cat(pair, 1) for pair in zip((own, other, ball), closer))
-        if self.more_on_pads:
-            with torch.no_grad(), torch.autocast(rows.device.type, enabled=False):  # half precision is too coarse for places
-                pads = look_at(rows[:, 64:].float())
-        if self.path_tokens:
+        with torch.no_grad(), torch.autocast(rows.device.type, enabled=False):  # half precision is too coarse for places
+            pads = look_at(rows[:, 64:].float())
+        if self.path == "tokens":
             path = torch.cat((path.view(-1, 5, times, 3).transpose(1, 2).flatten(2), distances.view(-1, 2, times).mT), 2)
             path = self.path_down(F.gelu(self.path_up(path.transpose(0, 1))))
+        elif self.path == "cars":
+            own, other, path = torch.cat((own, path, distances[:, :times]), 1), torch.cat((other, distances[:, times:]), 1), None
         else:
             ball, path = torch.cat((ball, path, distances), 1), None
         entities = own, torch.cat((game, moment), 1), other, ball, pads
@@ -151,9 +182,11 @@ class EntityModel(nn.Module):
             if hasattr(self, "learned"):
                 learned = self.learned.expand(-1, len(rows), -1)
                 x = learned if self.action else torch.cat((x, learned))
+            if said is not None:
+                x = torch.cat((x, x + self.turn[:said.shape[1]] + self.said(self.table[said.T])))
             for block in self.decoder:
-                x = block(x, known=known)
-        return self.policy(x[0])
+                x = block(x, known=known) if said is None else block.write(x, known)
+        return self.policy(x[0] if said is None else x)
 
 
 def like(weights):
@@ -165,4 +198,6 @@ def like(weights):
         works.append(some)
     decoder, thinkers = sum(name.startswith("decoder.") and name.endswith(".norm1.weight") for name in weights), many("decoder.0.key.") or 1
     return EntityModel(len(weights["policy.fc2.weight"]), len(weights["encoders.0.fc2.weight"]), "alone" if "alone_norm.weight" in weights else tuple(works), decoder,
-                       len(weights.get("learned", ())) == thinkers, thinkers, "path_up.each.0.weight" in weights, weights["encoders.4.fc1.weight"].shape[1] == 15 * PADS)
+                       len(weights.get("learned", ())) == thinkers, thinkers,
+                       "tokens" if "path_up.each.0.weight" in weights else "ball" if weights["encoders.3.fc1.weight"].shape[1] > 9 + FINE[2] else "cars",
+                       len(weights.get("turn", ())) + 1)

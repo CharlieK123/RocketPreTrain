@@ -8,7 +8,13 @@ from loader import OBJ_LENGTHS, _publish, build_obs_loader
 from model.modules import SplitFFN
 from model.muon import Muon
 
+LATER = .5  # what the moves after this one count, all together, next to this one, where a batch has them
 PULL = .01  # what a SplitFFN pays for an own part as large as the shared one, next to the loss of about 3
+
+
+def drawn(ids, odds):
+    """For each row one of its moves, as likely as its label says. Where it has none, any."""
+    return ids.gather(-1, torch.multinomial(odds.flatten(0, -2) + 1e-9, 1).view(*ids.shape[:-1], 1))[..., 0]
 
 
 class Through(torch.nn.Module):
@@ -161,15 +167,22 @@ def Optimise(
             targets = batch.top1
             topk_ids = batch.topk_ids
             topk_probs = batch.soft_target_probs
+            later, told = getattr(batch, "later", None), {}
 
             if mirror:
-                objects, topk_ids, topk_probs = in_mirror(objects, topk_ids, topk_probs)
+                objects, topk_ids, topk_probs, *turned = in_mirror(objects, topk_ids, topk_probs, later=later)
+                later = turned[0] if turned else None
                 targets = topk_ids.gather(-1, topk_probs.argmax(-1, keepdim=True)).squeeze(-1)
 
             if rate:
                 for group in optim.param_groups:
                     group["lr"] = lr * rate(rows)
             rows += len(targets)
+
+            if later:  # the network writes them too, and is told the moves before each as the person played them
+                next_ids, next_odds = later
+                there = next_odds.sum(-1).gt(1e-6).cummin(1).values
+                told = {"said": torch.cat((drawn(topk_ids, topk_probs)[:, None], drawn(next_ids[:, :-1], next_odds[:, :-1])), 1)}
 
             optim.zero_grad(set_to_none=True)
 
@@ -182,9 +195,12 @@ def Optimise(
                 if len(targets) == minibatch_size:
                     if compile_model == "reduce-overhead":
                         torch.compiler.cudagraph_mark_step_begin()
-                    logits = fast(*objects)
+                    logits = fast(*objects, **told)
                 else:
-                    logits = model(*objects)
+                    logits = model(*objects, **told)
+
+            if later:
+                logits, next_logits = logits[0], logits[1:]
 
             # FP32 soft cross-entropy
             heat = getattr(batch, "heat", None)
@@ -198,9 +214,14 @@ def Optimise(
                 losses[held] = -(F.softmax(old.float() / heat[held], dim=-1) * log_probs[held]).sum(-1)
                 losses = losses * batch.weight
             loss = losses.mean()
+            all_of_it = loss
+            if later:
+                chances = F.log_softmax(next_logits.float(), -1).transpose(0, 1).gather(-1, next_ids)
+                missed = -(next_odds / next_odds.sum(-1, keepdim=True).clamp_min(1e-6) * chances).sum(-1)
+                all_of_it = loss + LATER * (missed * there).mean()
 
             # Backpropagation
-            (loss + PULL * sum(part.size.sum() for part in split)).backward()
+            (all_of_it + PULL * sum(part.size.sum() for part in split)).backward()
 
             torch.nn.utils.clip_grad_norm_(
                 model.parameters(),

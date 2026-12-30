@@ -167,7 +167,8 @@ def main():
                         found["step"] = took / (k - args.warm)
                         return
                 chosen = torch.randint(n, (batch,), generator=order, device=args.device)
-                yield plays.batch(*(v[chosen] for v in pool))
+                more = kind.get("moves", 1) - 1  # any will do to measure what it costs to learn them too
+                yield plays.batch(*(v[chosen] for v in pool), *(v[chosen][:, None].expand(-1, more, -1) for v in pool[1:3] if more))
 
         gc.collect()
         if cuda:

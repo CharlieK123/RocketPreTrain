@@ -98,12 +98,26 @@ def tell(x, tank, span, good=0, yaw=False, air=True):
     return y
 
 
+def following(folder, some, count):
+    """What the same players did in the next rows after these ones of a shard: moves and odds [n, count, TOP]. No odds where that row isn't kept."""
+    row, player, moves, odds = (np.load(folder / f"{name}.npy") for name in ("row", "perspective", "moves", "odds"))
+    game = np.searchsorted([one["start"] for one in json.loads((folder / "manifest.json").read_text())["replays"]], row, "right")
+    key = (game.astype(np.int64) << 32) + 2 * row.astype(np.int64) + player
+    order = np.argsort(key, kind="stable")
+    ordered, wanted = key[order], key[some, None] + 2 * np.arange(1, count + 1)
+    at = np.searchsorted(ordered, wanted).clip(max=len(key) - 1)
+    there, at = ordered[at] == wanted, order[at]
+    return [moves[at], odds[at] * there[..., None]]
+
+
 class Plays:
     """The training batches of some shards' plays, for Optimise. best: only the best quarter.
     plans: whether it is told both plans, or a pair, whether it is told the way to a full tank and the next touch.
     graded: whether it is told how good each play was.
     near: how many times a pass shows the plays near the ball. The others come once, and `rows` counts all of them once.
-    yaw, air: as for tell."""
+    yaw, air: as for tell. later: so many of each player's next moves come along."""
+
+    later = 0
 
     def __init__(self, folders, best=False, plans=True, graded=False, size=2048, device="cuda", seed=67, near=1, yaw=False, air=True):
         self.best, self.graded, self.size, self.device, self.seed = best, graded, size, device, seed
@@ -127,7 +141,7 @@ class Plays:
         if self.near > 1:
             close = np.linalg.norm(inputs[some, 48:51].astype(np.float32), axis=1) < NEAR / POS_SCALE
             some = np.concatenate([some, np.repeat(some[close], self.near - 1)])
-        return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)]
+        return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)] + (following(folder, some + a, self.later) if self.later else [])
 
     def __call__(self, epoch, begin=0):
         """begin: the share of the pass to leave out at its start."""
@@ -139,8 +153,8 @@ class Plays:
             for n in torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device).split(self.size):
                 yield self.batch(*(v[n] for v in pool))
 
-    def batch(self, inputs, moves, odds, tank, span, good):
+    def batch(self, inputs, moves, odds, tank, span, good, *later):
         tank, span = (plan if told else torch.full_like(plan, -1) for told, plan in zip(self.plans, (tank, span)))
         x = tell(unfold(inputs.float()), tank, span, good.float() if self.graded else 0, self.yaw, self.air)
         moves = moves.long()
-        return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5)
+        return ObservationBatch(x.split(OBJ_LENGTHS, 1), moves[:, 0], moves, odds.float(), *[None] * 5, later=(later[0].long(), later[1].float()) if later else None)

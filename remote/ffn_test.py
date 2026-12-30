@@ -51,8 +51,9 @@ DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean
             "EiT with 3 blocks": {"fitted": 3},
             "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
             "2 and 2": {"fitted": (5, 5), "decoder": 2},
-            "more on the pads": {"fitted": 4, "more_on_pads": True},
-            "path as tokens": {"fitted": 4, "path_tokens": True},
+            "path as tokens": {"fitted": 4, "path": "tokens"},
+            "path in the ball's token": {"fitted": 4, "path": "ball"},
+            "1 and 3 that writes 4 moves": {"fitted": (5,), "decoder": 3, "moves": 4},
             "none and 4": {"fitted": "alone", "decoder": 4},
             "1 and 5": {"fitted": (5,), "decoder": 5},
             "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4},
@@ -61,8 +62,10 @@ WHAT = """All work on five tokens: own car, other car, ball, game and pads. In "
 encoder has, the second how many the decoder has, where the own car's token asks unless it says otherwise.
 "none and 4": other car, ball, game and pads pass a feed-forward network once, without looking at anything, and are only read after that.
 "own car and game": after the first block only these two are worked on.
-"more on the pads": as the EiT, but the token of the pads gets 15 numbers for each pad, not 5: also finer places, direction and distance.
-"path as tokens": as the EiT, but where the ball will be are five more tokens that are only read, not a part of the ball's."""
+"1 and 3 that writes 4 moves": the decoder also learns to write the next 3 moves, one after another. In the matches it plays only the first one
+and then decides again, as all others.
+"path as tokens": as the EiT, but where the ball will be are five more tokens that are only read. In the others each car's token has by how
+much that car will miss the ball."""
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
 STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot, half as many with --decoders. It leaves a checkpoint after each piece
@@ -127,6 +130,10 @@ def main():
         Optimise(epochs=epochs, minibatch_size=A.BATCH, shards=batches, model=model, device=args.device, log_every=log_every, checkpoint_prefix=str(to),
                  label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(longer.get(kind, size) * PIECES * A.BATCH), about=about)
 
+    def prepare_for(kind):
+        """Only a network that writes several moves gets the next ones along with a row."""
+        plays.later = kinds_of[kind].get("moves", 1) - 1
+
     def finished(kind, turn):
         """How many pieces of its training a bot has behind it."""
         return max((n for n in range(1, PIECES + 1) if path(kind, turn, n).exists()), default=0)
@@ -139,6 +146,7 @@ def main():
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
         C.stage(f"Short training test: {kind}")
+        prepare_for(kind)
         speed[kind] = A.BATCH / A.try_out(lambda epochs, batches, to, muon, **more: train(kind, 1, epochs, batches, to, **more), plays, True, min(60, args.steps))
         notes.write_text(json.dumps(known, indent=1))
     book = C.Book(home / notes.name.replace("notes", "matches"), {f"{kind} {turn}": path(kind, turn) for turn in range(1, args.rounds + 1) for kind in kinds_of},
@@ -165,6 +173,7 @@ def main():
 
     def go(turn, kinds, pairs):
         for kind in kinds:
+            prepare_for(kind)
             done, size_ = finished(kind, turn), longer.get(kind, size)
             order = A.lessons(plays, size_, PIECES)
             if done < PIECES:

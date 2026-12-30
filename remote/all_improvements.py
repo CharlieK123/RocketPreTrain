@@ -128,8 +128,9 @@ class Lessons(Plays):
         nexto = itertools.chain.from_iterable(self.nexto(k) for k in itertools.count(1000 * epoch + round(900 * begin)))  # each quarter in an order of its own
         nexto = (batch for batch in nexto if len(batch.top1) == self.nexto.size)
         for both in zip(people, nexto):
+            later = both[0].later and tuple(torch.cat((v, v.new_zeros(self.nexto.size, *v.shape[1:]))) for v in both[0].later)  # not known of Nexto
             yield ObservationBatch(tuple(map(torch.cat, zip(*(b.objects for b in both)))),
-                                   *(torch.cat([getattr(b, name) for b in both]) for name in ("top1", "topk_ids", "topk_probs")), *[None] * 5)
+                                   *(torch.cat([getattr(b, name) for b in both]) for name in ("top1", "topk_ids", "topk_probs")), *[None] * 5, later=later)
 
     def read(self, folder, a):
         return self.kick_offs(super().read(folder, a))
@@ -140,6 +141,8 @@ class Lessons(Plays):
         new = self.rng.integers(len(self.driven[0]), size=len(old))
         for values, driven in zip(rows, self.driven):
             values[old] = driven[new]
+        if len(rows) > len(self.driven):
+            rows[-1][old] = 0  # what comes after a learned kick-off's row isn't known
         return rows
 
 

@@ -230,3 +230,4 @@ jobs:
       - run: pip install numpy zstandard
       - run: pip install --no-deps rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: python remote/test_colab_small.py
+      - run: python remote/test_quick.py  # needs a compiler, which Windows here hasn't

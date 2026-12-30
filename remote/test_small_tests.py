@@ -147,7 +147,7 @@ class SmallTests(unittest.TestCase):
                              env={**ENV, "CXX": "no-such-compiler", "TORCHINDUCTOR_CACHE_DIR": str(data.parent / "empty")})
         print(out.stdout[-3000:], flush=True)
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
-        self.assertIn("InvalidCxxCompiler", out.stdout)
+        self.assertIn("InductorError", out.stdout)  # no compiler, which Windows and Linux say in different words
         first_try, second_try = out.stdout.split("What failed once more, one at a time")
         self.assertEqual({line.split()[1] for line in first_try.splitlines() if "FAILED:" in line}, {"match"})
         self.assertNotIn("FAILED", second_try)

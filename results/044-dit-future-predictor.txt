@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: e4e125bc2d6467b3b56d6eb906956cdb4d8a50b0
-seconds: 5856
+seconds: 6491
 
 
 === Checks before anything is written
@@ -157,3 +157,12 @@ Those 9 of 108 parts were done before.
   BC with diffusion La-JEPA (DiT) against BC with the same DiT without diffusion, after PPO, 128x4, training 1: 80-28-148, -1.07 goals a game (standard error 0.22), 182 seconds
       [62 of 108 parts, about 95 minutes left]
       still running: copy latents 0 128x4, copy normal 0 128x4, copy dit 1 128x4
+      still running: copy latents 0 128x4, copy normal 0 128x4, copy dit 1 128x4
+      still running: copy latents 0 128x4, copy normal 0 128x4, copy dit 1 128x4
+  BC with La-JEPA, training 1, 128x4: 11,050 steps, loss on unseen games 2.8775, 15.1 minutes
+      [63 of 108 parts, about 91 minutes left]
+      still running: copy normal 0 128x4, copy dit 1 128x4, ppo latents-0-128x4 ppo
+      still running: copy normal 0 128x4, copy dit 1 128x4, ppo latents-0-128x4 ppo
+  normal BC, training 1, 128x4: 17,500 steps, loss on unseen games 2.8966, 15.0 minutes
+      [64 of 108 parts, about 86 minutes left]
+      still running: copy dit 1 128x4, ppo latents-0-128x4 ppo, ppo normal-0-128x4 ppo

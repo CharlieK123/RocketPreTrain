@@ -123,7 +123,6 @@ def main():
     import all_improvements as A
     import clean_shards as C
     from learned_kick_offs import rows
-    from loader import OBJ_LENGTHS
     from model.entity import network as made_of
     from model.train import Optimise
     from same_training import falling
@@ -211,43 +210,6 @@ def main():
     compiled = [way for way in args.ways if WAYS[way].get("compile_model")]
     compare([way for way in args.ways if way not in compiled])
 
-    def play(net, cars, record):
-        """A function that picks a move for so many cars, from their rows to numbers in the processor's memory."""
-        seen = [part.contiguous() for part in inputs.repeat(cars // n + 1, 1)[:cars].to(args.device).split(OBJ_LENGTHS, 1)]
-
-        def odds(rows_):
-            with torch.autocast(args.device, dtype=torch.bfloat16, enabled=cuda, cache_enabled=not record):
-                return (net(*rows_).float() / .5).softmax(1)  # the temperature of our matches
-
-        if not record:
-            return lambda: torch.multinomial(odds(seen), 1).cpu()
-        still = [part.clone() for part in seen]
-        for _ in range(3):
-            odds(still)
-        done()
-        graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
-            out = odds(still)
-
-        def once():
-            for old, new in zip(still, seen):
-                old.copy_(new)
-            graph.replay()
-            return torch.multinomial(out, 1).cpu()
-        assert (once(), torch.allclose(out, odds(seen), atol=2e-2))[1], "the recorded network has other odds"
-        return once
-
-    @torch.inference_mode()
-    def moves(net, cars, record):
-        work = play(net, cars, record)
-        for _ in range(5 if args.seconds else 1):
-            work()
-        start, calls = time.perf_counter(), 0
-        while not calls or time.perf_counter() - start < args.seconds / 6:
-            work()  # it ends in the processor's memory, so it has been waited for
-            calls += 1
-        return calls * cars / (time.perf_counter() - start)
-
     C.stage("What each block costs: moves a second")
     ways = [(cars, record) for record in ((False, True) if cuda else (False,)) for cars in CARS]
     print(f"{'':28}{'weights':>9}" + "".join(f"{f'plays {cars:,}':>14}" + "*" * record for cars, record in ways) + f"{f'learns {batch:,}':>15}{'a big run takes':>17}", flush=True)
@@ -255,7 +217,7 @@ def main():
         net, line = network(kind).eval(), []
         for cars, record in ways:
             try:
-                line.append(f"{moves(net, cars, record):>14,.0f}" + " " * record)
+                line.append(f"{moves(net, inputs, cars, args.seconds / 6, record):>14,.0f}" + " " * record)
             except Exception:
                 traceback.print_exc()
                 line.append(f"{'-':>14}" + " " * record)
@@ -278,6 +240,53 @@ def main():
         C.stage("Summary")
     for name, (way, found) in best.items():
         print(f"{name}: fastest is '{way}', {batch / found['step']:,.0f} rows a second.", flush=True)
+
+
+def play(net, rows, record=False):
+    """A function that picks a move for each of these rows, from the numbers on the network's device to moves in the processor's memory.
+    record: as a CUDA graph."""
+    import torch
+    from loader import OBJ_LENGTHS
+
+    device = next(net.parameters()).device
+    seen = [part.contiguous() for part in rows.to(device).split(OBJ_LENGTHS, 1)]
+
+    def odds(rows_):
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda", cache_enabled=not record):
+            return (net(*rows_).float() / .5).softmax(1)  # the temperature of our matches
+
+    if not record:
+        return lambda: torch.multinomial(odds(seen), 1).cpu()
+    still = [part.clone() for part in seen]
+    for _ in range(3):
+        odds(still)
+    torch.cuda.synchronize()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        out = odds(still)
+
+    def once():
+        for old, new in zip(still, seen):
+            old.copy_(new)
+        graph.replay()
+        return torch.multinomial(out, 1).cpu()
+    assert (once(), torch.allclose(out, odds(seen), atol=2e-2))[1], "the recorded network has other odds"
+    return once
+
+
+def moves(net, inputs, cars, seconds, record=False):
+    """How many moves a second a network plays with so many cars at once. inputs: some rows [n, 234]."""
+    import torch
+
+    with torch.inference_mode():
+        work = play(net, inputs.repeat(cars // len(inputs) + 1, 1)[:cars], record)
+        for _ in range(5 if seconds else 1):
+            work()
+        start, calls = time.perf_counter(), 0
+        while not calls or time.perf_counter() - start < seconds:
+            work()  # it ends in the processor's memory, so it has been waited for
+            calls += 1
+        return calls * cars / (time.perf_counter() - start)
 
 
 def where_to(net, same, optimise, steps=12):

@@ -166,25 +166,31 @@ class Networks(unittest.TestCase):
         self.assertEqual(sum(w.numel() for w in Model().parameters()), 7049755)
 
 
+def small_pc(tmp):
+    """A small copy of the PC with everything that ffn_test.py needs."""
+    pc = SmallPC(tmp, 4)
+    collect_nexto(pc.root / "data", 300)
+    plain_labels(pc.root / "data")
+    for i in range(4, 11):  # the shard that checks the bots is number 10
+        if i == 10:
+            write_shard(pc.inner / "data", make_late(drive(i)), i)
+    subprocess.run([sys.executable, str(REPO / "remote/prepare_shards.py"), "--device", "cpu"], cwd=pc.root, env=pc.env, check=True)
+    pc.command = [sys.executable, str(REPO / "remote/ffn_test.py"), "--device", "cpu", "--workers", "2", "--games", "4", "--match-steps", "40", "--steps", "8"]
+    return pc
+
+
+def big_run_bot(pc):
+    from errand import ErrandNet
+    torch.save({"tanks": ErrandNet().state_dict(), "shards": [0, 1, 2]}, pc.inner / "checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt")
+
+
 class Job(unittest.TestCase):
     def test_whole_job(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            pc = SmallPC(tmp, 4)
-            collect_nexto(pc.root / "data", 300)
-            plain_labels(pc.root / "data")
-            subprocess.run([sys.executable, str(REPO / "remote/prepare_shards.py"), "--device", "cpu"], cwd=pc.root, env=pc.env, check=True)
-            ten = pc.inner / "data/processed"
-            pc.command = [sys.executable, str(REPO / "remote/ffn_test.py"), "--device", "cpu", "--workers", "2", "--games", "4", "--match-steps", "40", "--steps", "8"]
+            pc = small_pc(tmp)
             self.assertIn("the big run bot is missing", pc.run(code=1))
-
-            from errand import ErrandNet
-            big = pc.inner / "checkpoint_v4_all-improvements-with-Nexto-plain_all-mean_20.pt"
-            torch.save({"tanks": ErrandNet().state_dict(), "shards": [0, 1, 2]}, big)
-            for i in range(4, 11):  # the shard that checks the bots is number 10
-                if i == 10:
-                    write_shard(pc.inner / "data", make_late(drive(i)), i)
-            subprocess.run([sys.executable, str(REPO / "remote/prepare_shards.py"), "--device", "cpu"], cwd=pc.root, env=pc.env, check=True)
-            self.assertTrue(any(ten.rglob("shard_00010")))
+            big_run_bot(pc)
+            self.assertTrue(any((pc.inner / "data/processed").rglob("shard_00010")))
             before = pc.files()
 
             def bot(kind, turn, piece=8):
@@ -233,31 +239,77 @@ class Job(unittest.TestCase):
             first, second = (torch.load(bot("shared-FFN", turn), weights_only=True)["model"]["transformer.policy.fc2.weight"] for turn in (1, 2))
             self.assertFalse(torch.allclose(first, second, atol=.02))
 
-            def five(kind, piece=8):
-                return pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_1-mean_{piece}.pt"
 
-            before = pc.files()
-            pc.stop_after(five("1 and 3", 3), "--decoders")  # the window is closed in the middle of the second training
+class Decoders(unittest.TestCase):
+    def test_whole_job(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            pc = small_pc(tmp)
+            big_run_bot(pc)
+
+            def five(kind, turn=1, piece=8):
+                return pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_{turn}-mean_{piece}.pt"
+
+            def saved(name):
+                return json.loads((pc.inner / f"five_tokens-{name}.json").read_text())
+
+            def goals():
+                """Of each network against the EiT."""
+                return {kind: match["goals"] for key, match in saved("matches").items() for kind in kinds[1:] if [bot.split(" ")[0] for bot in key.split(" | ")[:2]] == [five(EIT).name, five(kind).name]}
+
+            before, kinds = pc.files(), list(DECODERS)
+            pc.stop_after(five("1 and 3", 1, 3), "--decoders")  # the window is closed in the middle of the third training
             out = pc.run("--decoders")
             self.assertNotIn(f"Training: {EIT}, round 1", out)
+            self.assertNotIn("Training: separate FFN, round 1", out)
             self.assertIn("Training: 1 and 3, round 1", out)
             self.assertNotIn("Short training test", out)
-            best, more = json.loads((pc.inner / "five_tokens-notes.json").read_text())["longer 1"]
-            played = {name.split(" | ")[1]: match["goals"] for name, match in json.loads((pc.inner / "five_tokens-matches.json").read_text()).items()}
-            kinds = [*DECODERS, f"{best} for longer"]
-            goals = {kind: next(goals for name, goals in played.items() if name.startswith(five(kind).name)) for kind in kinds[1:]}
-            self.assertEqual(len(played), len(goals))
+            scores = {EIT: 0, **goals()}
+            self.assertEqual(set(scores), set(kinds))
+
+            first, second = sorted(kinds, key=scores.get, reverse=True)[:2]
+            close = scores[first] - scores[second] <= .5
+            best, more = saved("notes")["longer 1"]
+            wanted = [five(kind) for kind in (*kinds, f"{best} for longer")] + [five(kind, 2) for kind in (first, second) if close]
+            self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_five*")), sorted(p.name for p in wanted))
+            pairs = {frozenset((five(EIT), five(kind))) for kind in (*kinds[1:], f"{best} for longer")} | {frozenset((five(first), five("separate FFN")))}
+            pairs = {pair for pair in pairs | ({frozenset((five(first, turn), five(second, turn))) for turn in (1, 2)} if close else set()) if len(pair) == 2}
+            self.assertEqual({frozenset(pc.inner / bot.split(" ")[0] for bot in key.split(" | ")[:2]) for key in saved("matches")}, pairs)
             self.assertGreaterEqual(more, 1)
-            self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_five*")), sorted(five(kind).name for kind in kinds))
-            self.assertEqual(end(out), ([(kind, EIT) for kind in kinds[1:]], kinds))
-            longer = torch.load(five(kinds[-1]), weights_only=True)
-            self.assertEqual(int(longer["optimizer"]["state"][0]["step"]), 8 * more)
+            self.assertEqual(int(torch.load(five(f"{best} for longer"), weights_only=True)["optimizer"]["state"][0]["step"]), 8 * more)
+
+            def ranking(out):
+                return re.findall(r"^ *\d+\. (\S.*?)  +(?:([+-][\d.]+) \([\d.]+\)|the opponent) +[\d,]+ +[\d,]+ +[\d,]+$", out.split("=== Ranking")[-1], re.M)
+
+            ranks = ranking(out)
+            self.assertEqual([kind for kind, _ in ranks], sorted(kinds, key=scores.get, reverse=True))
+            for kind, printed in ranks:
+                self.assertAlmostEqual(float(printed or 0), scores[kind], delta=.006)
+            self.assertIn(f"Level with the best: {', '.join(kind for kind, _ in ranks if scores[first] - scores[kind] <= .5)}. Of these ", out)
+            self.assertEqual("Against each other, two trainings of both: " in out, close)
+            self.assertIn(f"\n{best} after as many minutes of training as the {EIT}: ", out)
+            self.assertNotIn("It was chosen from these alone", out)
             after = pc.files()
             self.assertEqual({k: after[k] for k in before}, before)
             out = pc.run("--decoders")
             self.assertNotIn("=== Training", out)
             self.assertNotIn("=== Matches", out)
+            self.assertEqual(ranking(out), ranks)
             self.assertEqual(pc.files(), after)
+
+            # A network that joins the list when all others are through, and the choice for the longer training was made by the code before this
+            new, notes = next(kind for kind in kinds[2:] if kind not in (first, second, best)), saved("notes")
+            for part in notes["rows a second"], notes["moves a second"]:
+                del part[new]
+            del notes["longer 1 of"], notes["losses"][five(new).name]
+            (pc.inner / "five_tokens-notes.json").write_text(json.dumps(notes))
+            (pc.inner / "five_tokens-matches.json").write_text(json.dumps({key: match for key, match in saved("matches").items() if five(new).name not in key}))
+            five(new).unlink()
+            out = pc.run("--decoders")
+            trained = re.findall(r"=== Training: (.*?), round (\d)", out)
+            self.assertEqual(trained[0], (new, "1"))
+            self.assertTrue(all(turn == "2" for _, turn in trained[1:]), trained)  # it can be one of the best two now
+            self.assertEqual(saved("notes")["longer 1"], [best, more])
+            self.assertIn(f"It was chosen from these alone: {', '.join(kind for kind in kinds[1:] if kind != new)}.", out)
 
 
 if __name__ == "__main__":

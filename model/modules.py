@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from model.sight import FINE, SIZE, Sight
+from model.sight import FINE, SIZE, Sight, sizes_for
 
 
 class MLP(nn.Module):
@@ -204,23 +204,31 @@ class MultiHeadAttPool(nn.Module):
 
 
 class EntityEncoder(nn.Module):
-    def __init__(self, dim, hidden_size, sight=False, fine=False):
+    def __init__(self, dim, hidden_size, sight=False, fine=False, fitted=False):
         """sight: every input comes with mean 0 and spread 1, and the fourth token, whose own seven inputs are mostly
         clock and score, also gets what model/sight.py works out.
-        fine: with sight, both cars and the ball bring their places and speeds once more, magnified."""
+        fine: with sight, both cars and the ball bring their places and speeds once more, magnified.
+        fitted: with both, the tokens get exactly what those of model/entity.py get (Sight.for_tokens): the ball's path goes to the cars, not to
+        the fourth token, and the pads bring 15 numbers for each pad, not 5."""
         super().__init__()
+        if fitted and not (sight and fine):
+            raise ValueError("The inputs of model/entity.py need sight and fine.")
 
         self.sight = Sight(fine) if sight else None
-        own, other, ball = FINE if sight and fine else (0, 0, 0)
+        self.fitted = fitted
+        more = FINE if sight and fine else (0, 0, 0)
+        own, other, ball, game, pads = sizes_for() if fitted else (26 + more[0], 22 + more[1], 9 + more[2], 7 + (SIZE if sight else 0), 170)
 
-        self.self_encoder = MLP(26 + own, hidden_size, dim)
-        self.opp_encoder = MLP(22 + other, hidden_size, dim)
-        self.ball_encoder = MLP(9 + ball, hidden_size, dim)
-        self.env_encoder = MLP(7 + (SIZE if sight else 0), hidden_size, dim)
-        self.boost_encoder = MLP(170, hidden_size, dim)
+        self.self_encoder = MLP(own, hidden_size, dim)
+        self.opp_encoder = MLP(other, hidden_size, dim)
+        self.ball_encoder = MLP(ball, hidden_size, dim)
+        self.env_encoder = MLP(game, hidden_size, dim)
+        self.boost_encoder = MLP(pads, hidden_size, dim)
 
     def forward(self, self_vec, opp_vec, ball_vec, env_vec, boost_vec):
-        if self.sight:
+        if self.fitted:
+            (self_vec, opp_vec, ball_vec, env_vec, boost_vec), _ = self.sight.for_tokens(torch.cat((self_vec, opp_vec, ball_vec, env_vec, boost_vec), -1))
+        elif self.sight:
             x = self.sight(torch.cat((self_vec, opp_vec, ball_vec, env_vec, boost_vec), -1))
             self_vec, opp_vec, ball_vec, env_vec, boost_vec, more, *closer = x.split((26, 22, 9, 7, 170, SIZE, *(FINE if self.sight.fine else ())), -1)
             env_vec = torch.cat((env_vec, more), -1)

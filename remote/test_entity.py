@@ -37,6 +37,7 @@ class TestEntity(unittest.TestCase):
     def test_saved(self):
         """Saved weights say which network they belong to. Muon turns all of its matrices, and none is left out of the learning."""
         for width, kind in ((128, {"blocks": 1}), (128, {"blocks": 3}), (256, {"blocks": 2}), (64, {"blocks": (), "decoder": 1, "path": "tokens"}), (64, {"blocks": 2, "path": "ball"}), (64, {"blocks": (5,), "decoder": 2, "action": True, "thinkers": 3}),
+                            (64, {"blocks": (5,), "decoder": 3, "moves": 4, "own_keys": True}),
                             *((128, {("blocks" if name == "fitted" else name): value for name, value in kind.items()}) for kind in DECODERS.values() if "fitted" in kind)):
             net = EntityModel(width=width, **kind).scale_to(self.x)
             again = network_of(net.state_dict())
@@ -140,6 +141,20 @@ class TestEntity(unittest.TestCase):
         x, path = torch.randn(5, 7, 128), torch.randn(5, 7, 128)
         z = whole.norm1(torch.cat((x, path)))
         torch.testing.assert_close(part(x[:1], known=[heads_of(layer(z), 2) for layer in (whole.key, whole.value)]), whole(x, path))
+
+    def test_own_keys(self):
+        """Each block of the decoder reads by keys and values of its own. If all are the same it's the network that shares one set."""
+        shared = EntityModel(width=64, blocks=(5,), decoder=3, moves=4).scale_to(self.x)
+        own = EntityModel(width=64, blocks=(5,), decoder=3, moves=4, own_keys=True)
+        weights, same = own.state_dict(), shared.state_dict()
+        own.load_state_dict({name: same[name if name in same else {"keys": "key", "values": "value"}[name.split(".")[0]] + name[name.index(".each"):]] for name in weights})
+        said = torch.arange(64 * 3).view(64, 3)
+        for more in {}, {"said": said}:
+            torch.testing.assert_close(own(*self.x.split(SIZES, 1), **more), shared(*self.x.split(SIZES, 1), **more))
+        for i in range(3):
+            before = own(*self.x.split(SIZES, 1))
+            torch.nn.init.normal_((own.values[i - 1] if i else own.value).each[2].weight, std=.1)
+            self.assertFalse(torch.allclose(own(*self.x.split(SIZES, 1)), before))
 
     def test_moves(self):
         """The first of several moves is the one that it plays without the others, and each only knows the moves before it."""

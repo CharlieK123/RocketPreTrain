@@ -271,7 +271,7 @@ class Decoders(unittest.TestCase):
             best, more = saved("notes")["longer 1"]
             wanted = [five(kind) for kind in (*kinds, f"{best} for longer")] + [five(kind, 2) for kind in (first, second) if close]
             self.assertEqual(sorted(p.name for p in pc.inner.glob("checkpoint_five*")), sorted(p.name for p in wanted))
-            pairs = {frozenset((five(EIT), five(kind))) for kind in (*kinds[1:], f"{best} for longer")} | {frozenset((five(first), five("separate FFN"))), frozenset(map(five, RIVALS))}
+            pairs = {frozenset((five(EIT), five(kind))) for kind in (*kinds[1:], f"{best} for longer")} | {frozenset((five(first), five("separate FFN")))} | {frozenset(map(five, pair)) for pair in RIVALS}
             pairs = {pair for pair in pairs | ({frozenset((five(first, turn), five(second, turn))) for turn in (1, 2)} if close else set()) if len(pair) == 2}
             self.assertEqual({frozenset(pc.inner / bot.split(" ")[0] for bot in key.split(" | ")[:2]) for key in saved("matches")}, pairs)
             self.assertGreaterEqual(more, 1)
@@ -289,7 +289,9 @@ class Decoders(unittest.TestCase):
             for kind, printed in ranks:
                 self.assertAlmostEqual(float(printed or 0), scores[kind], delta=.006)
             self.assertIn(f"Level with the best: {', '.join(short[kind] for kind, _ in ranks if scores[first] - scores[kind] <= .5)}. Fastest of these: ", out)
-            self.assertRegex(out.split("=== Ranking")[-1], r"(?m)^Against each other(, two trainings of both)?: (1 and 3 v EiT-3|EiT-3 v 1 and 3) ")
+            for a, b in RIVALS:
+                a, b = short[a], short[b]
+                self.assertRegex(out.split("=== Ranking")[-1], rf"(?m)^Against each other(, two trainings of both)?: ({a} v {b}|{b} v {a}) ")
             self.assertEqual("Against each other, two trainings of both: " in out, close)
             self.assertIn(f"\n{short[best]} after as many minutes of training as EiT-4: ", out)
             self.assertNotIn("It was chosen from these alone", out)

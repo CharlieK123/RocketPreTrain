@@ -1,8 +1,9 @@
 {
-  "id": "044-dit-future-predictor",
-  "about": "Short tests with small bots: is a diffusion transformer (DiT) the better predictor of the future in La-JEPA? It looks 0.3, 1, 3, 6 and 10 seconds ahead and is compared with the same transformer without diffusion, with La-JEPA as it is now and with normal BC, each after the same PPO. About three hours, less for what the small tests before have finished. Close it whenever you like, the next double-click goes on",
+  "id": "046-small-tests-rest",
+  "about": "What is left of the DiT test, if anything, and then the rest of the small tests: does La-JEPA, its high-level version (3, 6 and 10 seconds ahead) or who scores next in BC help PPO? Does the lead stay after the same warm-up and after much longer PPO, and in a larger network? It prints what is left. Close it whenever you like, the next double-click goes on",
   "command": [
-    "remote/small_tests.py",
-    "--dit"
+    "remote/in_turn.py",
+    "remote/small_tests.py --dit",
+    "remote/small_tests.py"
   ]
 }

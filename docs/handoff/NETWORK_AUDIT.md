@@ -38,7 +38,7 @@ One change at a time (lab, 0.48M weights, 64 wide, 2 blocks, 3M decisions of PPO
 <!-- lab -->
 | Predictor | Distance | Noise | Told the presses | Strength after PPO, each training |
 |---|---|---|---|---|
-| simple, 1 block (La-JEPA) | .3 to 1 s | no | yes | -0.89, +0.11, +0.10, +0.21, +0.46 |
+| simple, 1 block (La-JEPA) | .3 to 1 s | no | yes | -0.89, +0.12, +0.10, +0.20, +0.46 |
 | simple | .3 to 1 s | no | no | -0.18, +0.84 |
 | simple | .3 to 10 s | no | no | +0.44, -0.87 |
 | simple, with the noised later tokens | .3 to 10 s | yes | no | -0.75 |
@@ -47,7 +47,7 @@ One change at a time (lab, 0.48M weights, 64 wide, 2 blocks, 3M decisions of PPO
 | DiT | .3 to 1 s | yes | no | -0.83, -1.32 |
 | DiT | .3 to 10 s | yes | no | -1.71, -2.24 |
 | DiT inside the bot's own blocks, close to the paper | .3 to 10 s | yes | no | -2.56 |
-| none (normal BC) |  |  |  | -2.46, -2.35, -1.57 |
+| none (normal BC) |  |  |  | -2.46, -2.34, -1.57 |
 
 Together, least squares over the 18 trainings with a predictor beside the bot: the DiT's network -1.1 (0.3), the noise -0.5 (0.3), looking 10 s ahead instead of 1 -0.7 (0.3), not being told the presses +0.4 (0.4). In brackets the standard error. Two trainings of one kind differ by about 0.5.
 <!-- /lab -->
@@ -69,7 +69,7 @@ It fails for bots that were taught exactly that (who scores next), and for the D
 ## PPO
 - **Its own turning stays hidden.** All bots are blind to how fast their own car turns (`HIDDEN` in `model/foresee.py`), because in BC a bot that sees it copies itself. PPO has no such reason, so three La-JEPA bots got it back for PPO, through a new layer that starts at zero. No gain: against their twins from the same BC, with the same PPO, -0.09, -0.34 and -0.35 goals a game, mean -0.26 (0.09), five matches each.
 - **A new input in PPO needs help.** 3M decisions move a weight by only about .006, and a usual weight is .2. A layer that starts at zero therefore stays all but unused: in the first try the turning moved .2% of a bot's odds, only 30 times louder 2 to 3%. That loudness may also be what costs the quarter goal above.
-- **The luck seems to be in BC, not in PPO.** Those three bots of the first try, which hardly used their new input, are the same PPO run a second time. They ended .07 to .16 goals from their twins, while different BC trainings of one kind end about .5 apart. So a comparison needs several BC trainings, more PPO runs from the same one hardly help.
+- **The luck is in BC, not in PPO.** Three BC bots that had ended unusually weak or strong went through PPO again with another seed (three matches each). So did, nearly, the three of the first try above, which hardly used their new input. They end about where they ended before: -0.89 and -0.56, +0.84 and +0.52, -0.87 and -0.77, +0.12 and -0.05, +0.10 and -0.03, +0.20 and +0.14. That is about .15 goals of luck for a run of 3M decisions of PPO, no more than the matches leave open, while two BC trainings of one kind end about .5 apart. So a comparison needs several BC trainings, more PPO runs from the same one hardly help. And of several BC bots of one kind it's worth keeping the one that is best after PPO.
 - The share that "the critic explains" in the logs (82 to 87%) is measured against returns that hold the critic's own later guesses. Against what really came, four bots after 3M decisions reach 40 to 46%, whatever they started from. It isn't a number to compare kinds by.
 
 ## Not tested

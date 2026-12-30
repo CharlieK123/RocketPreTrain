@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: 19d2cfd5dcc80b8543678ee6dfab47a6aefef849
-seconds: 626
+seconds: 1616
 
 
 ##### Job 1 of 3: remote/faster.py --decoders
@@ -102,3 +102,47 @@ Epoch 5 | Step 1,000 | Loss: 2.9724 | Acc: 33.13% | 37,353 samples/s
 Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_EiT-with-4-blocks_1-mean_5.pt
 BF16: True | Compiled: False | Muon
 Epoch 6 | Step 1,000 | Loss: 2.9141 | Acc: 34.44% | 36,879 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_EiT-with-4-blocks_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.8818 | Acc: 35.22% | 36,956 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_EiT-with-4-blocks_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8640 | Acc: 35.54% | 37,381 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_EiT-with-4-blocks_1-mean_8.pt
+
+=== Results so far, 19M rows of training each
+                            weights  rows a second   people's unseen games       Nexto's unseen games
+EiT with 4 blocks 1           14.0M         36,635   loss 3.2785, agreed 27.3%   loss 2.5517, agreed 41.4%
+A lower loss is better.
+
+
+
+=== Training: 1 and 3, round 1, about 5 minutes
+BF16: True | Compiled: False | Muon
+Epoch 1 | Step 1,000 | Loss: 3.6110 | Acc: 23.17% | 51,593 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_1.pt
+BF16: True | Compiled: False | Muon
+Epoch 2 | Step 1,000 | Loss: 3.2706 | Acc: 26.90% | 51,563 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_2.pt
+BF16: True | Compiled: False | Muon
+Epoch 3 | Step 1,000 | Loss: 3.1544 | Acc: 29.25% | 51,523 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_3.pt
+BF16: True | Compiled: False | Muon
+Epoch 4 | Step 1,000 | Loss: 3.0568 | Acc: 31.34% | 51,418 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_4.pt
+BF16: True | Compiled: False | Muon
+Epoch 5 | Step 1,000 | Loss: 2.9916 | Acc: 32.74% | 52,357 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_5.pt
+BF16: True | Compiled: False | Muon
+Epoch 6 | Step 1,000 | Loss: 2.9328 | Acc: 34.07% | 51,501 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_6.pt
+BF16: True | Compiled: False | Muon
+Epoch 7 | Step 1,000 | Loss: 2.9005 | Acc: 34.85% | 51,465 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_7.pt
+BF16: True | Compiled: False | Muon
+Epoch 8 | Step 1,000 | Loss: 2.8821 | Acc: 35.18% | 52,102 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_five-tokens_1-and-3_1-mean_8.pt
+
+=== Matches
+
+1 and 3 1 network alone at temperature 0.5 vs EiT with 4 blocks 1 network alone at temperature 0.5: 256 games, won 88, drew 44, lost 124

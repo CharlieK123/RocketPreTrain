@@ -8,7 +8,8 @@ Here everything knows what it is:
 
 It can also be split into an encoder and a decoder. The encoder's blocks work on all entities. The decoder's then work on one token
 only, the own car's or a learned one, which asks for what it needs to pick the move (cross-attention). Keys and values of all that it
-reads are worked out once, so a block of the decoder costs about a seventh of one of the encoder.
+reads are worked out once, for all blocks of the decoder, and not in each block as in other transformers (own_keys=True does that). So a
+block of it has a sixth of the sums of one of the encoder, and takes a third of its time on an RTX 3060.
 
 Such a decoder can also write several moves in a row (moves=4), one for each decision, as a language model writes words: each token knows
 the moves before it. In play the first is all that's needed, and costs the same as without the others.
@@ -99,14 +100,15 @@ def network(fitted=0, **kind):
 
 
 class EntityModel(nn.Module):
-    def __init__(self, action_space=279, width=256, blocks=4, decoder=0, action=False, thinkers=1, path="cars", moves=1):
+    def __init__(self, action_space=279, width=256, blocks=4, decoder=0, action=False, thinkers=1, path="cars", moves=1, own_keys=False):
         """width: numbers per token. A head of attention has 64 of them.
         blocks: how many. The last one works on the own car alone. Or for each one, how many entities it works on. All are read in each.
         decoder: so many blocks come after them, in which one token asks for what the blocks before have left.
         action: that token is a learned one, not the own car's. thinkers: so many tokens ask there, the others learned ones, and also
         each other (Perceiver IO).
         path: who gets the 85 numbers on where the ball will be (Sight.for_tokens), "cars" or "ball", or "tokens": five more that are only read.
-        moves: so many in a row the decoder can write."""
+        moves: so many in a row the decoder can write.
+        own_keys: each block of the decoder works out keys and values of its own from what the encoder has left. Without it they share one set."""
         super().__init__()
         works = (ENTITIES,) * (blocks - 1) + (1,) if isinstance(blocks, int) else blocks
         if not decoder and (action or thinkers > 1 or works[-1:] != (1,)):
@@ -123,6 +125,9 @@ class EntityModel(nn.Module):
         if decoder:
             self.norm, self.key, self.value = nn.LayerNorm(width, eps=1e-6), Own(tokens, width, width), Own(tokens, width, width)
             attention(self.key, self.value)
+            if own_keys:  # for the blocks after the first
+                self.keys, self.values = (nn.ModuleList(Own(tokens, width, width) for _ in range(decoder - 1)) for _ in range(2))
+                attention(*self.keys, *self.values)
         self.decoder = nn.ModuleList(Block(width, self.heads, 4 * width, thinkers if i < decoder - 1 else 1, thinkers if thinkers > 1 else 0, moves > 1) for i in range(decoder))
         self.action, learned = action, action + thinkers - 1
         if learned:
@@ -152,15 +157,17 @@ class EntityModel(nn.Module):
             x = worked if block.works == ENTITIES else torch.cat((worked, x[block.works:]))
         if len(self.decoder):
             z = self.norm(x if path is None else torch.cat((x, path)))
-            known = [heads_of(layer(z), self.heads) for layer in (self.key, self.value)]
+            sets = [(self.key, self.value), *(zip(self.keys, self.values) if hasattr(self, "keys") else ())]
+            known = [[heads_of(layer(z), self.heads) for layer in both] for both in sets]
             x = x[:1]
             if hasattr(self, "learned"):
                 learned = self.learned.expand(-1, len(rows), -1)
                 x = learned if self.action else torch.cat((x, learned))
             if said is not None:
                 x = torch.cat((x, x + self.turn[:said.shape[1]] + self.said(self.table[said.T])))
-            for block in self.decoder:
-                x = block(x, known=known) if said is None else block.write(x, known)
+            for i, block in enumerate(self.decoder):
+                read = known[i % len(known)]
+                x = block(x, known=read) if said is None else block.write(x, read)
         return self.policy(x[0] if said is None else x)
 
 
@@ -175,4 +182,4 @@ def like(weights):
     return EntityModel(len(weights["policy.fc2.weight"]), len(weights["encoders.0.fc2.weight"]), tuple(works), decoder,
                        len(weights.get("learned", ())) == thinkers, thinkers,
                        "tokens" if "path_up.each.0.weight" in weights else "ball" if weights["encoders.3.fc1.weight"].shape[1] == sizes_for("ball")[2] else "cars",
-                       len(weights.get("turn", ())) + 1)
+                       len(weights.get("turn", ())) + 1, any(name.startswith("keys.") for name in weights))

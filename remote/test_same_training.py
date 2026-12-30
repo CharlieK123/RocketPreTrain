@@ -113,6 +113,7 @@ class TestSameTraining(unittest.TestCase):
         self.assertLess(out.index("invalid int value"), out.index("--rounds"))
         self.assertIn(f"Failed: {bad}\n", out)
         self.assertEqual(run(good)[0], 0)
+        self.assertIn("invalid choice: 'as it was'", run("remote/side_by_side.py --networks '1 + 3' EiT-4 --ways 'as it is' 'as it was'")[1])
 
         with tempfile.TemporaryDirectory() as tmp:  # one that fails late is started again, one that fails at once isn't
             job = Path(tmp) / "job.py"

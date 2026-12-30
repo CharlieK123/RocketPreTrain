@@ -1,4 +1,4 @@
-# Current state — 2026-12-29
+# Current state — 2026-12-30
 
 **Handover snapshot:** RocketPreTrain main at `a08369aacc89e7724138edb55196b82d4d9836a4` before this documentation (demo-aware collector fix). Repo source verified; local Windows files, B2 objects and latest training logs were not independently inspected in this handover. User reports and prior recorded experiments are explicitly identified.
 
@@ -27,6 +27,9 @@ Jobs `036-big-run-own` (code `d8321ad`, from quarter 17 on `3d5057e`) and `036-b
 - The match with both views against the real Nexto isn't in the log, the window was closed before it ended.
 - **How often the played move is among its likeliest** (job `037-top-moves-and-count`, unseen games): people's 30.5% for the likeliest, 53.4% for the top 3, 63.8% for the top 5, 83.8% for the top 16. Nexto's 52.8, 77.0, 84.6 and 96.5%. More in ARCHITECTURE.md, "How low the loss can get".
 - In PPO it's 15% slower to train than the usual network (job 033).
+
+## Which network comes next: four with five tokens, and how fast they run (30 Dec 2026)
+After the same 19.4M rows (jobs 047 to 049, one training each, 256 games, error 0.19) EiT-4 (four full blocks on five tokens) is level with 2 and 4 (+0.12 for that one, encoder and decoder blocks) and with the best bot's kind of network (-0.09), and ahead of 1 and 3 (-0.47) and EiT-3 (-0.51). Charlie stopped that test to have speed counted too. On kernels of our own all four learn 2.5 to 2.7 times as fast as with PyTorch's (job 052), 1 and 3 with 159,261 rows a second and EiT-4 with 100,432, and a bot trained on them is as strong (job 053). So 1 and 3 sees about 1.6 times as many plays in the same time. Whether that makes up for its smaller network is what `remote/equal_minutes.py` asks: the same minutes for all four, twice, everyone against everyone. Not run yet, Charlie starts it. Numbers in ARCHITECTURE and EXPERIMENTS, how it works in OPERATIONS.
 
 ## In the lab: predicting the future during BC, for PPO (29 Dec 2026)
 Small bots (0.48M weights) that also predict what comes next during BC (La-JEPA's latents, or who scores next) are level with normal ones after BC, but after the same normal PPO they win by about 2 goals a game at equal total time (three pairs: +1.79, +2.39, +1.82). The lead is still there after 32M decisions of PPO (+2.6, two pairs). Predicting only during PPO doesn't help. Predicting 3 to 10 seconds ahead instead of one gains as much and teaches the same about the game, so the 1-second version alone is recommended. A diffusion transformer that predicts 0.3 to 10 s ahead (30 Dec) was tried on the PC at 64x2 and 128x4 (3.2M weights), three trainings each: against normal BC +0.80 (0.41) and +0.49 (0.59), against the simple predictor -1.19 (0.31) and -2.20 (0.46), against itself without diffusion -0.32 (0.33) and -0.71 (0.41). So the simple predictor stays, and it's ahead at 128x4 too. Beside the simple predictor it adds nothing. It's a head on top of the bot, not built into it as in the La-JEPA paper, and one lab bot built the paper's way did no better. Not tried in a network of the big bot's size. All numbers: [LATENTS.md](LATENTS.md).

@@ -42,12 +42,14 @@ class Mirror:
         pads = objects[4].reshape(-1, 34, 5)[:, self.pad] * self.sign[4].to(objects[4].dtype)
         return (*out, pads.reshape(objects[4].shape))
 
-    def __call__(self, objects, ids, probs, share=.5, generator=None, later=None):
-        """later: numbers and odds of the moves that follow [rows, n, some]. Then they come back too, without odds where a move has no mirror image."""
+    def __call__(self, objects, ids, probs, share=.5, generator=None, later=None, chosen=None):
+        """later: numbers and odds of the moves that follow [rows, n, some]. Then they come back too, without odds where a move has no mirror image.
+        chosen [rows, 1]: which rows, instead of a share of them by chance."""
         found = probs * self.has_image[ids]
         total = found.sum(-1, keepdim=True)
-        chosen = torch.rand(len(ids), 1, device=ids.device, generator=generator) < share
-        chosen &= total > self.least * probs.sum(-1, keepdim=True)
+        if chosen is None:
+            chosen = torch.rand(len(ids), 1, device=ids.device, generator=generator) < share
+        chosen = chosen & (total > self.least * probs.sum(-1, keepdim=True))
         objects = tuple(torch.where(chosen, m, x) for m, x in zip(self.image(objects), objects))
         out = (objects, torch.where(chosen, self.move[ids].to(ids.dtype), ids),
                torch.where(chosen, found / total.clamp_min(1e-9), probs))

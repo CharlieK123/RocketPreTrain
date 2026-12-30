@@ -172,18 +172,16 @@ __device__ __forceinline__ float all(float v) {  // the sum over a warp
     return v;
 }
 
-// out = gelu(v + bias). slope: its slope there, for the way back, or none
-extern "C" __global__ void act(const Four* v, const float* bias, Four* out, Four* slope, int n, int size, int tokens) {
+// out = gelu(v + bias)
+extern "C" __global__ void act(const Four* v, const float* bias, Four* out, int n, int size, int tokens) {
     int i = blockIdx.x * blockDim.x + threadIdx.x, token = i / (n * (size / 4)), first = i % (size / 4) * 4;
     if (token >= tokens) return;
-    Four a = v[i], b, s;
+    Four a = v[i];
     for (int k = 0; k < 4; k++) {
-        float x = get(a.v[k]) + bias[token * size + first + k], share = .5f + .5f * erff(x * .707106781f);
-        b.v[k] = put(x * share);
-        if (slope) s.v[k] = put(share + x * .39894228f * expf(-.5f * x * x));
+        float x = get(a.v[k]) + bias[token * size + first + k];
+        a.v[k] = put(x * (.5f + .5f * erff(x * .707106781f)));
     }
-    out[i] = b;
-    if (slope) slope[i] = s;
+    out[i] = a;
 }
 
 // The sum so far, plus what a product adds to it: sum = old + more + bias. told = LayerNorm(sum) * scale + shift. Whatever isn't there is left out.
@@ -328,6 +326,8 @@ __device__ __forceinline__ Dice roll(unsigned a, unsigned b, unsigned c, unsigne
     return {a, b, c, d};
 }
 
+#define WIDE ((MOVES + 7) / 8 * 8)  // log odds of a row, the last ones of no move, because the card multiplies such matrices faster
+
 // Draws a move for each row from softmax(heat * (logits + bias)). luck: how many looks there were, and a seed. odds [n, MOVES]: or none
 extern "C" __global__ void pick(const half* logits, const float* bias, const unsigned* luck, int* move, float* odds, int n, float heat) {
     const int R = (MOVES + 31) / 32;
@@ -338,7 +338,7 @@ extern "C" __global__ void pick(const half* logits, const float* bias, const uns
     for (int r = 0; r < R; r++) {
         int i = 32 * r + lane;
         if (r % 4 == 0) dice = roll(row, i, luck[0], luck[1], 0x5bd1e995);
-        x[r] = i < MOVES ? heat * (get(logits[row * MOVES + i]) + bias[i]) : -1e30f;
+        x[r] = i < MOVES ? heat * (get(logits[row * WIDE + i]) + bias[i]) : -1e30f;
         most = fmaxf(most, x[r]);
         unsigned bits = r % 4 == 0 ? dice.a : r % 4 == 1 ? dice.b : r % 4 == 2 ? dice.c : dice.d;
         float drawn = x[r] - logf(-logf(((bits >> 9) + .5f) * 1.1920929e-7f));
@@ -365,17 +365,18 @@ extern "C" __global__ void pick(const half* logits, const float* bias, const uns
 
 __device__ __forceinline__ int lines_of(int n) { return (n + SOME - 1) / SOME; }
 
-// back through act. parts: of the biases, at the first number of this one. all: columns of parts
-extern "C" __global__ void act_back(const Four* back, const Four* slope, Four* out, float* parts, int n, int size, int tokens, int all) {
+// back through act, from what went into it. parts: of the biases, at the first number of this one. all: columns of parts
+extern "C" __global__ void act_back(const Four* back, const Four* v, const float* bias, Four* out, float* parts, int n, int size, int tokens, int all) {
     int i = blockIdx.x * blockDim.x + threadIdx.x, quads = size / 4, quad = i % quads, token = i / quads % tokens, line = i / quads / tokens;
     if (line >= lines_of(n)) return;
-    float sum[4] = {0, 0, 0, 0};
+    float sum[4] = {0, 0, 0, 0}, more[4];
+    for (int k = 0; k < 4; k++) more[k] = bias[token * size + 4 * quad + k];
     for (int row = line * SOME; row < line * SOME + SOME && row < n; row++) {
         int at = (token * n + row) * quads + quad;
-        Four a = back[at], s = slope[at];
+        Four a = back[at], b = v[at];
         for (int k = 0; k < 4; k++) {
-            float v = get(a.v[k]) * get(s.v[k]);
-            sum[k] += v, a.v[k] = put(v);
+            float x = get(b.v[k]) + more[k], slope = get(a.v[k]) * (.5f + .5f * erff(x * .707106781f) + x * .39894228f * expf(-.5f * x * x));
+            sum[k] += slope, a.v[k] = put(slope);
         }
         out[at] = a;
     }
@@ -539,7 +540,7 @@ extern "C" __global__ void judge(const half* logits, const float* bias, const lo
         int best = -1, label = 0, id[CHOICES];
         for (int r = 0; r < R; r++) {
             int i = 32 * r + lane;
-            x[r] = i < MOVES ? get(logits[row * MOVES + i]) + bias[i] : -1e30f;
+            x[r] = i < MOVES ? get(logits[row * WIDE + i]) + bias[i] : -1e30f;
             if (x[r] > most) most = x[r], best = i;
         }
 #pragma unroll
@@ -563,8 +564,8 @@ extern "C" __global__ void judge(const half* logits, const float* bias, const lo
         for (int r = 0; r < R; r++) {
             int i = 32 * r + lane;
             if (i >= MOVES) break;
-            float its = share * expf(get(logits[row * MOVES + i]) + bias[i] - most) / total;
-            sum[r] += part * its, back[row * MOVES + i] = put(part * (its - x[r]));
+            float its = share * expf(get(logits[row * WIDE + i]) + bias[i] - most) / total;
+            sum[r] += part * its, back[row * WIDE + i] = put(part * (its - x[r]));
         }
         if (row < counted) loss += share * logf(total) - all(said), right += share > 0 && best == label;  // a row without odds isn't there
     }
@@ -582,8 +583,8 @@ extern "C" __global__ void gather(const float* parts, float* out, int lines, int
 }
 
 // ---- The optimiser of model/muon.py with the running mean of the weights, all of them in a few kernels. weights and slopes of all matrices lie one after
-// another as the products need them. Muon turns them in groups of one size [rows, columns], with rows <= columns, filled up with zeros. A tile is 32 x 32
-// numbers of one of these.
+// another as the products need them. Muon turns them in groups of one size, filled up with zeros. A tile is 8 x 128 numbers of one of these, 128 being side by
+// side in the memory.
 
 // turned: a number of these, in half precision of the same or the other kind
 #if defined(TURN_FP16) && !defined(FULL)
@@ -595,9 +596,11 @@ typedef half turned;
 #define turn_get get
 #define turn_put put
 #endif
+struct __align__(4 * sizeof(turned)) Turned { turned v[4]; };
+struct __align__(16) Quad { float v[4]; };
 
-struct Matrix { int at, down, across, rows, columns, to, stride, longer; };  // element (r, c) of it: at + r * down + c * across, and in its group: to + r * stride + c
-struct Tile { int matrix, row, column, first; };  // first: of its matrix
+struct Matrix { int at, down, rows, columns, to, stride, longer; };  // element (r, c) of it: at + r * down + c, and in its group: to + r * stride + c
+struct Tile { int matrix, row, column; };
 struct Now {  // of this step: see model/card.py
     float clip, rate, keep, one, two, blend, a, b;
     __device__ __forceinline__ float cut(float slope) const { return clip > 0 ? slope * clip : 0; }
@@ -633,23 +636,28 @@ extern "C" __global__ void clip(const float* sums, Now* now, int count, float la
 }
 
 // One block for each tile. mean = .95 mean + slope, and the way to go is slope + .95 mean. sums: its squares in each tile
-extern "C" __global__ void momentum(const half* slopes, float* mean, const Matrix* matrices, const Tile* tiles, const Now* now, float* sums) {
-    __shared__ float some[32];
+extern "C" __global__ void momentum(const Four* slopes, Quad* mean, const Matrix* matrices, const Tile* tiles, const Now* now, float* sums) {
+    __shared__ float some[8];
     Tile tile = tiles[blockIdx.x];
     Matrix m = matrices[tile.matrix];
-    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32;
+    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32 * 4;
     float sum = 0;
     if (r < m.rows && c < m.columns) {
-        int i = m.at + r * m.down + c * m.across;
-        float slope = now->cut(get(slopes[i])), x = .95f * mean[i] + slope;
-        mean[i] = x, x = slope + .95f * x, sum = x * x;
+        int i = (m.at + r * m.down + c) / 4;
+        Four a = slopes[i];
+        Quad b = mean[i];
+        for (int k = 0; k < 4; k++) {
+            float slope = now->cut(get(a.v[k])), x = .95f * b.v[k] + slope;
+            b.v[k] = x, x = slope + .95f * x, sum += x * x;
+        }
+        mean[i] = b;
     }
     sum = all(sum);
     if (threadIdx.x % 32 == 0) some[threadIdx.x / 32] = sum;
     __syncthreads();
     if (threadIdx.x) return;
     sum = 0;
-    for (int i = 0; i < 32; i++) sum += some[i];
+    for (int i = 0; i < 8; i++) sum += some[i];
     sums[blockIdx.x] = sum;
 }
 
@@ -664,24 +672,41 @@ extern "C" __global__ void length(const float* sums, const int* ends, float* len
 }
 
 // The way to go with length 1, as Muon's first matrices
-extern "C" __global__ void ways(const half* slopes, const float* mean, const Matrix* matrices, const Tile* tiles, const Now* now, const float* lengths, turned* out) {
+extern "C" __global__ void ways(const Four* slopes, const Quad* mean, const Matrix* matrices, const Tile* tiles, const Now* now, const float* lengths, Turned* out) {
     Tile tile = tiles[blockIdx.x];
     Matrix m = matrices[tile.matrix];
-    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32;
+    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32 * 4;
     if (r >= m.rows || c >= m.columns) return;
-    int i = m.at + r * m.down + c * m.across;
-    out[m.to + r * m.stride + c] = turn_put((now->cut(get(slopes[i])) + .95f * mean[i]) * lengths[tile.matrix]);
+    int i = (m.at + r * m.down + c) / 4;
+    Four a = slopes[i];
+    Quad b = mean[i];
+    Turned way;
+    for (int k = 0; k < 4; k++) way.v[k] = turn_put((now->cut(get(a.v[k])) + .95f * b.v[k]) * lengths[tile.matrix]);
+    out[(m.to + r * m.stride + c) / 4] = way;
+}
+
+// Adds `more` to the numbers at these places, the diagonals of all squares
+extern "C" __global__ void shift(turned* squares, const int* places, int count, float more) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < count) squares[places[i]] = turn_put(turn_get(squares[places[i]]) + more);
 }
 
 // The step along the turned matrices, the weights in half precision for the next products, and their running mean
-extern "C" __global__ void descend(const turned* ways, float* weights, half* halves, float* average, const Matrix* matrices, const Tile* tiles, const Now* now) {
+extern "C" __global__ void descend(const Turned* ways, Quad* weights, Four* halves, Quad* average, const Matrix* matrices, const Tile* tiles, const Now* now) {
     Tile tile = tiles[blockIdx.x];
     Matrix m = matrices[tile.matrix];
-    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32;
+    int r = tile.row + threadIdx.x / 32, c = tile.column + threadIdx.x % 32 * 4;
     if (r >= m.rows || c >= m.columns) return;
-    int i = m.at + r * m.down + c * m.across;
-    float w = weights[i] * now->keep - now->rate * .2f * sqrtf(m.longer) * turn_get(ways[m.to + r * m.stride + c]);
-    weights[i] = w, halves[i] = put(w), average[i] += (w - average[i]) * now->blend;
+    int i = (m.at + r * m.down + c) / 4;
+    Turned way = ways[(m.to + r * m.stride + c) / 4];
+    Quad w = weights[i], mean = average[i];
+    Four short_;
+    float step = now->rate * .2f * sqrtf(m.longer);
+    for (int k = 0; k < 4; k++) {
+        w.v[k] = w.v[k] * now->keep - step * turn_get(way.v[k]);
+        short_.v[k] = put(w.v[k]), mean.v[k] += (w.v[k] - mean.v[k]) * now->blend;
+    }
+    weights[i] = w, halves[i] = short_, average[i] = mean;
 }
 
 // AdamW without decay for the vectors, and their running mean

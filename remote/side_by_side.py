@@ -31,6 +31,7 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -379,7 +380,8 @@ def in_processes():
 
 def said(error):
     """An error and where it came from in one line."""
-    where = " < ".join(f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)))
+    places = [(at.filename, at.lineno) for at in traceback.extract_tb(error.__traceback__)] + re.findall(r'File "(.*?)", line (\d+)', str(error.__cause__))  # the latter in a worker process
+    where = " < ".join(f"{Path(name).name}:{line}" for name, line in reversed(places))
     return f"{type(error).__name__}: {' '.join(str(error).split())}"[:250] + f" ({where})"[:250]
 
 

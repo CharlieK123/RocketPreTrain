@@ -1,7 +1,8 @@
 {
-  "id": "043-small-tests-high-level",
-  "about": "Short tests with small bots: does La-JEPA, its high-level version (3, 6 and 10 seconds ahead) or who scores next in BC help PPO? Does the lead stay after the same warm-up and after much longer PPO, and in a larger network? About four hours, it measures the time itself first and prints what is left. Close it whenever you like, the next double-click goes on",
+  "id": "040-play-best-bot",
+  "about": "Play against our new best bot yourself, the one with separate FFNs, in Rocket League, you in blue. This window says how to open the game. This one runs on every double-click",
+  "repeat": true,
   "command": [
-    "remote/small_tests.py"
+    "remote/rocket_league.py"
   ]
 }

@@ -177,7 +177,7 @@ class TestCard(unittest.TestCase):
     def steps(self, name, half, n=24, room=24, count=2):
         """The first steps of a training here and in PyTorch, both in full precision but for `half`."""
         net = self.network(name)
-        learner, optim = Learner(net, room, larger=room if half == FP16 else 1, half=half), Muon(net.parameters(), one_go=True)
+        learner, optim = Learner(net, room, half=half), Muon(net.parameters(), one_go=True)
         weights = list(net.parameters())
         mean = [w.detach().clone() for w in weights]
         for step in range(count):
@@ -231,7 +231,7 @@ class TestCard(unittest.TestCase):
         right = slopes()
         theirs = off(slopes(BF16))
         for half, limit in (BF16, 1.1 * theirs), (FP16, .3 * theirs):
-            learner = Learner(net, 128, larger=128 if half == FP16 else 1, half=half)
+            learner = Learner(net, 128, half=half)
             learner(self.x[:128], ids, odds, 0.)
             found = {id(w): place.float() / learner.larger for w, place in learner.pairs(learner.dhalves, learner.dnumbers)}
             ours = off([found[id(w)] for w in net.parameters()])

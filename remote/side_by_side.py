@@ -5,8 +5,7 @@
     torch.compile          PyTorch joins small steps into larger ones and writes kernels for them, recorded as well
     compile, our inputs    the same, but with our kernel for the inputs, which are half of all jobs
     ours                   model/card.py: everything between two matrix products is one kernel. Recorded, the way there, back and the optimiser at once
-    ours, float16          the same in float16 instead of bfloat16. The card may multiply that twice as fast, if the sums are kept in float16 too. Learning in
-                           it needs slopes that are made larger, because it knows no numbers as small as theirs
+    ours, float16          the same in float16 instead of bfloat16, with sums in float16 too. The card may multiply that twice as fast
     ours, best products    each matrix product by whatever is fastest, PyTorch's or one of triton's (remote/products.py)
     ours, both             in float16 and with the best products
 
@@ -44,7 +43,6 @@ COMPILED = FIRST, "EiT-3"
 CARS = 64, 1024, 4096
 SAME = .02  # as far as rounding may take the loss
 WAYS = PLAIN, RECORDED, COMPILE, MIXED, OURS, SHORT, BEST, BOTH = ("as it is", "recorded", "torch.compile", "compile, our inputs", "ours", "ours, float16", "ours, best products", "ours, both")
-LARGER = 1024.  # so many times too large are the slopes in float16
 LEARNS, LOSS, LOOK, STEP = "learns", "loss", "a look with 4,096 cars", "a step of learning"
 
 
@@ -122,15 +120,9 @@ def main():
             self.card("inputs", len(self.rows), 32, self.rows, *self.fixed, self.seen, None, len(self.rows))
             return self.fast(self.seen, **told)
 
-    @contextlib.contextmanager
-    def set_for(way):
+    def products_for(way):
         """What our kernels are built and run in for this way of the table."""
-        matmul.allow_fp16_accumulation = way in (SHORT, BOTH)
-        try:
-            with Fastest() if way in (BEST, BOTH) else contextlib.nullcontext() as products:
-                yield products
-        finally:
-            matmul.allow_fp16_accumulation = False
+        return Fastest() if way in (BEST, BOTH) else contextlib.nullcontext()
 
     def play(name, way, cars):
         """A function that picks moves for these rows, up to where the processor has them, and the odds it goes by."""
@@ -206,7 +198,7 @@ def main():
             times["end"] = clock()
         told = {RECORDED: {"record": True}, COMPILE: {"compile_model": "reduce-overhead"}}.get(way, {})
         if way in half:
-            told["card"] = {"half": half[way], "larger": LARGER if way in (SHORT, BOTH) else 1.}
+            told["card"] = {"half": half[way]}
         torch.cuda.reset_peak_memory_stats()
         start = clock()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, contextlib.redirect_stdout(io.StringIO()):
@@ -228,7 +220,7 @@ def main():
             C.stage(f"{name}, {sum(w.numel() for w in new(name).parameters()) / 1e6:.1f}M weights")
             print(f"{'':23}" + "".join(f"{f'plays {cars:,}':>14}" for cars in CARS) + f"{'ready':>8}{'odds off by':>20}{f'learns {A.BATCH:,}':>15}{'':>8}{'ready':>8}{'loss after':>12}{'memory':>9}", flush=True)
         note = ""
-        with set_for(way):
+        with products_for(way):
             try:
                 speeds, ready, mean, most = playing(name, way)
                 line = "".join(f"{speed:>14,.0f}" for speed in speeds) + f"{ready:>6.0f} s{f'{mean:.0e}, {most:.0e}':>20}"
@@ -272,12 +264,12 @@ def main():
         """Which kernels take the time."""
         C.stage(f"Where the time of our kernels goes, {args.networks[0]}: {what}, {way}")
         head[0] = None
-        with set_for(way) as products:
+        with products_for(way) as products:
             net = new(args.networks[0])
             if what == LOOK:
                 jobs = Look(net, 4096, half=half[way])
             else:
-                jobs = Learner(net, A.BATCH, half=half[way], larger=LARGER if way in (SHORT, BOTH) else 1.)
+                jobs = Learner(net, A.BATCH, half=half[way])
                 jobs(torch.cat(same.objects, 1), same.topk_ids, same.soft_target_probs, 0.)
             print(spent(jobs.run, 20), flush=True)
             if products:

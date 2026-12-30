@@ -13,7 +13,7 @@ import torch.nn as nn
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent)]
-from ffn_test import DECODERS, EIT, RIVALS
+from ffn_test import DECODERS, EIT, ON_OUR_KERNELS, RIVALS
 from main import Model
 from model.light import network_of
 from model.modules import MLP, Block, CorrectedFFN, EntityAttention, EntityFFN, SplitFFN
@@ -317,6 +317,39 @@ class Decoders(unittest.TestCase):
             self.assertTrue(all(turn == "2" for _, turn in trained[1:]), trained)  # it can be one of the best two now
             self.assertEqual(saved("notes")["longer 1"], [best, more])
             self.assertIn(f"It was chosen from these alone: {', '.join(short[kind] for kind in kinds[1:] if kind != new)}.", out)
+
+
+NO_CARD = """import runpy, sys
+import model.train as T
+usual = T.Optimise
+def Optimise(card=False, **more):
+    start = sum(w.double().abs().sum().item() for w in more["model"].state_dict().values())
+    print(f"Kernels: {card} | Start: {start:.3f}", flush=True)  # scale_to can differ in the last digit from call to call
+    usual(**more)
+T.Optimise, sys.argv = Optimise, sys.argv[1:]
+sys.path.insert(0, sys.argv.pop(0))
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+class OnOurKernels(unittest.TestCase):
+    def test_whole_job(self):
+        """There is no graphics card here, so the trainer only says which kernels it was asked for. test_card.py tests the kernels."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            pc = small_pc(tmp)
+            big_run_bot(pc)
+            pc.command = [sys.executable, "-c", NO_CARD, str(HERE), *pc.command[1:]]
+            out = pc.run("--card", "1-and-3-with-own-keys")
+            kinds = [f"1 and 3 with own keys{name}" for name in ("", *ON_OUR_KERNELS)]
+            self.assertEqual(re.findall(r"=== Training: (.*?), round 1", out), kinds)
+            for part, kernels in zip(out.split("=== Training: ")[1:], ("False", "{'half': torch.bfloat16}", "{'half': torch.float16}")):
+                self.assertEqual(set(re.findall(r"Kernels: (.*) [|] Start", part)), {kernels})
+            self.assertEqual(len(set(re.findall(r"Start: (.*)", out))), 1)  # all from the same weights
+            files = [pc.inner / f"checkpoint_five-tokens_{kind.replace(' ', '-')}_1-mean_8.pt" for kind in kinds]
+            self.assertEqual(sorted(pc.inner.glob("checkpoint_five*")), sorted(files))
+            self.assertEqual([[bot.split(" ")[0] for bot in key.split(" | ")[:2]] for key in json.loads((pc.inner / "five_tokens-matches.json").read_text())],
+                             [[files[0].name, file.name] for file in files[1:]])
+            self.assertNotIn("Ranking", out)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+status: running
+exit code: 
+code: aa45e003c564f0f60c963d2b70648e43a48a6a39
+seconds: 646
+
+
+=== Checks before anything is written
+56 GB of the disk are free. This needs about 3. 6.5 GB of the computer's memory are free. Each part takes about 1.5 to 2.5, so with little of it fewer run at once.
+On the list: 18 BC trainings, 57 times PPO and 75 matches, each kind trained up to 3 times. First it prepares the rows and measures how long everything takes.
+It can be stopped at any time. The next start goes on, only the parts that were running start again.
+
+=== The list
+  20,022 rows of kick-offs that win the ball
+      [1 of 158 parts, about 87 minutes left]
+  every play of shard 0: 4,000,465 rows of 480 games to learn from, 95% have the row a second later, and 165,408 rows of 20 games to check on, 96% have the row a second later
+      [2 of 158 parts, about 125 minutes left]
+  every play of shard 1: 3,910,559 rows of 480 games to learn from, 96% have the row a second later, and 159,978 rows of 20 games to check on, 95% have the row a second later
+      [3 of 158 parts, about 147 minutes left]
+      still running: clock 64x2 128x4
+  Alone on this computer:
+    64x2 (0.5M weights): one BC training takes 8.1 minutes (normal 27.9 ms a step, 17,500 steps, latents 45.5 ms a step, 10,727 steps, goals 42.4 ms a step, 11,501 steps). One PPO takes 2.8 minutes for 4.0M decisions, 23,903 a second. 81% of that time goes into the matches, which the simulator plays on the processor. The warm-up takes 19 seconds, with La-JEPA 21
+    128x4 (3.2M weights): one BC training takes 9.5 minutes (normal 32.7 ms a step, 17,500 steps, latents 51.8 ms a step, 11,050 steps). One PPO takes 3.7 minutes for 4.0M decisions, 17,960 a second. 74% of that time goes into the matches, which the simulator plays on the processor
+    A BC training needs 3.6 GB of the graphics card's memory and PPO 1.4. 11.3 GB are there for them, so up to 3 BC trainings or 3 times PPO at once
+      [4 of 158 parts, about 373 minutes left]
+      still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
+      still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2
+      still running: copy latents 0 64x2, copy normal 0 64x2, copy latents 2 64x2

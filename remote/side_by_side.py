@@ -19,14 +19,17 @@ trillion sums and products a second it did in a fixed piece of work right before
 
 It learns recorded kick-offs and keeps nothing. torch.compile comes last, because it takes longest. It needs triton, and so do the best products. That is
 fetched from PyPI (47 MB) into the folder for temporary files. If one of these ends the process or spoils the card for it, a new one goes on with the next.
+A way that fails says why in one line and isn't tried with the other networks.
 
     python remote/side_by_side.py
+    python remote/side_by_side.py --networks "1 + 3" EiT-4 --ways "as it is" "ours, float16" torch.compile
 """
 import argparse
 import contextlib
 import gc
 import io
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -56,6 +59,7 @@ def main():
     p.add_argument("--seconds", type=float, default=.5, help="that each way of playing is measured for")
     p.add_argument("--steps", type=int, nargs=2, default=(40, 80), help="of learning before the clock starts, and with it")
     p.add_argument("--networks", nargs="+", choices=NETWORKS, default=USUAL)
+    p.add_argument("--ways", nargs="+", choices=WAYS, default=WAYS, metavar="WAY", help="Only these: " + ", ".join(f'"{way}"' for way in WAYS))
     p.add_argument("--without-triton", action="store_true", help="no torch.compile and no other products than PyTorch's")
     p.add_argument("--found", type=Path, help=argparse.SUPPRESS)  # what earlier processes found out. Only this script itself gives it
     args = p.parse_args()
@@ -63,9 +67,13 @@ def main():
         return in_processes()
     past = json.loads(args.found.read_text())
     found = {tuple(key): speed for *key, speed in past["found"]}  # by network, what it does, and way
+    names, begun, failed = args.networks, past["begun"], past["failed"]  # failed: ways that didn't work, and with which network
+    if begun and begun[-1].startswith("table: "):
+        _, name, way = begun[-1].split(": ")
+        failed.setdefault(way, name)
 
     missing = "not wanted"
-    if not args.without_triton:  # now, because PyTorch looks for it when it's imported
+    if not args.without_triton and {COMPILE, MIXED, BEST, BOTH} & set(args.ways):  # now, because PyTorch looks for it when it's imported
         try:
             missing = faster.bring_triton()
         except Exception as error:
@@ -86,14 +94,18 @@ def main():
     from model.train import Optimise
     from same_training import falling
 
-    warnings.filterwarnings("ignore", message="Dynamo detected a call")  # model/sight.py keeps its constants
+    warnings.simplefilter("ignore")  # PyTorch has many that are repeated for each network
+    torch._logging.set_logs(all=logging.ERROR)
     C.stage("Checks")
     if not torch.cuda.is_available():
         C.stop("PyTorch cannot see the GPU.")
     print(f"PyTorch {torch.__version__}, Python {sys.version.split()[0]}, {torch.cuda.get_device_name()}. Before the start it is {state()}", flush=True)
     done, clock, matmul = torch.cuda.synchronize, time.perf_counter, torch.backends.cuda.matmul
-    if not missing:
-        from products import Fastest
+    why = missing
+    if not missing and {BEST, BOTH} & set(args.ways):
+        from products import Fastest, broken
+        if why := broken():
+            print(f"Without triton's products: {why}", flush=True)
 
     made = rows(8 * A.BATCH)
     n, inputs = len(made["move"]), torch.from_numpy(made["inputs"]).float()
@@ -173,6 +185,7 @@ def main():
                 old.copy_(part)
             graph.replay()
             return torch.multinomial(out, 1).cpu()
+        once.network = fast  # the graph reads its weights, but doesn't keep them
         return once, lambda: out
 
     @torch.no_grad()
@@ -248,6 +261,9 @@ def main():
             head[0] = name
             C.stage(f"{name}, {sum(w.numel() for w in new(name).parameters()) / 1e6:.1f}M weights")
             print(f"{'':23}" + "".join(f"{f'plays {cars:,}':>14}" for cars in CARS) + f"{'ready':>8}{'odds off by':>20}{f'learns {A.BATCH:,}':>15}{'':>8}{'ready':>8}{'loss after':>12}{'memory':>9}{'card':>9}", flush=True)
+        if way in failed:
+            print(f"{way:23}left out, because it failed with {failed[way]}", flush=True)
+            return
         note, paces = "", []
         with products_for(way):
             try:
@@ -255,8 +271,9 @@ def main():
                 paces.append(pace)
                 line = "".join(f"{speed:>14,.0f}" for speed in speeds) + f"{ready:>6.0f} s{f'{mean:.0e}, {most:.0e}':>20}"
                 found.update({(name, f"plays with {cars:,} cars", way): speed for cars, speed in zip(CARS, speeds)})
-            except Exception:
-                traceback.print_exc()
+            except Exception as error:
+                print(f"  {way} doesn't play: {said(error)}", flush=True)
+                failed[way] = name
                 line = f"{'doesn' + chr(39) + 't play here':>{14 * len(CARS) + 28}}"
             try:
                 if way == RECORDED and NETWORKS[name].get("moves"):
@@ -270,8 +287,9 @@ def main():
                     else:
                         note = "   ANOTHER LOSS, so this way is no good"
                     line += f"{speed:>15,.0f}{f'x {speed / found.get((name, LEARNS, PLAIN), speed):.2f}':>8}{ready:>6.0f} s{loss:>12.4f}{memory:>6.1f} GB{min(paces):>7.1f} T"
-            except Exception:
-                traceback.print_exc()
+            except Exception as error:
+                print(f"  {way} doesn't learn: {said(error)}", flush=True)
+                failed[way] = name
                 note = "   doesn't learn here"
         print(f"{way:23}{line}{note}", flush=True)
         if paces and min(paces) < FULL * fastest[0]:
@@ -316,27 +334,30 @@ def main():
             print(f"{name} {what}: {', '.join(f'{one} {speed:,.0f}' for one, speed in sorted(speeds.items(), key=lambda pair: -pair[1]))}. Fastest: {way}"
                   + (f", {speeds[way] / speeds[PLAIN]:.1f} times as fast as it is now" if PLAIN in speeds else ""), flush=True)
 
-    names, begun = args.networks, past["begun"]
+    def note_down():
+        args.found.write_text(json.dumps({"begun": begun, "found": [[*key, speed] for key, speed in found.items()], "failed": failed}))
+
     closely = [name for name in CLOSELY if name in names]
-    todo = [(multiplying,), *(part for name in names for part in (*((table, name, way) for way in (PLAIN, RECORDED, OURS, SHORT, *(() if missing else (BEST, BOTH)))), (summary, name))),
-            *((where, name, way, what) for name in closely for way in ((OURS, SHORT) if missing else (BEST, BOTH)) for what in (LOOK, STEP)),
-            *((table, name, way) for name in names if not missing for way in (COMPILE, *[MIXED] * (name in closely)))]
+    usual, best = ([way for way in some if way in args.ways] for some in ((PLAIN, RECORDED, OURS, SHORT), () if why else (BEST, BOTH)))
+    todo = [(multiplying,), *(part for name in names for part in (*((table, name, way) for way in usual + best), (summary, name))),
+            *((where, name, way, what) for name in closely for way in best or [way for way in usual if way in half] for what in (LOOK, STEP)),
+            *((table, name, way) for name in names if not missing for way in (COMPILE, *[MIXED] * (name in closely)) if way in args.ways)]
     for work, *which in todo:
         part = ": ".join([work.__name__, *which])
         if part in begun:
             continue
         begun.append(part)
-        args.found.write_text(json.dumps({"begun": begun, "found": [[*key, speed] for key, speed in found.items()]}))
+        note_down()
         gc.collect(), torch.cuda.empty_cache()
         try:
             work(*which)
-        except Exception:
-            traceback.print_exc()
+        except Exception as error:
+            print(f"  {part}: {said(error)}", flush=True)
         try:
             torch.ones(1, device="cuda").item()
         except Exception as error:
-            print(f"The card is spoiled for this process: {error!r}"[:300], flush=True)
-            args.found.write_text(json.dumps({"begun": begun, "found": [[*key, speed] for key, speed in found.items()]}))
+            print(f"  The card is spoiled for this process: {said(error)}", flush=True)
+            note_down()
             os._exit(1)
 
     C.stage("Summary")
@@ -347,13 +368,19 @@ def in_processes():
     """All of it in a process of its own. If that breaks off, a new one goes on with what comes next."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         found = Path(tmp) / "found.json"
-        found.write_text(json.dumps({"begun": [], "found": []}))
+        found.write_text(json.dumps({"begun": [], "found": [], "failed": {}}))
         while True:
             before = found.read_text()
             code = subprocess.run([sys.executable, __file__, *sys.argv[1:], "--found", str(found)]).returncode
             if not code or found.read_text() == before:  # done, or it doesn't even get that far
                 sys.exit(code)
             print(f"The process ended with {code} at \"{json.loads(found.read_text())['begun'][-1]}\". A new one goes on after that.", flush=True)
+
+
+def said(error):
+    """An error and where it came from in one line."""
+    where = " < ".join(f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)))
+    return f"{type(error).__name__}: {' '.join(str(error).split())}"[:250] + f" ({where})"[:250]
 
 
 def state():

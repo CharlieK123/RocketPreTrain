@@ -196,6 +196,8 @@ jobs:
       - run: pip install "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: python -c "import model.card; model.card.compiler()"
       - run: python remote/test_card.py TestBuilds
+      - if: "!cancelled()"
+        run: python remote/test_products.py  # fetches triton for Windows
   decision:
     runs-on: windows-latest
     timeout-minutes: 20

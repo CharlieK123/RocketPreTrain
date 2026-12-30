@@ -113,7 +113,8 @@ class SmallTests(unittest.TestCase):
         self.assertIn("begun with other settings", again.stdout + again.stderr)
 
     def test_4_the_two_lists(self):
-        """--dit first, closed in the middle, then the long list for a while, then --dit to its end. Neither minds the other's parts."""
+        """--dit first, closed in the middle, then the long list for a while, then --dit to its end. Neither minds the other's parts.
+        In the end all matches are to use the quicker look at a row, which can't be compiled: they get done without it."""
         data = Path(self.tmp.name) / "again/data"
         shutil.copytree(self.data, data, ignore=shutil.ignore_patterns("small-tests"))
         command = [str(data) if part == str(self.data) else part for part in self.command]
@@ -140,9 +141,16 @@ class SmallTests(unittest.TestCase):
         self.assertIn("parts were done before", text)
         second = done()
         self.assertEqual({p: second[p] for p in first}, first)
-        out = subprocess.run([*command, "--dit"], capture_output=True, text=True, encoding="utf-8", env=ENV)
+        (data / "processed/small-tests/done/quick.json").write_text(json.dumps({"line": "to be used", "use": True, "ready": 0, "saves": {"copy": 0, "ppo": 0, "match": 1}}))
+        second = done()
+        out = subprocess.run([*command, "--dit"], capture_output=True, text=True, encoding="utf-8",
+                             env={**ENV, "CXX": "no-such-compiler", "TORCHINDUCTOR_CACHE_DIR": str(data.parent / "empty")})
         print(out.stdout[-3000:], flush=True)
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
+        self.assertIn("InvalidCxxCompiler", out.stdout)
+        first_try, second_try = out.stdout.split("What failed once more, one at a time")
+        self.assertEqual({line.split()[1] for line in first_try.splitlines() if "FAILED:" in line}, {"match"})
+        self.assertNotIn("FAILED", second_try)
         last = done()
         self.assertEqual({p: last[p] for p in second}, second)
         for size in "64x2", "128x4":

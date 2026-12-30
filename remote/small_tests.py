@@ -19,8 +19,8 @@ one of them is worth a long training. On this list:
 
 The rows are every play of two shards, prepared here and kept in data/processed/small-tests. The prepared shards of the big run don't do,
 because they only hold the best plays, and what comes after a play is often missing. Before the first training it measures how long
-everything takes and gives all kinds the same time. Then it tries out a quicker way to look at a row (quick.py), which the later parts use if
-it's faster on this computer. Several parts run at once, as many as the memory of the graphics card and the computer allows.
+everything takes and gives all kinds the same time. Then it tries out a quicker way to look at a row (quick.py), which the later parts use where
+it saves time on this computer. Several parts run at once, as many as the memory of the graphics card and the computer allows.
 
 It can be closed at any time. Every finished part is kept, and a double-click goes on with the next. It ends by itself.
 
@@ -64,8 +64,9 @@ NEVER = 10 ** 9
 ALONE = "clock", "tick", "look", "quick"  # parts that nothing else may run beside, because they measure times or need much memory
 ROOM = 8e9  # bytes of the disk that have to be free
 MEMORY = {"rows": 2.5e9, "kinds": 2.5e9, "clock": 2.5e9, "tick": 2.5e9, "copy": 2.5e9, "look": 2.5e9, "quick": 2.5e9, "kicks": 1.5e9, "ppo": 1.5e9, "match": 1.5e9}  # bytes of the computer's that a part needs, about
+COMPILER = .25e9  # more with the quicker look at a row
 SETTLED = 30  # seconds after which a part has taken its memory
-SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "tick": 60, "look": 180, "kinds": 60, "quick": 240}  # a guess, for the time that is left
+SECONDS = {"rows": 60, "kicks": 30, "clock": 120, "tick": 60, "look": 180, "kinds": 60, "quick": 300}  # a guess, for the time that is left
 
 
 def stop(text):
@@ -256,10 +257,9 @@ def clock(args, *sizes):
 
 
 def quick(args):
-    """Whether the compiled look at a row (quick.py) is faster on this computer and learns the same. If so, all later parts use it.
+    """Whether the compiled look at a row (quick.py) learns the same on this computer, what share of the time it saves and how long it takes until it's ready. `quicker` decides by that.
 
-    It changes how long they take and not what they do: how many steps and rounds everyone gets was settled by clock and tick, which never use it."""
-    import torch
+    It changes how long the later parts take and not what they do: how many steps and rounds everyone gets was settled by clock and tick, which never use it."""
     import faster
     import quick as Q
     if args.device != "cuda":
@@ -269,36 +269,33 @@ def quick(args):
     plays, few = games(args), max(2, args.steps // 175)
 
     def measure():
-        out = {}
+        start, out, loss = time.perf_counter(), {}, []
         for kind in "normal", "latents":
             out[f"BC {kind}"] = pace(args, plays, kind, SMALL)
             bot, log = teach(args, plays, kind, 0, SMALL, few, say=lambda line: None)
-            out[f"loss {kind}"] = log[-1]["moves"]
+            loss.append(log[-1]["moves"])
         p, took = practice(args, bot, "ppo", 0, critic_first=2), []
         for _ in range(5):
-            before = sum(p.spent.values())
+            before = dict(p.spent)
             p.learn()
-            took.append(sum(p.spent.values()) - before)
-        return {**out, "a round of PPO": 1000 * sum(took[2:]) / 3}
+            took.append([1000 * (p.spent[what] - before[what]) for what in ("play", "learn")])
+        play, learn = np.mean(took[2:], 0).tolist()
+        return {**out, "a round of PPO": play + learn, "its matches": play}, loss, time.perf_counter() - start
 
-    before = measure()
-    Q.everywhere()
-    start = time.perf_counter()
+    before, loss, _ = measure()
     try:
-        with torch.no_grad():
-            new_bot(plays, "normal", 0, SMALL).net.encoder.sight(torch.zeros(args.batch, 234, device=args.device))
-        torch.cuda.synchronize()
-        ready = time.perf_counter() - start
-        after = measure()
+        Q.everywhere()
+        _, _, first = measure()
+        after, new, second = measure()
     except Exception as e:  # the list goes on without it
         import traceback
         traceback.print_exc()
         return f"the quicker look at a row isn't used, it failed: {type(e).__name__}: {str(e)[:300]}", {"use": False}
-    times = [name for name in before if not name.startswith("loss")]
-    same = all(abs(before[name] - after[name]) < .03 for name in before if name.startswith("loss"))
-    use = same and all(after[name] < .9 * before[name] for name in times)
-    return (f"the quicker look at a row {'is used from now on' if use else 'is not used'}: " + ", ".join(f"{name} {before[name]:.1f} ms before and {after[name]:.1f} with it" for name in times)
-            + f", {'the same loss' if same else 'ANOTHER LOSS'} ({', '.join(f'{before[name]:.3f} and {after[name]:.3f}' for name in before if name.startswith('loss'))}), ready after {ready:.0f} seconds"), {"use": bool(use), "before": before, "after": after}
+    saves = {name: 1 - after[name] / before[name] for name in before}
+    ready, same = max(0, first - second), all(abs(a - b) < .03 for a, b in zip(loss, new))
+    return (f"the quicker look at a row: {', '.join(f'{name} {before[name]:.1f} ms before and {after[name]:.1f} with it' for name in before)}. It takes up to {ready:.0f} seconds until it's ready. "
+            + ("The loss is the same, so all parts use it that save more than that" if same else "It isn't used, because the loss is ANOTHER ONE") + f" ({', '.join(f'{a:.3f} and {b:.3f}' for a, b in zip(loss, new))})"), {
+        "use": same, "ready": ready, "saves": {"copy": min(saves["BC normal"], saves["BC latents"]), "ppo": saves["a round of PPO"], "match": saves["its matches"]}}
 
 
 def file_of(args, name):
@@ -518,7 +515,15 @@ def guess(args, name):
     return 15 + int(words[2]) * args.play / (args.matches * args.length) * about["seconds"]["ppo"] * about["playing"]
 
 
-def work(args, name):
+def quicker(args, name):
+    """Whether the quicker look at a row saves this part more time than it takes until it's ready."""
+    what = name.split()[0]
+    if what not in ("copy", "ppo", "match") or not note(args, "quick").exists() or not (about := known(args, "quick"))["use"]:
+        return False
+    return (guess(args, name) - 15) * about["saves"][what] > about["ready"]
+
+
+def work(args, name, compiled=False):
     """One part, in a process of its own. It ends when the main one does."""
     def watch():
         multiprocessing.parent_process().join()
@@ -532,7 +537,7 @@ def work(args, name):
     if args.device == "cpu":
         torch.set_num_threads(1)
     what, *words = name.split()
-    if what in ("copy", "ppo", "match") and note(args, "quick").exists() and known(args, "quick")["use"]:
+    if compiled:
         import quick as Q
         Q.everywhere()
     line, about = DO[what](args, *words)
@@ -557,8 +562,8 @@ def made(args, name):
     return [*sorted(files.get(what, list)()), log_of(args, name), note(args, name)]
 
 
-def run(args, beside):
-    """All parts that aren't done, several at once. Returns those that failed."""
+def run(args, beside, again=False):
+    """All parts that aren't done, several at once. Returns those that failed. `again` leaves out the quicker look at a row, which may be why they failed."""
     from prepare_shards import free_memory
     new, running, failed = multiprocessing.get_context("spawn"), {}, []
     done = {name for name in args.parts if note(args, name).exists()}
@@ -566,22 +571,24 @@ def run(args, beside):
     worked = 0  # seconds that the finished parts would have taken alone, since `begun`
     while True:
         about, now = measured(args), time.monotonic()
-        free = free_memory() - sum(MEMORY[other.split()[0]] for other, (_, since) in running.items() if now - since < SETTLED)
+        free = free_memory() - sum(memory for _, since, memory in running.values() if now - since < SETTLED)
         for name, needs in args.parts.items():
             if name in done or name in running or name in failed or not done.issuperset(needs):
                 continue
             if any(other.split()[0] in ALONE for other in running) or name.split()[0] in ALONE and running:
                 break  # nothing else starts until it's its turn
+            compiled = not again and quicker(args, name)
+            memory = MEMORY[name.split()[0]] + COMPILER * compiled
             room = about["free"] - sum(about["need"].get(other.split()[0], 0) for other in running)
-            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room and MEMORY[name.split()[0]] <= free):
-                process = new.Process(target=work, args=(args, name), daemon=True)
+            if len(running) < beside and (not running or about["need"].get(name.split()[0], 0) <= room and memory <= free):
+                process = new.Process(target=work, args=(args, name, compiled), daemon=True)
                 process.start()
-                running[name] = process, time.monotonic()
-                free -= MEMORY[name.split()[0]]
+                running[name] = process, time.monotonic(), memory
+                free -= memory
         if not running:
             return failed
         time.sleep(.1)
-        for name, (process, start) in list(running.items()):
+        for name, (process, start, _) in list(running.items()):
             if process.is_alive():
                 continue
             last = time.monotonic()
@@ -591,7 +598,7 @@ def run(args, beside):
                 worked += guess(args, name)
                 if name.startswith("clock"):
                     begun, worked = last, 0
-                at_once = min(beside, max(.5, (worked + sum(min(guess(args, other), last - since) / 2 for other, (_, since) in running.items())) / (last - begun))) if worked else beside / 2
+                at_once = min(beside, max(.5, (worked + sum(min(guess(args, other), last - since) / 2 for other, (_, since, _) in running.items())) / (last - begun))) if worked else beside / 2
                 left = sum(guess(args, other) for other in args.parts if other not in done) / at_once / 60
                 print(f"  {known(args, name)['line']}\n      [{len(done)} of {len(args.parts)} parts, about {left:.0f} minutes left]", flush=True)
             else:
@@ -693,7 +700,7 @@ def main():
     failed = run(args, args.beside)
     if failed:
         stage("What failed once more, one at a time")
-        failed = run(args, 1)
+        failed = run(args, 1, again=True)
     stage("Goals a game, the mean over the trainings and its standard error")
     summary(args)
     if args.dit:

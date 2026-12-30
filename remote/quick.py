@@ -12,8 +12,8 @@ of 043 (3060, Windows, 30 Dec 2026):
     import faster; missing = faster.bring_triton()      # before PyTorch is imported. Child processes find it as well
     everywhere()                                        # from now on, for every network of this process
 
-The numbers stay the same but for rounding, and so do the names of the weights. small_tests.py measures on each computer whether it's faster there (the part `quick`)
-and only uses it then.
+The numbers stay the same but for rounding, and so do the names of the weights. small_tests.py measures on each computer what it saves (the part `quick`)
+and only uses it where that is more than the time until it's ready.
 """
 import torch
 

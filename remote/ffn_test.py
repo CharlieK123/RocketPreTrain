@@ -21,6 +21,11 @@ something in another way. The first plays own FFNs, the second that one and own 
 network of model/entity.py, in which attention, inputs and the last block are fitted to the game too: with 4 blocks,
 17.1M weights, and with 8, 35.7M.
 
+--decoders is a test of its own: how much of that network is needed? The EiT with 4 blocks against networks that split it into
+an encoder, whose blocks work on every entity, and a decoder, in which one token asks for what it needs to pick the move
+(DECODERS). Each learns half as long as those above and plays the EiT. At the end the one that did best learns once more, for as
+many minutes as the EiT took, and plays it again.
+
 It can be stopped at any time: run again, it goes on after the last eighth of a training, and plays no match twice.
 Nothing is downloaded or deleted but its own unfinished checkpoints.
 """
@@ -40,9 +45,23 @@ SHARED, OWN, COMMON, LOW, WIDE = "shared FFN", "own FFNs", "own and common", "sh
 FITTED = {f"fitted with {blocks} blocks": {"fitted": blocks} for blocks in (4, 8)}
 KINDS = {SHARED: {}, OWN: {"ffn": "own"}, COMMON: {"ffn": "bodies"}, LOW: {"ffn": "corrected"}, WIDE: {"width": 448},
          **{name: {"ffn": kind} for kind, name in A.FFNS.items() if kind not in ("shared", "own", "bodies", "corrected")}, **FITTED}  # what network of model/entity.py is told
+EIT = "EiT"
+DECODERS = {EIT: {"fitted": 4},  # model/entity.py says what these mean
+            "1 and 3": {"fitted": (5,), "decoder": 3},
+            "1 and 3 by an action token": {"fitted": (5,), "decoder": 3, "action": True},
+            "2 and 2": {"fitted": (5, 5), "decoder": 2},
+            "none and 4": {"fitted": "alone", "decoder": 4},
+            "1 and 5": {"fitted": (5,), "decoder": 5},
+            "1 and 3 by four tokens": {"fitted": (5,), "decoder": 3, "thinkers": 4},
+            "own car and game": {"fitted": (5, 2, 2, 1)},
+            "narrow for the others": {"fitted": 4, "slim": 4}}
+WHAT = """The first number: blocks of the encoder, the second: of the decoder, where the own car's token asks unless it says otherwise.
+"none and 4": other car, ball, game and pads pass a feed-forward network once, without looking at anything, and are only read after that.
+"own car and game": after the first block only these two are worked on. "narrow for the others": like the EiT, with feed-forward networks
+a quarter as wide for other car, ball and pads."""
 TURNS = ([SHARED, OWN], [(SHARED, OWN)]), ([COMMON], [(SHARED, COMMON)])
 MORE = ([LOW, WIDE], [(OWN, COMMON), (SHARED, LOW), (OWN, LOW), (SHARED, WIDE), (OWN, WIDE)]),
-STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot. It leaves a checkpoint after each piece
+STEPS, PIECES = 18_944, 8  # of BATCH rows, for each bot, half as many with --decoders. It leaves a checkpoint after each piece
 UNSEEN = 256  # batches of rows from games that no bot learns from
 ROOM = 5e9  # bytes of the disk that have to be free. All it writes takes about 2.5
 MATCH = 10  # minutes, about
@@ -53,13 +72,16 @@ def main():
     p.add_argument("--more", action="store_true", help="Also the one with a low rank for each entity and the wide one")
     p.add_argument("--trial", choices=[kind for kind, name in A.FFNS.items() if name in KINDS and name != OWN], nargs="+", default=[], help="Also these (ffn_of in model/modules.py), each against those before it and own FFNs")
     p.add_argument("--fitted", action="store_true", help="Also the network of model/entity.py, against own FFNs")
+    p.add_argument("--decoders", action="store_true", help="Only the networks of DECODERS")
     p.add_argument("--rounds", type=int, default=1)
-    p.add_argument("--steps", type=int, default=STEPS, help="Batches for each bot")
+    p.add_argument("--steps", type=int, help="Batches for each bot")
     p.add_argument("--games", type=int, default=256)
     p.add_argument("--match-steps", type=int, default=0, help="Shorter games, for testing only")
     p.add_argument("--workers", type=int, default=max(1, min(10, (os.cpu_count() or 4) - 2)))
     p.add_argument("--device", default="cuda")
     args = p.parse_args()
+    args.steps = args.steps or STEPS // (1 + args.decoders)
+    kinds_of = dict(DECODERS if args.decoders else KINDS)
 
     import torch
     import compare_bots
@@ -89,17 +111,17 @@ def main():
     C.stage("Kick-offs: the run-ups that win the ball drive against each other in the simulator")
     plays = A.Lessons(folders, args.device, min(A.MORE_KICK_OFFS, args.steps * A.BATCH), A.NEXTO, plain=True)
     size = args.steps // PIECES
-    seen = size * PIECES * A.BATCH
+    seen, longer = size * PIECES * A.BATCH, {}  # those that learn from more batches in a piece than size
     print(f"{plays.rows:,} best plays from {len(folders)} shards and {plays.nexto.rows:,} rows of Nexto's own play. "
           f"Each bot learns from {seen / 1e6:.0f}M rows, a quarter of them Nexto's.", flush=True)
     check, unseen = Plays(new_games, best=True, plans=(True, False), air=False, device=args.device), A.NextoPlay("validation", plays, A.BATCH, plain=True)
-    usual, order = A.some_rows(plays, args.device).cpu(), A.lessons(plays, size, PIECES)
+    usual = A.some_rows(plays, args.device).cpu()
 
     def train(kind, turn, epochs, batches, to, go_on=None, log_every=1000):
         torch.manual_seed(66 + turn)
-        model = network(**KINDS[kind]).scale_to(usual)
+        model = network(**kinds_of[kind]).scale_to(usual)
         Optimise(epochs=epochs, minibatch_size=A.BATCH, shards=batches, model=model, device=args.device, log_every=log_every, checkpoint_prefix=str(to),
-                 label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(seen), about=about)
+                 label_version="v2", average=C.AVERAGE, mirror=True, go_on=go_on, muon=True, lr=A.RATE, rate=falling(longer.get(kind, size) * PIECES * A.BATCH), about=about)
 
     def finished(kind, turn):
         """How many pieces of its training a bot has behind it."""
@@ -108,37 +130,46 @@ def main():
     notes = home / "ffn_test-notes.json"
     known = json.loads(notes.read_text()) if notes.exists() else {"rows a second": {}, "losses": {}}
     speed, losses = known["rows a second"], known["losses"]
-    turns = TURNS + MORE * args.more
+    turns = [([EIT], [])] + [([kind], [(EIT, kind)]) for kind in DECODERS if kind != EIT] if args.decoders else TURNS + MORE * args.more
     trials = [A.FFNS[kind] for kind in args.trial] + list(FITTED) * args.fitted
     turns += tuple(([kind], [(other, kind) for other in (*trials[:n], OWN)]) for n, kind in enumerate(trials))
     for kind in [kind for kinds, _ in turns for kind in kinds if kind not in speed]:
         C.stage(f"Short training test: {kind}")
         speed[kind] = A.BATCH / A.try_out(lambda epochs, batches, to, muon, **more: train(kind, 1, epochs, batches, to, **more), plays, True, min(60, args.steps))
         notes.write_text(json.dumps(known, indent=1))
-    book = C.Book(home / "ffn_test-matches.json", {f"{kind} {turn}": path(kind, turn) for turn in range(1, args.rounds + 1) for kind in KINDS},
+    book = C.Book(home / "ffn_test-matches.json", {f"{kind} {turn}": path(kind, turn) for turn in range(1, args.rounds + 1) for kind in kinds_of},
                   args.device, args.match_steps or compare_bots.STEPS, args.workers)
 
+    def named(pairs, turn):
+        return [tuple(f"{kind} {turn}{C.COOL}" for kind in pair) for pair in pairs]
+
+    print(WHAT * args.decoders, flush=True)
     hours, plan = 0, []
     for turn in range(1, args.rounds + 1):
         for kinds, pairs in turns:
             left = sum((PIECES - finished(kind, turn)) * size * A.BATCH / speed[kind] for kind in kinds)
-            pairs = [tuple(f"{kind} {turn}{C.COOL}" for kind in pair) for pair in pairs]
+            pairs = named(pairs, turn)
             hours += left / 3600 + sum(book.key(pair, args.games) not in book.played for pair in pairs) * MATCH / 60
             plan.append((turn, kinds, pairs))
             print(f"  round {turn}, {', '.join(kinds)}, and their matches: done after about {hours:.1f} hours", flush=True)
+        if args.decoders:
+            hours += size * PIECES * A.BATCH / speed[EIT] / 3600 + MATCH / 60
+            print(f"  round {turn}, the best of them for as long as the {EIT}: done after about {hours:.1f} hours, less if it has begun", flush=True)
     print("Close this window whenever you like. What is finished stays, and the next double-click goes on.", flush=True)
 
     results = []
-    for turn, kinds, pairs in plan:
+
+    def go(turn, kinds, pairs):
         for kind in kinds:
-            done = finished(kind, turn)
+            done, size_ = finished(kind, turn), longer.get(kind, size)
+            order = A.lessons(plays, size_, PIECES)
             if done < PIECES:
-                C.stage(f"Training: {kind}, round {turn}, about {(PIECES - done) * size * A.BATCH / speed[kind] / 60:.0f} minutes")
+                C.stage(f"Training: {kind}, round {turn}, about {(PIECES - done) * size_ * A.BATCH / speed[kind] / 60:.0f} minutes")
             for n in range(done, PIECES):
                 start = time.perf_counter()
                 train(kind, turn, n + 1, lambda epoch: order(epoch + PIECES * (turn - 1)), str(path(kind, turn)).removesuffix(f"_{PIECES}.pt"),
                       go_on=path(kind, turn, n) if n else None)
-                speed[kind] = size * A.BATCH / (time.perf_counter() - start)
+                speed[kind] = size_ * A.BATCH / (time.perf_counter() - start)
                 for old in range(1, n + 1):
                     path(kind, turn, old).unlink(missing_ok=True)
             for old in range(1, PIECES):  # left if the window was closed between the last save and this
@@ -148,17 +179,35 @@ def main():
                 losses[name] = [A.foresight(path(kind, turn), itertools.islice(rows(0), many))[1][:2]  # after the first touch
                                 for rows, many in ((check, UNSEEN), (unseen, UNSEEN // 4))]
                 notes.write_text(json.dumps(known, indent=1))
-            if KINDS[kind].get("ffn") == "split":
+            if kinds_of[kind].get("ffn") == "split":
                 results.append(f"{kind} {turn}: {A.own_parts(path(kind, turn), itertools.islice(check(0), 8))}")
-        results += [match["line"] for match in book.play(pairs, args.games)]
-        C.stage(f"Results so far, {seen / 1e6:.0f}M rows of training each")
+        played = book.play(pairs, args.games)
+        results.extend(match["line"] for match in played)
+        C.stage(f"Results so far, {seen / 1e6:.0f}M rows of training each" + ", more for longer" * bool(longer))
         print(f"{'':26}{'weights':>9}{'rows a second':>15}   people's unseen games       Nexto's unseen games")
-        for kind, other in itertools.product(KINDS, range(1, turn + 1)):
+        for kind, other in itertools.product(kinds_of, range(1, turn + 1)):
             if (name := path(kind, other).name) in losses:
                 weights = sum(w.numel() for w in torch.load(path(kind, other), map_location="cpu", weights_only=True)["average"].values())
                 (a, x), (b, y) = losses[name]
                 print(f"{f'{kind} {other}':26}{weights / 1e6:>8.1f}M{speed[kind]:>15,.0f}   loss {a:.4f}, agreed {x:.1%}   loss {b:.4f}, agreed {y:.1%}")
         print("A lower loss is better.\n\n" + "\n".join(results), flush=True)
+        return played
+
+    for turn in range(1, args.rounds + 1):
+        goals = {}
+        for _, kinds, pairs in (part for part in plan if part[0] == turn):
+            if (played := go(turn, kinds, pairs)):
+                goals[kinds[-1]] = played[0]["goals"]  # against the EiT, with --decoders
+        if args.decoders:
+            if (key := f"longer {turn}") not in known:  # so that it stays the same one when it goes on after a stop
+                best = max(goals, key=goals.get)
+                known[key] = best, round(size * max(1, speed[best] / speed[EIT]))
+                notes.write_text(json.dumps(known, indent=1))
+            best, more = known[key]
+            kind = f"{best} for longer"
+            kinds_of[kind], longer[kind], speed[kind], book.files[f"{kind} {turn}"] = kinds_of[best], more, speed[best], path(kind, turn)
+            C.stage(f"{best} did best against the {EIT}. Now it learns as many minutes as that did, {more / size:.2f} times as many plays")
+            go(turn, [kind], named([(EIT, kind)], turn))
 
 
 if __name__ == "__main__":

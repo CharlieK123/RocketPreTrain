@@ -325,16 +325,17 @@ class Practice:
     phase: PPO doesn't foresee, instead every so many rounds have one pass of their own for it, which holds the moves where they are
     (Phasic Policy Gradient, arXiv 2009.04416). hold: what moving away in that pass costs (KL).
     prepare: with phase, how many of the first rounds are only such passes, four over each round's rows, with the moves held at the start bot's.
+    check: every so many rounds the log also says whether the network is wearing out (worn).
     A bot with an eye (model/foresee.py) teaches its critic and predictor in a network of their own, with steps of their own (critic_lr)."""
 
     def __init__(self, agent, seed=0, matches=256, length=96, lr=2e-4, epochs=2, size=4096, clip=.2, entropy=.003, gamma=.995, lam=.95, tether=.03,
                  weight=0., rival=0., critic=.5, critic_first=10, rewards=None, workers=1, device="cpu", total=5_000_000,
-                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1., prepare=0, critic_lr=4e-4):
+                 simulator=None, tanks=None, target=0., warm=False, phase=0, hold=1., prepare=0, critic_lr=4e-4, check=0):
         self.agent, self.device, self.rng = agent.to(device), torch.device(device), torch.Generator(device).manual_seed(seed + 77)
         self.start = cloning.deepcopy(self.agent).eval().requires_grad_(False)
         self.matches, self.length, self.lr, self.epochs, self.size, self.clip = matches, length, lr, epochs, size, clip
         self.entropy, self.gamma, self.lam, self.tether, self.weight, self.rival, self.critic, self.critic_first = entropy, gamma, lam, tether, weight, rival, critic, critic_first
-        self.total, self.returns, self.done, self.round = total, Spread(), 0, 0
+        self.total, self.returns, self.done, self.round, self.check = total, Spread(), 0, 0, check
         self.table = torch.from_numpy(load_action_table()).to(device)
         # A goal is worth 1 to one side and -1 to the other.
         rewards = {"goal": .5, "concede": .5, "zero_sum": 1, "gamma": gamma, **(rewards or {})}
@@ -343,7 +344,7 @@ class Practice:
         self.plans, self.new = Plans(tanks, 2 * matches, device, self.rng) if tanks else None, torch.ones(2 * matches, dtype=torch.bool, device=device)
         self.target, self.warm, self.rate, self.phase, self.hold, self.prepare = target, warm, lr, phase, hold, prepare
         self.weights = [p for name, p in self.agent.named_parameters() if not (name.startswith("ahead.") and not weight or name.startswith("rival.") and not rival or name.startswith("far."))]
-        apart = {id(p) for part in (agent.eye, agent.critic, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
+        apart = {id(p) for part in (agent.eye, agent.critic, agent.steady, agent.ahead) if part is not None for p in part.parameters()} if agent.eye is not None else ()
         # The policy's weights, and those of a critic with an eye. Each is clipped for itself.
         self.groups, self.critic_lr = [g for g in ([p for p in self.weights if id(p) not in apart], [p for p in self.weights if id(p) in apart]) if g], critic_lr
         self.optim = torch.optim.Adam([{"params": g} for g in self.groups], lr=lr, eps=1e-5, fused=self.device.type == "cuda")
@@ -356,6 +357,28 @@ class Practice:
     def joint(self):
         """Whether this round's steps of PPO (or of the critic, in the first rounds) also teach to foresee."""
         return bool(self.weight) and (self.warm if self.round < self.critic_first else not self.phase)
+
+    @property
+    def unit(self):
+        """What a critic's value of 1 means. A critic with classes knows the returns as they are."""
+        return 1. if self.agent.about.get("classes") else self.returns.size
+
+    @torch.no_grad()
+    def worn(self, rows):
+        """Signs of a network that wears out in PPO (arXiv 2405.00662), from rows [n, 234]: how large the numbers after the last block are, how
+        many directions they use of `width`, and the share of units in the last feed-forward networks, the policy and the critic that no row wakes."""
+        agent, kept = self.agent, {}
+        ffn, policy = agent.net.transformer.blocks[-1].fwd, agent.net.transformer.policy
+        hooks = [part.register_forward_pre_hook(lambda _, x, name=name: kept.update({name: x[0].float()})) for name, part in dict(ffn=ffn, policy=policy, critic=agent.critic[1]).items()]
+        tokens = agent.tokens(rows).float()
+        agent.moves(tokens), agent.worth(agent.seen(rows, tokens))
+        for hook in hooks:
+            hook.remove()
+        one = [(kept[name], layer) for name, layer in (("policy", policy.fc1), ("critic", agent.critic[1].fc1))]
+        many = [(kept["ffn"][:, i], layer) for i, layer in enumerate(ffn.up)] if hasattr(ffn, "up") and hasattr(ffn.up[0], "bias") else [(kept["ffn"].flatten(0, 1), ffn.fc1)]
+        asleep = [float((F.gelu(layer(x)).abs().amax(0) < .01).float().mean()) for x, layer in (*one, *many)]
+        return dict(large=round(float(tokens.square().mean().sqrt()), 3), spread=round(spread(tokens), 1),
+                    asleep=dict(policy=round(asleep[0], 4), critic=round(asleep[1], 4), ffn=round(sum(asleep[2:]) / len(asleep[2:]), 4)))
 
     def wait(self):
         if self.device.type == "cuda":
@@ -403,8 +426,8 @@ class Practice:
         return x, move, chance, value, old, tokens, torch.from_numpy(reward).to(device), torch.from_numpy(done).to(device), bonus
 
     def advantages(self, value, reward, done, bonus):
-        value, go_on = value * self.returns.size, (~done).float()
-        after = value[1:] * go_on + bonus * self.returns.size
+        value, go_on = value * self.unit, (~done).float()
+        after = value[1:] * go_on + bonus * self.unit
         delta, out, g = reward + self.gamma * after - value[:-1], torch.empty_like(reward), 0
         for t in range(self.length - 1, -1, -1):
             g = delta[t] + self.gamma * self.lam * go_on[t] * g
@@ -440,9 +463,9 @@ class Practice:
         self.wait()
         self.spent["play"] += (played := time.perf_counter()) - begin
         gain, returns = self.advantages(value, reward, done, bonus)
-        known = 1 - float((returns - value[:-1] * self.returns.size).var() / returns.var().clamp_min(1e-8))
+        known = 1 - float((returns - value[:-1] * self.unit).var() / returns.var().clamp_min(1e-8))
         self.returns.update(returns)
-        goal = (returns / self.returns.size).flatten()
+        goal = (returns / self.unit).flatten()
         gain = ((gain - gain.mean()) / (gain.std() + 1e-8)).flatten()
         theirs = move.unflatten(1, (-1, 2)).flip(2).flatten()  # the two cars of a match lie next to each other
         everything, move, chance, old = x.flatten(0, 1), move.flatten(), chance.flatten(), old.flatten(0, 1)
@@ -468,8 +491,7 @@ class Practice:
                     z = self.agent.tokens(rows) if not first or self.agent.eye is None else None
                 with half(self.device):
                     seen = self.agent.seen(rows, z)
-                    worth = self.agent.worth(seen).float()
-                missed = F.mse_loss(worth, goal[r])
+                    missed = self.agent.misjudged(seen, goal[r])
                 loss, sums[0] = self.critic * missed, sums[0] + missed.detach()
                 if not first:
                     with half(self.device):
@@ -517,6 +539,8 @@ class Practice:
                    critic=round(critic, 4), foresight=round(known, 3), away=round(away, 4), ahead=round(ahead, 4), rival=round(rival, 3), unsure=round(unsure, 3), moved=round(moved, 4), clipped=round(clipped, 3), rate=rate, drift=round(drift, 5))
         if not all(math.isfinite(v) for v in out.values()):
             raise FloatingPointError(f"PPO went wrong: {out}")
+        if self.check and (self.round - 1) % self.check == 0:
+            out.update(self.worn(everything[::max(1, n // 2048)]))
         return out
 
     def foresee(self, everything, goal, done, move, rate, passes=1, old=None):
@@ -536,10 +560,9 @@ class Practice:
                 continue
             with half(self.device):
                 z = self.agent.tokens(everything[r])
-                worth, odds = self.agent.worth(z), self.agent.moves(z)
+                missed, odds = self.agent.misjudged(z, goal[r]), self.agent.moves(z)
             was = old[r].float()
             drift = (was.exp() * (was - (odds.float() / HEAT).log_softmax(1))).sum(1).mean()
-            missed = F.mse_loss(worth.float(), goal[r])
             loss = self.critic * missed + self.hold * drift
             sums[0], sums[2] = sums[0] + drift.detach(), sums[2] + missed.detach()
             if self.weight:

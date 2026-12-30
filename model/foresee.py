@@ -25,7 +25,21 @@ DIMS = 26, 22, 9, 7, 170
 AHEAD = 1, 2, 4, 8, 15  # decisions, 67 ms each. An agent can have others
 WAVES = 64  # numbers that say how much noise there is
 HIDDEN = 6, 7, 8, 57, 58, 60, 61, 62, 63  # its own turning, clock, score and kick-off, as in every_play.tell without plans
+RETURN = 1.1  # a goal is worth 1 or -1, so no return lies outside
 KINDS = "", "latents", "inputs", "dit", "dit-plain"  # the last two foresee latents too, with a diffusion transformer, and the same one without noise (Dit)
+
+
+def middles(classes, device=None):
+    edges = torch.linspace(-RETURN, RETURN, classes + 1, device=device)
+    return (edges[1:] + edges[:-1]) / 2
+
+
+def as_classes(returns, classes):
+    """Each return as a bell curve over the ranges, three quarters of a range wide [n, classes]."""
+    edges = torch.linspace(-RETURN, RETURN, classes + 1, device=returns.device)
+    below = torch.special.ndtr((edges - returns.float().clamp(-RETURN, RETURN)[:, None]) / (.75 * 2 * RETURN / classes))
+    odds = below[:, 1:] - below[:, :-1]
+    return odds / odds.sum(1, keepdim=True)
 
 
 def hide(x):
@@ -177,13 +191,14 @@ class Far(nn.Module):
 
 
 class Agent(nn.Module):
-    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0):
-        """eye: the critic and the predictor don't share the network of the moves, they look with one of their own, so what they learn can't move
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0, classes=0, steady=False):
+        """classes, steady: judge_as().
+        eye: the critic and the predictor don't share the network of the moves, they look with one of their own, so what they learn can't move
         the policy. True: as large as that of the moves. (width, blocks): of its own size, and a small one costs a big bot next to nothing.
         look() gives one to a bot that has none. rival: it also has a head that guesses the other player's move of now, as odds over the same
         279 moves. Like the predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": False, "far": far}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": False, "far": far, "classes": classes, "steady": steady}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
         self.judges(width)
@@ -194,11 +209,22 @@ class Agent(nn.Module):
             self.look(self if eye is True else Agent(*eye, ffn=ffn))
 
     def judges(self, width):
-        self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 1))
-        nn.init.zeros_(self.critic[1].fc2.weight)
         about = self.about
+        self.critic = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, about["classes"] or 1))
+        nn.init.zeros_(self.critic[1].fc2.weight)
+        self.steady = nn.LayerNorm(width) if about["steady"] else None
         kind, told, times = about["foresee"], about["told"], about["times"]
         self.ahead = Dit(width, told, times, noisy=kind == "dit") if kind.startswith("dit") else Ahead(width, kind, told, times) if kind else None
+
+    def judge_as(self, classes=0, steady=False):
+        """A new critic. classes: it doesn't give one number but the odds of so many small ranges of the return between -RETURN and RETURN,
+        and learns them by cross-entropy (HL-Gauss, arXiv 2403.03950). steady: it reads the tokens through a LayerNorm, which the network
+        itself doesn't have after its last block."""
+        self.about.update(classes=classes, steady=steady)
+        device, ahead = next(self.parameters()).device, self.ahead
+        self.judges((self.about["eye"] if isinstance(self.about["eye"], list) else [self.about["width"]])[0])
+        self.ahead = ahead
+        return self.to(device)
 
     def look(self, like=None):
         """From now on the critic and the predictor look with a copy of the network of `like`, any agent, or of this one."""
@@ -228,8 +254,21 @@ class Agent(nn.Module):
     def moves(self, tokens):
         return self.net.transformer.policy(self.net.transformer.att_pool(tokens))
 
+    def judged(self, tokens):
+        """What the critic says [n, 1 or classes]."""
+        return self.critic(tokens if self.steady is None else self.steady(tokens))
+
     def worth(self, tokens):
-        return self.critic(tokens)[:, 0]
+        """The value. With classes it's the return itself, otherwise the return in units of its usual size (Practice.unit)."""
+        out = self.judged(tokens)
+        return (out.float().softmax(1) * middles(out.shape[1], out.device)).sum(1) if self.about.get("classes") else out[:, 0]
+
+    def misjudged(self, tokens, returns):
+        """The critic's loss, for returns [n] in the same units as worth()."""
+        out = self.judged(tokens).float()
+        if not self.about.get("classes"):
+            return F.mse_loss(out[:, 0], returns)
+        return -(as_classes(returns, out.shape[1]) * out.log_softmax(1)).sum(1).mean()
 
     def scaled(self, rows):
         """Rows as the network gets them first, every input with mean 0 and spread 1."""

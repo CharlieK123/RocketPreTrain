@@ -223,6 +223,54 @@ class Foreseeing(unittest.TestCase):
             goals = self.P.duel(bot, bot, 4, steps=60)
             self.assertEqual(goals.shape, (4, 2))
 
+    def test_a_critic_with_classes(self):
+        """It learns the mean of returns that are 1 or -1, a return comes back out of its classes, and PPO changes such a critic and goes on with it."""
+        from model.foresee import Agent, as_classes, middles
+        returns = torch.linspace(-1, 1, 41)
+        odds = as_classes(returns, 51)
+        np.testing.assert_allclose(odds.sum(1), 1, atol=1e-5)
+        np.testing.assert_allclose((odds * middles(51)).sum(1), returns, atol=5e-3)
+        torch.manual_seed(0)
+        agent = Agent(64, 1).judge_as(51, True)
+        tokens, came = torch.randn(2, 5, 64) * 20, torch.tensor([1.] * 3 + [-1.] + [-1.] * 3 + [1.])
+        self.assertLess(float(agent.worth(tokens).abs().max()), .05)
+        optim = torch.optim.Adam([*agent.critic.parameters(), *agent.steady.parameters()], 1e-3)
+        for _ in range(300):
+            optim.zero_grad()
+            agent.misjudged(tokens.repeat_interleave(4, 0), came).backward()
+            optim.step()
+        np.testing.assert_allclose(agent.worth(tokens).detach(), (.5, -.5), atol=.05)
+        for classes, steady in (51, False), (0, True), (51, True):
+            bot = self.P.new_agent(self.games, 0, width=64, blocks=2)
+            old = {k: v.clone() for k, v in bot.state_dict().items() if not k.startswith(("critic", "steady"))}
+            x = self.games.batch(torch.arange(50))[0]
+            moves = bot(x)
+            bot.judge_as(classes, steady)
+            self.assertTrue(torch.equal(bot(x), moves))
+            practice = self.P.Practice(bot, matches=8, length=32, size=128, critic_first=1, check=1)
+            self.assertEqual(practice.unit, 1 if classes else practice.returns.size)
+            before = {k: v.clone() for k, v in bot.state_dict().items()}
+            out = practice.learn()
+            self.assertTrue(all(torch.equal(bot.state_dict()[k], v) for k, v in old.items()))
+            self.assertTrue(all(not torch.equal(bot.state_dict()[k], before[k]) for k in before if k.startswith(("critic.1", "steady"))))
+            self.assertGreater(out["spread"], 1)
+            self.assertEqual(set(out["asleep"]), {"policy", "critic", "ffn"})
+            practice.learn()
+            path = Path(self.tmp.name) / f"judge{classes}{steady}.pt"
+            self.P.save(bot, path)
+            again, _ = self.P.load(path)
+            tokens = bot.tokens(x)
+            self.assertTrue(torch.equal(again.worth(tokens), bot.worth(tokens)))
+
+    def test_units_that_never_wake(self):
+        bot = self.P.new_agent(self.games, 0, width=64, blocks=2)
+        practice = self.P.Practice(bot, matches=8, length=32, size=128)
+        x = self.games.batch(torch.arange(100))[0]
+        self.assertLess(practice.worn(x)["asleep"]["policy"], .1)
+        with torch.no_grad():
+            bot.net.transformer.policy.fc1.bias[:64] = -1000  # half of them
+        self.assertGreaterEqual(practice.worn(x)["asleep"]["policy"], .5)
+
     def test_the_big_picture(self):
         """What a row turns into is the mean over the right stretch of the future, or a goal of the right side. Bots can learn it, and PPO leaves it alone."""
         import foresee_kinds as K

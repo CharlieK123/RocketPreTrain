@@ -178,20 +178,18 @@ class Far(nn.Module):
 
 
 class Agent(nn.Module):
-    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0, dream=(), noisy=True):
+    def __init__(self, width=256, blocks=8, foresee="", told=True, ffn="own", times=AHEAD, rival=False, eye=False, far=0):
         """eye: the critic and the predictor don't share the network of the moves, they look with one of their own, so what they learn can't move
         the policy. True: as large as that of the moves. (width, blocks): of its own size, and a small one costs a big bot next to nothing.
         look() gives one to a bot that has none. rival: it also has a head that guesses the other player's move of now, as odds over the same
-        279 moves. Like the predictor, that's only for training. dream: times further ahead for a diffusion transformer beside the predictor `foresee`,
-        which looks at the near ones. noisy=False: the same without diffusion."""
+        279 moves. Like the predictor, that's only for training."""
         super().__init__()
-        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": False, "far": far, "dream": list(dream), "noisy": noisy}
+        self.about = {"width": width, "blocks": blocks, "foresee": foresee, "told": told, "ffn": ffn, "times": list(times), "rival": rival, "eye": False, "far": far}
         self.net = Model(sight=True, fine=True, width=width, ffn=ffn)
         del self.net.transformer.blocks[blocks:]
         self.judges(width)
         self.rival = nn.Sequential(MultiHeadAttPool(width, 4), MLP(width, 2 * width, 279)) if rival else None
         self.far = Far(width, far) if far else None  # how many kinds of situation it tells apart
-        self.dream = Dit(width, False, dream, noisy) if dream else None
         self.eye = None
         if eye:
             self.look(self if eye is True else Agent(*eye, ffn=ffn))

@@ -102,27 +102,6 @@ class Foreseeing(unittest.TestCase):
                 np.testing.assert_allclose(pressed[i, who, :steps].numpy(), want, atol=1e-5)
                 self.assertEqual(float(pressed[i, who, steps:].abs().sum()), 0)
 
-    def test_dreams_beside_the_predictor(self):
-        """The simple predictor looks at the near times and a diffusion transformer at the far ones. PPO leaves the dreams alone, and a saved bot still has them."""
-        for noisy in True, False:
-            agent = self.P.new_agent(self.games, 0, width=64, blocks=1, foresee="latents", times=(4, 8, 15), dream=(45, 90, 150), noisy=noisy)
-            before = {k: v.clone() for k, v in agent.state_dict().items()}
-            bot, log = self.P.copy(agent, self.games, 10, 1e-3, size=128, say=lambda s: None, dream=.5)
-            self.assertTrue(all(np.isfinite([r["dream"], r["ahead"]]).all() for r in log))
-            learned = {name.split(".")[0] for name, v in agent.state_dict().items() if not torch.equal(v, before[name])}
-            self.assertTrue({"net", "ahead", "dream"} <= learned)
-            path = Path(self.tmp.name) / "dreams.pt"
-            self.P.save(bot, path)
-            bot, _ = self.P.load(path)
-            self.assertEqual((bot.dream.times, bot.dream.noisy), ((45, 90, 150), noisy))
-            before = {k: v.clone() for k, v in bot.state_dict().items() if k.startswith("dream.")}
-            practice = self.P.Practice(bot, matches=8, length=32, size=128, weight=0., critic_first=1)
-            practice.learn()
-            practice.learn()
-            self.assertTrue(all(torch.equal(v, before[k]) for k, v in bot.state_dict().items() if k.startswith("dream.")))
-        with self.assertRaises(ValueError):
-            self.P.copy(agent, self.games, 1, 1e-3, size=128)
-
     def test_ten_seconds_ahead(self):
         """Up to 10 seconds later it's still the right row, and where the game or the play ends before that, a nearer one or none is taken."""
         times, (game, player, row) = (4, 15, 45, 90, 150), self.where

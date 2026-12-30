@@ -118,19 +118,27 @@ class Lessons(Plays):
         self.nexto = NextoPlay("train", self, nexto, plain) if nexto else None
 
     def __call__(self, epoch, begin=0):
-        import torch
-        from loader import ObservationBatch
-
         people = super().__call__(epoch, begin)
         if not self.nexto:
             yield from people
             return
-        nexto = itertools.chain.from_iterable(self.nexto(k) for k in itertools.count(1000 * epoch + round(900 * begin)))  # each quarter in an order of its own
+        nexto = itertools.chain.from_iterable(map(self.nexto, self.of_nexto(epoch, begin)))
         nexto = (batch for batch in nexto if len(batch.top1) == self.nexto.size)
-        for both in zip(people, nexto):
-            later = both[0].later and tuple(torch.cat((v, v.new_zeros(self.nexto.size, *v.shape[1:]))) for v in both[0].later)  # not known of Nexto
-            yield ObservationBatch(tuple(map(torch.cat, zip(*(b.objects for b in both)))),
-                                   *(torch.cat([getattr(b, name) for b in both]) for name in ("top1", "topk_ids", "topk_probs")), *[None] * 5, later=later)
+        yield from map(self.joined, people, nexto)
+
+    @staticmethod
+    def of_nexto(epoch, begin=0):
+        """The passes over Nexto's rows that come with this one, each quarter of it with an order of its own."""
+        return itertools.count(1000 * epoch + round(900 * begin))
+
+    def joined(self, *both):
+        """One batch of people's and Nexto's rows."""
+        import torch
+        from loader import ObservationBatch
+
+        later = both[0].later and tuple(torch.cat((v, v.new_zeros(self.nexto.size, *v.shape[1:]))) for v in both[0].later)  # not known of Nexto
+        return ObservationBatch(tuple(map(torch.cat, zip(*(b.objects for b in both)))),
+                                *(torch.cat([getattr(b, name) for b in both]) for name in ("top1", "topk_ids", "topk_probs")), *[None] * 5, later=later)
 
     def read(self, folder, a):
         return self.kick_offs(super().read(folder, a))

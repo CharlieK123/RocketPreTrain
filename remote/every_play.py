@@ -17,6 +17,7 @@ a full tank takes the place of the turn rate only while the wheels are down.
     keep(shard, labels, {"plans": ..., "how_good": how_good(value, gain), "row": ..., "perspective": ...}, folder, about)
     Optimise(shards=Plays([folder, ...], best=True), ...)
 """
+import functools
 import json
 import shutil
 
@@ -74,12 +75,19 @@ def keep(shard, labels, known, output, about):
     _publish(scratch, output)
 
 
+@functools.lru_cache(None)
+def fixed(kind, device):
+    """Which pads are big, where each is, and what a car's place is divided by. Brought to the graphics card once, not for every batch."""
+    with torch.inference_mode(False):
+        return [torch.as_tensor(np.asarray(v), dtype=kind, device=device) for v in (IS_BIG, np.pad(PAD_XY, ((0, 0), (0, 1))), POS_DIV)]
+
+
 def unfold(x):
     """The 234 inputs of rows, from the 98 that are kept."""
-    big, place = (torch.as_tensor(np.asarray(v), dtype=x.dtype, device=x.device) for v in (IS_BIG, PAD_XY))
+    big, place, size = fixed(x.dtype, x.device)
     ahead, up = x[:, 9:12], x[:, 12:15]
     axes = torch.stack([ahead, torch.linalg.cross(up, ahead), up], 2)
-    way = torch.nn.functional.pad(place[:, :2], (0, 1)) - x[:, None, :3] * torch.from_numpy(POS_DIV).to(x)
+    way = place - x[:, None, :3] * size
     pads = torch.cat([big.expand(len(x), -1)[..., None], x[:, 64:, None], way @ axes / POS_SCALE], 2)
     return torch.cat([x[:, :64], pads.flatten(1)], 1)
 
@@ -144,14 +152,20 @@ class Plays:
             some = np.concatenate([some, np.repeat(some[close], self.near - 1)])
         return [np.array(v[some]) for v in (inputs, moves, odds, plans[:, 0], touch.spans(plans[:, 1]), good)] + (following(folder, some + a, self.later) if self.later else [])
 
-    def __call__(self, epoch, begin=0):
-        """begin: the share of the pass to leave out at its start."""
+    def pools(self, epoch, begin=0):
+        """The rows of a pass as arrays, those of some parts at a time, and the order in which they are shown. begin: the share of the pass to leave out at its start."""
         rng, count = np.random.default_rng([self.seed, epoch]), MIXED * (4 if self.best else 1)
         parts = [self.parts[k] for k in rng.permutation(len(self.parts))]
         for k in range(round(begin * len(parts) / count) * count, len(parts), count):
             together = zip(*(self.read(*part) for part in parts[k:k + count]))
-            pool = [torch.from_numpy(np.concatenate(v)).to(self.device) for v in together]
-            for n in torch.from_numpy(rng.permutation(len(pool[0]))).to(self.device).split(self.size):
+            pool = [[np.concatenate(v) for v in together]]  # in a list, so that its memory is free again as soon as nobody else needs it
+            order = rng.permutation(len(pool[0][0]))
+            yield pool.pop(), order
+
+    def __call__(self, epoch, begin=0):
+        for pool, order in self.pools(epoch, begin):
+            pool = [torch.from_numpy(v).to(self.device) for v in pool]
+            for n in torch.from_numpy(order).to(self.device).split(self.size):
                 yield self.batch(*(v[n] for v in pool))
 
     def batch(self, inputs, moves, odds, tank, span, good, *later):

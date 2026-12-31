@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from loader import PreparedShard, TARGET_DTYPE, _manifest, _paths, open_prepared, _log
+from loader import PreparedShard, TARGET_DTYPE, _manifest, _paths, _publish, open_prepared, _log
 
 VERSION = 1
 PREFIX = "v2-15hz-idm-v4"
@@ -150,10 +150,9 @@ def build_overlay(base, label_path, meta_path, remote_row, checkpoint_sha, local
                     rows=count, corrected=corrected, base=_base_identity(base, m), blocks=blocks)
         (tmp / "manifest.json").write_text(json.dumps(info, indent=2))
         check_overlay(PreparedShard(base.path, base.rows, tmp), m)
-        tmp.rename(target)
+        _publish(tmp, target)
     finally:
-        if tmp.exists():
-            shutil.rmtree(tmp)
+        shutil.rmtree(tmp, ignore_errors=True)
     _log(f"V4 READY {base.path.name} | {count:,} samples | {corrected:,} jump repairs | reused observations")
     return _load_ready(base)
 

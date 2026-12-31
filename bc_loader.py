@@ -18,7 +18,8 @@ Then train, with the same cache reusable across epochs:
         wheel_contact = me.wheel_contact    # [B, 1]
         # batch.top1, batch.topk_ids, batch.soft_target_probs are targets.
 
-Raw positions are uu, velocities are uu/s times 10, angular velocities
+Car orientation is corrected on load (see fix_orientation): the shards store it
+with pitch and roll negated. Raw positions are uu, velocities are uu/s times 10, angular velocities
 are rad/s times 1000, boosts are 0..255. The raw car jump/dodge counters
 are NOT booleans. Use the reconstructed me/opp properties instead.
 Each car has 13 mechanical features, including an experimental powerslide
@@ -29,7 +30,6 @@ Targets use the original IDM V2 with the narrow rapid-dodge repair enabled
 by default; set correct_labels=False for the unmodified labels. Never use
 targets as observations. All observations are still raw/estimated, not the
 final user-defined observation vectors. No downloads or network I/O occur.
-The cache format, reconstruction algorithms and batch API are unchanged.
 """
 
 from __future__ import annotations
@@ -156,6 +156,22 @@ def _column_order(names, width):
     return [index[name] for name in FEATURE_NAMES]
 
 
+# v2-15hz shards store each car's (fwd, right, up) with pitch and roll negated:
+# D R D with D = diag(1, 1, -1). Yaw, positions, velocities and angular velocities
+# are correct. The stored basis is still right-handed, so determinant checks pass.
+_ORIENTATION_SIGN = np.array([1, 1, -1, 1, 1, -1, -1, -1, 1], np.float32)
+
+
+def fix_orientation(a):
+    """Undo the exporter's pitch/roll flip, in place, on decoded float rows [..., 70].
+
+    Apply exactly once, where raw rows are read from a v2-15hz shard.
+    """
+    for car in (10, 36):
+        a[..., car + 9 : car + 18] *= _ORIENTATION_SIGN
+    return a
+
+
 class StateBatch(_View):
     """One frame or any leading dimensions, with features last.
 
@@ -253,7 +269,7 @@ def iter_batches(
                 raw = np.frombuffer(buf, dtype=dtype).reshape(n, width)
                 if order is not None:
                     raw = raw[:, order]
-                batch = StateBatch(raw.astype(np.float32, order="C"))
+                batch = StateBatch(fix_orientation(raw.astype(np.float32, order="C")))
                 yield batch if device is None else batch.to(device)
 
 
@@ -616,6 +632,7 @@ class Reconstructor:
         self.probes = {}
 
     def __call__(self, raw, bodies=(23, 23), *, handbrake=None, pickups=None):
+        """raw: decoded rows with fix_orientation already applied."""
         a = np.asarray(raw, np.float32)
         if a.ndim != 2 or a.shape[1] != 70 or not len(a) or not np.isfinite(a).all():
             raise ValueError("Expected a finite nonempty [T,70] replay")
@@ -759,7 +776,7 @@ def remap_targets(top1, ids, probs, force, mapping):
 # Shard cache and training batches
 # -------------------------------------------------------------------------
 
-VERSION = 1
+VERSION = 2  # 2: car orientation fixed before contact reconstruction
 
 
 def read_meta(path):
@@ -822,7 +839,7 @@ def prepare(shard, cache, *, meshes=None, body_templates=None, use_events=True):
         for r in meta["replays"]:
             start, length = r["start"], r["length"]
             sl = slice(start, start + length)
-            a = (
+            a = fix_orientation(
                 np.frombuffer(reader.read(length * 140), "<f2")
                 .reshape(length, 70)
                 .astype("f")
@@ -887,7 +904,7 @@ class Shard:
         stem = s.stem
         return cls(
             s,
-            Path(cache_dir) / (stem + ".aux.npz"),
+            Path(cache_dir) / (stem + f".aux-v{VERSION}.npz"),  # keeps older caches
             Path(label_dir) / (stem + ".idm.npz.zst") if label_dir else None,
         )
 
@@ -990,7 +1007,7 @@ class Batch:
 
 
 def make_batch(a, aux, y, rows, view, device, force=None, mapping=None):
-    raw = a[rows].astype("f")
+    raw = fix_orientation(a[rows].astype("f"))
     features = aux[rows].astype("f")
     mirror = view == 1
     if mirror.any():

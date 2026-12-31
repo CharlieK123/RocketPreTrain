@@ -1,5 +1,7 @@
 {
-  "id": "001-orientation",
-  "about": "Check whether car pitch/roll is flipped in one raw replay shard (read-only)",
-  "command": ["remote/check_orientation.py"]
+  "id": "057-final-matches-repaired",
+  "about": "Only the matches of the final again: 1 + 3, 2 + 4, EiT-3 and EiT-4, 256 games each. The eight trainings of this morning are kept. In the quick matches of the morning the bots were told at every kick-off that their wheels are off the ground, so that ranking does not count. That is repaired. First the card has to show in 2 minutes that our kernels pick the moves that PyTorch would, then about 15 earlier matches are played again and have to end as they did before, then the final. About 25 minutes, 45 if PyTorch has to play instead of our kernels, and up to 2.5 hours if only the usual matches are right. Close the window whenever you like, the next double-click goes on. Please leave games and videos off meanwhile",
+  "command": [
+    "remote/equal_minutes.py"
+  ]
 }

@@ -1,7 +1,7 @@
 status: running
 exit code: 
 code: f68f5b1d6b6fd45ff94c38ab59603cd944e5991e
-seconds: 2569
+seconds: 3185
 
 
 ##### Job 1 of 2: remote/side_by_side.py --networks '1 + 3' EiT-4 --ways 'as it is' recorded 'ours, float16' 'ours, both' torch.compile
@@ -255,3 +255,14 @@ Epoch 1 | Step 11,240 | Loss: 3.1700 | Acc: 29.61% | 187,073 samples/s
 Epoch 1 | Step 22,480 | Loss: 3.0549 | Acc: 31.72% | 188,416 samples/s
 Epoch 1 | Step 33,720 | Loss: 2.9902 | Acc: 32.95% | 188,897 samples/s
 Epoch 1 | Step 44,960 | Loss: 2.9411 | Acc: 33.92% | 189,134 samples/s
+Epoch 1 | Step 56,200 | Loss: 2.9039 | Acc: 34.68% | 189,259 samples/s
+Saved ~\RocketPreTrain\RocketPreTrain\checkpoint_equal-minutes_10_EiT-3_1-mean_1.pt
+EiT-3, round 1: learned 115.1M rows in 10.2 minutes
+Loss in games that no bot learned from: people's 3.1845, Nexto's 2.3709
+
+=== Training: EiT-4, round 1, about 10 minutes
+BF16: True | Compiled: False | Own kernels | Muon
+Epoch 1 | Step 8,234 | Loss: 3.1999 | Acc: 29.04% | 137,338 samples/s
+Epoch 1 | Step 16,468 | Loss: 3.0714 | Acc: 31.41% | 138,384 samples/s
+Epoch 1 | Step 24,702 | Loss: 3.0014 | Acc: 32.75% | 138,742 samples/s
+Epoch 1 | Step 32,936 | Loss: 2.9488 | Acc: 33.79% | 138,926 samples/s

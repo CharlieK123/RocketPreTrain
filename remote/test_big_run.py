@@ -16,6 +16,7 @@ import torch
 import all_improvements as A
 import clean_shards as C
 from practice import trained
+from quick_matches import PLAIN
 from rocket_league import name_of
 from test_ffn_test import big_run_bot, small_pc
 from test_retrain import REPO
@@ -39,6 +40,8 @@ class Job(unittest.TestCase):
                 pc.older(path, 40 * 2048, {"model": weights, "average": weights, **about})
             self.assertIn("the final of the four networks comes first", pc.run(code=1))
             (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}}))
+            self.assertIn("it hasn't found out yet how to play matches", pc.run(code=1))
+            (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}, "way": PLAIN}))
             before = pc.files()
 
             def bot(n):

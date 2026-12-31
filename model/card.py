@@ -184,13 +184,16 @@ class Jobs:
     """The way through a network for `rows` rows at a time.
 
     half: what its values and weights are in between two kernels: torch.bfloat16 as in PyTorch's autocast, torch.float16 or torch.float32. In float16 the sums of
-    the products are kept in float16 too. That is twice as fast on paper, and still nearer to float32 than bfloat16 is (docs/handoff/ARCHITECTURE.md)."""
+    the products are kept in float16 too. That is twice as fast on paper, and still nearer to float32 than bfloat16 is (docs/handoff/ARCHITECTURE.md).
+    seed: of the dice that moves are drawn with. Two players with the same one and the same odds always draw the same."""
 
     learns = False
 
-    def __init__(self, net, rows, half=torch.bfloat16, turned=None):
+    def __init__(self, net, rows, half=torch.bfloat16, turned=None, seed=67):
         if net.path != "cars" or hasattr(net, "learned"):
             raise ValueError("There are no kernels for a network with a learned token, or in which the cars don't get the path of the ball")
+        if net.policy.fc1.in_features % 128:
+            raise ValueError("There are only kernels for networks 128 wide, or a multiple of it")
         self.net, self.n, self.half, self.turned = net, rows, half, turned or half
         self.device, self.width = net.policy.fc1.weight.device, net.policy.fc1.in_features
         self.start = Card(self.width, net.policy.fc2.out_features, half, self.turned)
@@ -198,7 +201,7 @@ class Jobs:
         (self.at, self.long), (self.place, self.count) = map(one_after_another, (self.matrices, self.vectors))
         self.halves, self.numbers = self.room(self.long), self.room(self.count, kind=torch.float32)
         self.w, self.v = self.views(self.halves, self.numbers)
-        self.rows, self.luck = self.room(rows, 234, kind=torch.float32), torch.tensor([0, 67], dtype=torch.int32, device=self.device)
+        self.rows, self.luck = self.room(rows, 234, kind=torch.float32), torch.tensor([0, seed], dtype=torch.int32, device=self.device)
         self.build()
         self.take()
 

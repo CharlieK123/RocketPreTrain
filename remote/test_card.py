@@ -174,6 +174,17 @@ class TestCard(unittest.TestCase):
         for out in moves:
             self.assertLess(((torch.bincount(out, minlength=279) / n - odds[0]).abs() / (odds[0] / n).sqrt().clamp_min(1 / n)).max().item(), 5)
 
+    def test_own_dice(self):
+        """Two players with other seeds draw other moves from the same odds, look by look."""
+        net, x = self.network("EiT-3"), self.x[:64]
+        one, same, other = ([look(x).clone() for _ in range(3)] for look in (Look(net, 64, half=FP16, seed=seed) for seed in (5, 5, 6)))
+        for k in range(3):
+            self.assertTrue(torch.equal(one[k], same[k]))
+            for moves in other[k], one[k - 1]:
+                self.assertGreater((one[k] != moves).sum(), 10)
+        with self.assertRaisesRegex(ValueError, "128 wide"):
+            Look(EntityModel(width=64, blocks=3), 8)
+
     def steps(self, name, half, n=24, room=24, count=2):
         """The first steps of a training here and in PyTorch, both in full precision but for `half`."""
         net = self.network(name)

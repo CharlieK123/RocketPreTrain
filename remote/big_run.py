@@ -58,7 +58,7 @@ def main():
     from model.entity import network
     from model.train import Optimise
     from prepare_shards import FOLDER
-    from quick_matches import Book
+    from quick_matches import PLAIN, Book
     from retrain_v4 import find_data
     from same_training import falling
     from side_by_side import NETWORKS, said
@@ -95,6 +95,8 @@ def main():
     known = json.loads(finals[-1].read_text()) if finals else {}
     if "learns" not in known:
         C.stop("the final of the four networks comes first (equal_minutes.py). It finds out whether our own kernels work on this card.")
+    if "way" not in known:
+        C.stop("the final of the four networks goes first (equal_minutes.py), it hasn't found out yet how to play matches.")
     print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 2.", flush=True)
     if free < ROOM:
         C.stop(f"it needs {ROOM / 1e9:.0f} GB, to be safe.")
@@ -140,20 +142,23 @@ def main():
             bots |= {"the big run bot": big[-1], "the best ten-shard bot": A.checkpoints(home, f"{A.NAME} with Nexto", A.SHARDS, A.PIECES)[-1]}
         return paths[n], {name: path for name, path in bots.items() if path.exists()}
 
-    ways = [True, False][:1 + cuda]  # on our kernels or without. One that fails isn't tried again before the next start
+    ways = list(dict.fromkeys((known["way"], PLAIN)))  # to play the quick matches in, if the final found any right. One that fails isn't tried again before the next start
 
     def matches(turn):
         """A line for each match after this pass, and whether all were played. None is played twice."""
         new, bots = met(turn)
         name, lines = f"{args.network} after pass {turn + 1}", {}
-        book = Book(home / "big_run-matches.json", {name: new, **bots}, args.device, args.workers, match_steps)
         gc.collect(), torch.cuda.empty_cache()  # the processes that play need the room
-        for book.kernels in ways[:]:
+        if not known["way"]:
+            slow = C.Book(home / "big_run-usual-matches.json", {name: new, **bots}, args.device, match_steps, args.workers)
+            return [match["line"] for match in slow.play([(other + C.COOL, name + C.COOL) for other in bots], args.games)], True
+        book = Book(home / "big_run-matches.json", {name: new, **bots}, args.device, args.workers, match_steps)
+        for book.way in ways[:]:
             try:
                 book.play([(name, other) for other in bots if other not in lines], args.games)
             except Exception as error:
-                print(f"The matches stopped{' on our kernels' * book.kernels * cuda}: {said(error)}", flush=True)
-                ways.remove(book.kernels)
+                print(f"The matches stopped with {book.way}: {said(error)}", flush=True)
+                ways.remove(book.way)
             for other in bots:
                 if (key := book.key((name, other), args.games)) in book.played:
                     more = np.subtract(*np.array(book.played[key][0]).T)

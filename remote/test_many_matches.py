@@ -36,16 +36,18 @@ def chase(sim, table, ball):
 
 class ManyMatches(unittest.TestCase):
     def test_as_every_scored_match(self):
-        """The same kick-offs and moves for 40 seconds: every input of every row, on the ground, in the air, with boost, touches, pads and demolitions."""
-        table, rng, games, steps, seeds = load_action_table(), np.random.default_rng(0), 24, 600, random.Random(5)
-        sim, kick_offs = Matches(games, 5, table, match=True), [seeds.getrandbits(30) for _ in range(games)]  # those that Matches draws from its seed
+        """The same kick-offs and moves for 40 seconds: every input of every row, on the ground, in the air, with boost, touches, pads and demolitions.
+        256 games at once, as in quick_matches.py, of which 24 are compared."""
+        table, rng, games, steps, seeds = load_action_table(), np.random.default_rng(3), 24, 600, random.Random(5)
+        at = np.linspace(0, 255, games).astype(int)
+        sim, kick_offs = Matches(256, 5, table, match=True), np.array([seeds.getrandbits(30) for _ in range(256)])[at].tolist()  # those that Matches draws from its seed
         matches, others = [same_kick_off(k) for k in kick_offs], [same_kick_off(k) for k in kick_offs] if WINDOWS else []
         off, seen_rows, drifted, alive, apart = 0, 0, [], np.ones(games, bool), set()
         gone = np.zeros((games, 2), bool)
         met = dict(air=0, touches=0, pads=0, demolished=0, goals=0)
-        held = rng.integers(279, size=(games, 2))
+        held = rng.integers(279, size=(256, 2))
         for t in range(steps):
-            seen = sim.observe()
+            seen = sim.observe()[at]
             for i in np.flatnonzero(alive):
                 want = matches[i].observation()
                 want[:, UNSEEN] = seen[i][:, UNSEEN]
@@ -57,21 +59,22 @@ class ManyMatches(unittest.TestCase):
                     alive[i] = False
                     continue
                 off, seen_rows = max(off, worst), seen_rows + 2
-            new = rng.random((games, 2)) < .25
-            held = np.where(new, rng.integers(279, size=(games, 2)), held)
-            held[8:] = np.where(rng.random((games, 2)) < .85, chase(sim, table, np.arange(games) % 2 == 0), held)[8:]
+            new = rng.random((256, 2)) < .25
+            held = np.where(new, rng.integers(279, size=(256, 2)), held)
+            held[at[8:]] = np.where(rng.random((256, 2)) < .85, chase(sim, table, np.arange(256) % 2 == 0), held)[at[8:]]
             sim.step(held)
             for i in np.flatnonzero(alive):
                 for match in (matches, others) if others else (matches,):
-                    match[i].step(table[held[i]])
-                if (sum(matches[i].scores) == 1) != (sim.done[i] == 1):
+                    match[i].step(table[held[at[i]]])
+                if (sum(matches[i].scores) == 1) != (sim.done[at[i]] == 1):
                     drifted.append((t, i, "goal"))
-                alive[i] &= sim.done[i] == 0  # the next kick-offs aren't the same ones
-            alive &= ~(gone & (sim.flags[..., 4] == 0)).any(1)  # nor is the place where a demolished car comes back
-            gone = sim.flags[..., 4] > 0
-            for name, v in dict(air=sim.flags[..., 0] == 0, touches=sim.touched, pads=~sim.there, demolished=sim.flags[..., 4] > 0).items():
+                alive[i] &= sim.done[at[i]] == 0  # the next kick-offs aren't the same ones
+            flags = sim.flags[at]
+            alive &= ~(gone & (flags[..., 4] == 0)).any(1)  # nor is the place where a demolished car comes back
+            gone = flags[..., 4] > 0
+            for name, v in dict(air=flags[..., 0] == 0, touches=sim.touched[at], pads=~sim.there[at], demolished=flags[..., 4] > 0).items():
                 met[name] += int(v.reshape(games, -1).any(1)[alive].sum())
-            met["goals"] += int((sim.done == 1).sum())
+            met["goals"] += int((sim.done[at] == 1).sum())
         print(f"\n{seen_rows:,} rows, largest difference {off:.1e}, {met}, drifted {drifted}" + (f", two of Match drifted apart in {sorted(map(int, apart))}" if WINDOWS else ""))
         self.assertLessEqual(len(drifted), games // 2 if WINDOWS else 0, drifted)
         self.assertGreater(seen_rows, 10_000)

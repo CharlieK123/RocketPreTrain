@@ -169,9 +169,15 @@ def teach(args, plays, kind, seed, size, steps, **more):
     return P.copy(new_bot(plays, kind, seed, size), plays, steps, RATE, args.batch, 1., seed, **BESIDE.get(kind, {}), **more)
 
 
+def simulator(*args, **more):
+    """As this list began with it: in the first decision of each kick-off the bots are told that their wheels are in the air (docs/handoff/RLGYM.md, 31 Dec 2026).
+    It stays until the list is through, because parts of it can only be compared if all of them have it. PPO that starts anew has to begin without."""
+    from many_matches import Matches
+    return Matches(*args, lifted=True, **more)
+
+
 def practice(args, bot, way, seed, **more):
     import foresee_ppo as P
-    from many_matches import Matches
     prepared, latents = WAYS[way]
     if latents:  # a new predictor on a bot that has none
         old, about = bot, {**bot.about, "foresee": "latents", "times": TIMES}
@@ -180,7 +186,7 @@ def practice(args, bot, way, seed, **more):
         bot = P.Agent(**about)
         bot.load_state_dict({name: v for name, v in old.state_dict().items() if not name.startswith("ahead.")}, strict=False)
     how = dict(critic_first=STILL + PREPARE, prepare=PREPARE, phase=NEVER) if prepared else dict(critic_first=FROZEN)
-    return P.Practice(bot, seed=seed, matches=args.matches, length=args.length, size=args.size, device=args.device, simulator=Matches,
+    return P.Practice(bot, seed=seed, matches=args.matches, length=args.length, size=args.size, device=args.device, simulator=simulator,
                       weight=float(latents), warm=True, **{**PPO, **how, **more})
 
 
@@ -365,10 +371,9 @@ def ppo(args, name, way):
 
 def match(args, a, b, count):
     import foresee_ppo as P
-    from many_matches import Matches
     bots = [P.load(file_of(args, name), args.device)[0].eval() for name in (a, b)]
     start, seed = time.perf_counter(), 100 + sum(map(ord, a + b))
-    r = P.result(P.duel(*bots, int(count), seed=seed, device=args.device, steps=args.play, simulator=Matches))
+    r = P.result(P.duel(*bots, int(count), seed=seed, device=args.device, steps=args.play, simulator=simulator))
     first, second = (int(name.split("-")[1]) + 1 for name in (a, b))
     return f"{against(args, a, b)}, training {first}{f' against {second}' if first != second else ''}: {r['won']}-{r['drew']}-{r['lost']}, {r['ahead']:+.2f} goals a game (standard error {r['error']:.2f}), {time.perf_counter() - start:.0f} seconds", r
 
@@ -376,7 +381,6 @@ def match(args, a, b, count):
 def look(args, name):
     """The critic of the best bot learns while the moves stay as they are, then three rounds of PPO show what a round costs."""
     import foresee_ppo as P
-    from many_matches import Matches
     from ppo_test import SETTINGS, first_bot, new_agent
     about, weights, tanks, _ = first_bot(args.best)
     out, text = {}, []
@@ -384,7 +388,7 @@ def look(args, name):
         agent = new_agent(about, weights, "", 0)
         if kind != "its own network":
             agent.look(P.load(file_of(args, name))[0])
-        p, took = P.Practice(agent, seed=1, matches=args.matches, length=args.length, device=args.device, simulator=Matches, tanks=tanks, warm=True, weight=0.,
+        p, took = P.Practice(agent, seed=1, matches=args.matches, length=args.length, device=args.device, simulator=simulator, tanks=tanks, warm=True, weight=0.,
                              **{**SETTINGS, "critic_first": args.look, "size": args.size}), []
         for _ in range(args.look + 3):
             before = sum(p.spent.values())

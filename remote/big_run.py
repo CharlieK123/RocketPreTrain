@@ -95,7 +95,7 @@ def main():
     known = json.loads(finals[-1].read_text()) if finals else {}
     if "learns" not in known:
         C.stop("the final of the four networks comes first (equal_minutes.py). It finds out whether our own kernels work on this card.")
-    if "way" not in known:
+    if "quick" not in known:
         C.stop("the final of the four networks goes first (equal_minutes.py), it hasn't found out yet how to play matches.")
     print(f"{free / 1e9:.0f} GB of the disk are free. This needs about 2.", flush=True)
     if free < ROOM:
@@ -142,14 +142,14 @@ def main():
             bots |= {"the big run bot": big[-1], "the best ten-shard bot": A.checkpoints(home, f"{A.NAME} with Nexto", A.SHARDS, A.PIECES)[-1]}
         return paths[n], {name: path for name, path in bots.items() if path.exists()}
 
-    ways = list(dict.fromkeys((known["way"], PLAIN)))  # to play the quick matches in, if the final found any right. One that fails isn't tried again before the next start
+    ways = list(dict.fromkeys((known["quick"]["way"], PLAIN)))  # to play the quick matches in, if the final found any right. One that fails isn't tried again before the next start
 
     def matches(turn):
         """A line for each match after this pass, and whether all were played. None is played twice."""
         new, bots = met(turn)
         name, lines = f"{args.network} after pass {turn + 1}", {}
         gc.collect(), torch.cuda.empty_cache()  # the processes that play need the room
-        if not known["way"]:
+        if not known["quick"]["way"]:
             slow = C.Book(home / "big_run-usual-matches.json", {name: new, **bots}, args.device, match_steps, args.workers)
             return [match["line"] for match in slow.play([(other + C.COOL, name + C.COOL) for other in bots], args.games)], True
         book = Book(home / "big_run-matches.json", {name: new, **bots}, args.device, args.workers, match_steps)

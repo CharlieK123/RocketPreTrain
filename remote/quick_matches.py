@@ -8,8 +8,9 @@ graphics card, works as well, only slower.
     book = Book(home / "matches.json", {"a": path, "b": path}, "cuda", workers=8)
     goals, early = book.play([("a", "b"), ...], 256)[0]     # [256, 2] of a and b, and how many of them within 6 seconds of a kick-off
 
-The first of these matches on a real card, in job 055, said the opposite of the usual ones about the same bots, and why isn't known yet. So before a result counts,
-`proven` has to find that our kernels pick there what PyTorch would, and `far_off` that matches of other bots end as they did the usual way.
+In job 055 these matches said the opposite of the usual ones about the same bots. At every kick-off the simulator had told them that their wheels were in the air, which
+no bot has ever learned from, and each made something else of it. So before a result counts, `proven` has to find that our kernels pick on this card what PyTorch would,
+and `far_off` that matches of other bots end as they did the usual way.
 """
 import json
 import multiprocessing

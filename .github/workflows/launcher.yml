@@ -202,6 +202,8 @@ jobs:
       - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install "numpy<2" zstandard rocketsim==2.2.1 rlgym-api==2.0.0 rlgym-rocket-league==2.0.1
       - run: python remote/test_card.py TestCard
+      - if: "!cancelled()"
+        run: python remote/test_quick_matches.py Proof QuickMatches.test_own_dice_on_our_kernels
   card-builds:
     runs-on: windows-latest
     timeout-minutes: 30

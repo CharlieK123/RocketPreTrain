@@ -103,12 +103,27 @@ It's the same network, and a checkpoint of either way goes on with the other. `r
 | 2 and 4 | 5,949 / 91,537 / 179,482 | 147,667 / 584,326 / 713,905 | 40,836 | 93,611 | 108,912 |
 | EiT-4 | 6,665 / 90,879 / 182,757 | 152,209 / 546,251 / 661,513 | 40,396 | 85,889 | 100,432 |
 
-Today's code recorded as CUDA graphs plays 1 and 3 with 45,007 / 259,337 / 336,423 and learns 67,868. After 120 steps the losses are the same to 0.003, and a bot that learned on them is as strong (job 053, EXPERIMENTS). So trainings may use them in float16. `torch.compile` next to them is job 054.
+Today's code recorded as CUDA graphs plays 1 and 3 with 45,007 / 259,337 / 336,423 and learns 67,868. After 120 steps the losses are the same to 0.003, and a bot that learned on them is as strong (job 053, EXPERIMENTS). So trainings may use them in float16.
 
-**What was left of a step (30 Dec 2026, tested on the processor, not measured on a card yet).** With the kernels, half of a step of 1 and 3 is Muon: 48.5 billion sums and products, however large the batch is. And a whole training learned only 104,878 rows a second, because around each step the processor made the batch with some 300 small jobs, about 5 ms.
+**Next to `torch.compile` (job 055, 31 Dec 2026, with the new kernels of the optimiser below).** The same measures, and the seconds until the first look or step is ready:
+
+| | plays 64 / 1,024 / 4,096 cars | ready | learns | ready |
+|---|---|---|---|---|
+| 1 and 3, today's code | 7,027 / 110,702 / 251,966 | 1 | 68,629 | 2 |
+| recorded as CUDA graphs | 46,177 / 265,606 / 346,401 | 1 | 72,366 | 0 |
+| `torch.compile` | 79,377 / 360,765 / 439,780 | 73 | 82,834 | 36 |
+| our kernels in float16 | 189,972 / 900,450 / 1,151,332 | 3 | 224,859 | 0 |
+| EiT-4, today's code | 6,770 / 93,584 / 187,966 | 1 | 45,949 | 0 |
+| recorded as CUDA graphs | 35,806 / 185,446 / 236,239 | 1 | 47,683 | 0 |
+| `torch.compile` | 61,646 / 251,790 / 300,880 | 42 | 55,764 | 31 |
+| our kernels in float16 | 156,463 / 564,151 / 688,231 | 1 | 139,387 | 0 |
+
+`torch.compile` still starts a job for each group of steps that it joins, and its attention goes through the square of 64 x 64. Whole trainings of 10 minutes learned about 225,000 rows a second with 1 and 3, 189,000 with EiT-3, 147,000 with 2 and 4 and 139,000 with EiT-4. **The playing speeds are open again:** matches on our recorded kernels went wrong in the same job (EXPERIMENTS), so they count only once the kernels have shown in a match that they pick the right moves. The learning isn't touched by that: its losses, worked out by PyTorch, are those of usual trainings.
+
+**What was left of a step (30 Dec 2026, measured in job 055, table above).** With the kernels, half of a step of 1 and 3 is Muon: 48.5 billion sums and products, however large the batch is. And a whole training learned only 104,878 rows a second, because around each step the processor made the batch with some 300 small jobs, about 5 ms.
 - *Muon.* Each of its five rounds works out 3.4445 x - 4.7750 s x + 2.0315 s s x with s = x xT. That is (2.0315 (s - P)^2 + Q) x, which needs neither copies of s nor sums of matrices, only something added to the diagonal. The products are as many as before. Its other kernels now go through the weights in tiles of 8 x 128, four numbers a thread, and matrices keep lying as the network needs them. The steps are PyTorch's to 1e-4, as before. Expected are 8.9 ms a step instead of 11.2 for 1 and 3, and 14.8 instead of 18.8 for EiT-4 (estimates from the time of each kernel in job 052).
 - *Batches.* `remote/stream.py` keeps the plays at a fixed place on the card and makes a batch with one recorded job, while a thread reads the next plays. The rows are those of `all_improvements.Lessons` in the same order. A recorded batch is compared with one that isn't before it's used.
-- *Matches.* `remote/quick_matches.py` plays all 256 games of a match in one simulator (`many_matches.py`) with both networks on our kernels. Seeing, plans, temperature and physics are those of the scored matches. It counts goals only, not how the bots play. 7 to 9 minutes a match become about half a minute (estimate).
+- *Matches.* `remote/quick_matches.py` plays all 256 games of a match in one simulator (`many_matches.py`) with both networks on our kernels. Seeing, plans, temperature and physics are those of the scored matches. It counts goals only, not how the bots play. 7 to 9 minutes a match became 0.4 (28 matches in 10.9 minutes, job 055). But they ended in another way than the usual ones, so since then both bots have dice of their own, and nothing counts before the card has passed the checks of `equal_minutes.py` (OPERATIONS).
 
 **Attention of its own for each entity (29 Dec 2026).** `Model(attention="own")` gives each entity queries, keys, values and an output layer of its own (`EntityAttention`), next to `ffn="own"`. Weights of the full size with sight: 7,112,731 with everything shared, 15,534,107 with own attention, 23,930,907 with own feed-forward networks, 32,352,283 with both. The sums per row stay the same. It hasn't been trained on the PC, and its speed there isn't measured.
 

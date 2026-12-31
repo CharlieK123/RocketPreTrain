@@ -111,7 +111,7 @@ class Job(unittest.TestCase):
             self.assertNotIn("Training: 1 + 3", out)
             self.assertNotIn("Do they learn the same", out)
             self.assertIn("Training: EiT-4, round 1", out)
-            self.assertEqual((len(saved("-quick-matches")), out.count("0.0 in all, after")), (6, 6))
+            self.assertEqual((len(saved("-repaired-matches")), out.count("0.0 in all, after")), (6, 6))
             for kind in FOUR:
                 about = torch.load(bot(kind, 1), weights_only=True)
                 self.assertEqual(int(about["optimizer"]["state"][0]["step"]), 2)
@@ -119,7 +119,7 @@ class Job(unittest.TestCase):
             out = pc.run()
             self.assertEqual(re.findall("=== Training: (.*), round (.),", out), [(kind, "2") for kind in FOUR])
             self.assertNotIn("Are quick matches right", out)
-            self.assertEqual(len(saved("-quick-matches")), 28)
+            self.assertEqual(len(saved("-repaired-matches")), 28)
             table = out.split("=== Result after round 2")[1]
             for kind in FOUR:
                 self.assertEqual(len(re.findall(rf"^{re.escape(kind)} ", table, re.M)), 2)
@@ -144,7 +144,8 @@ class Job(unittest.TestCase):
                 torch.save({"model": network(**NETWORKS[kind]).scale_to(rows).state_dict(), "tanks": ErrandNet().state_dict()}, path)
             (pc.inner / "equal_minutes_10-notes.json").write_text("{}")
             self.note(fast="recorded", learns=dict.fromkeys(FOUR, 1e5), plays=dict.fromkeys(FOUR, [1e4, 2e4, 3e4]), losses={path.name: [[3.2, .3], [2.4, .4]] for path in bots}, minutes={})
-            (pc.inner / "equal_minutes-matches.json").write_text('{"of job 055": 1}')
+            for name in "", "-quick":  # with the wrong kick-offs
+                (pc.inner / f"equal_minutes{name}-matches.json").write_text('{"of job 055": 1}')
             usual = C.Book(pc.inner / "five_tokens-matches.json", {f"{kind} 1": path for kind, path in self.old.items()}, "cpu", 40, 2)
 
             def ended(goals):
@@ -157,14 +158,14 @@ class Job(unittest.TestCase):
             self.assertIn("EiT-4 (earlier test) v 1 + 3 (earlier test): won 0, drew 6, lost 0, +0.00 goals a game, -3.00 the usual way, 0.0 in all", out)
             self.assertIn("That isn't chance.\nQuick matches with PyTorch don't count: they don't end as the usual ones did\nThe simulator of the quick matches does what the usual one does", out)
             self.assertEqual(re.findall("=== Result after round (.)", out), ["1", "2"])
-            self.assertEqual((saved("_10-notes")["way"], len(saved("-usual-matches")), len(saved("-quick-matches"))), (None, 12, 3))
+            self.assertEqual((saved("_10-notes")["quick"]["way"], len(saved("-usual-matches")), len(saved("-repaired-matches"))), (None, 12, 3))
             self.assertIn("They played each other the usual way", out)
             files = pc.files()
             pc.run()  # nothing is left to do
             self.assertEqual(pc.files(), files)
 
             ended(0)
-            self.note(way=None)
+            self.note(quick=None)
             whole = bot("EiT-3", 1).read_bytes()
             torch.save({key: v for key, v in torch.load(bot("EiT-3", 1), weights_only=True).items() if key != "tanks"}, bot("EiT-3", 1))
             out = pc.run(code=1)  # a bot that can't play
@@ -177,7 +178,7 @@ class Job(unittest.TestCase):
             out = pc.run()
             self.assertNotIn("Are quick matches right", out)
             self.assertNotIn("the usual way", out)
-            self.assertEqual(len(saved("-quick-matches")), 3 + 28)
+            self.assertEqual(len(saved("-repaired-matches")), 3 + 28)
             self.assertEqual(re.findall("=== Result after round (.)", out), ["1", "2"])
             after = pc.files()
             self.assertEqual({file: after[file] for file in before}, before)

@@ -146,7 +146,7 @@ def main():
     turns = range(1, args.rounds + 1)
     bots = {(kind, turn): path(kind, turn) for turn in turns for kind in FOUR}  # and as training 0 those of earlier tests
     steps = args.match_steps or compare_bots.STEPS
-    book = Book(home / "equal_minutes-quick-matches.json", bots, args.device, args.workers, steps)
+    book = Book(home / "equal_minutes-repaired-matches.json", bots, args.device, args.workers, steps)
 
     def named(bot):
         kind, turn = bot
@@ -192,7 +192,7 @@ def main():
         return True
 
     def right_way():
-        """The fastest way in which quick matches are right on this card, or nothing."""
+        """The fastest way in which quick matches are right on this card, or nothing, and in which ways our kernels pick the moves that PyTorch would."""
         C.stage("Are quick matches right on this card? That takes about 10 minutes")
         usual, ways = earlier(), []
         if cuda:
@@ -202,14 +202,13 @@ def main():
                       if ways else "Our kernels don't pick the moves that PyTorch would, so they don't play here.", flush=True)
             except Exception as error:
                 print(f"Our kernels don't play here: {said(error)}", flush=True)
-            note(proven=ways)
         if not usual:
             print("No bots of an earlier test are here to compare the matches with.")
         for book.way in [*ways[:1], PLAIN]:
             try:
                 if as_before(usual):
                     print(f"The matches are played with {book.way}.", flush=True)
-                    return book.way
+                    return dict(way=book.way, proven=ways)
                 why = "they don't end as the usual ones did"
             except Exception as error:
                 why = said(error)
@@ -217,11 +216,12 @@ def main():
         test = subprocess.run([sys.executable, str(HERE / "test_many_matches.py")], capture_output=True, encoding="utf-8", errors="replace")
         print(f"The simulator of the quick matches {'does what the usual one does' if not test.returncode else 'does something else than the usual one'} on this computer.\n"
               "So the four networks play each other the usual way, about 8 minutes for a match. The first table comes after about 50.", flush=True)
+        return dict(way=None, proven=ways)
 
     def met(turn):
         """The goals a game that the first bot of each pair scored more, in all matches up to this round. The usual way only bots of the same round meet."""
-        if known["way"]:
-            book.way = known["way"]
+        if known["quick"]["way"]:
+            book.way = known["quick"]["way"]
             some = [(kind, n) for n in range(1, turn + 1) for kind in FOUR]
             return {pair: float((goals[:, 0] - goals[:, 1]).mean()) for pair, goals in matches(list(itertools.combinations(some, 2))).items()}
         slow = C.Book(home / "equal_minutes-usual-matches.json", {named(bot): file for bot, file in bots.items()}, args.device, steps, args.workers)
@@ -342,7 +342,7 @@ def main():
     count = {kind: args.steps or round(args.minutes * 60 * known["learns"][kind] / A.BATCH) for kind in FOUR}
 
     print("\nEach network learns for {:g} minutes: {}.".format(args.minutes, ", ".join(f"{kind} {n * A.BATCH / 1e6:.0f}M rows" for kind, n in count.items())))
-    left = 10 * ("way" not in known)  # that the check of the matches takes
+    left = 10 * ("quick" not in known)  # that the check of the matches takes
     for turn in turns:
         left += sum(not path(kind, turn).exists() for kind in FOUR) * (args.minutes + .7) + .5 * (math.comb(4 * turn, 2) - math.comb(4 * turn - 4, 2))
         print(f"  round {turn}, trainings and matches: done after about {left:.0f} minutes, if quick matches are right here")
@@ -365,9 +365,9 @@ def main():
                   + "".join(f"{speed:>12,.0f}" for speed in known["plays"][kind][1:]))
         if not known["fast"]:
             print("They learned the usual way, not on our kernels.")
-        elif cuda and RECORDED not in known["proven"]:
+        elif cuda and RECORDED not in known["quick"]["proven"]:
             print("The moves a second are those of our kernels recorded in one job, which don't pick the right moves here. So they don't count until that is repaired.")
-        if not known["way"]:
+        if not known["quick"]["way"]:
             print("They played each other the usual way, and only bots of the same round met.")
         if chance is not None:
             print(f"\nOne training more or less changes a bot by about {chance:.2f} goals.", end="")
@@ -390,8 +390,8 @@ def main():
                 note(losses={**known["losses"], to.name: losses})
                 print("Loss in games that no bot learned from: people's {:.4f}, Nexto's {:.4f}".format(*(loss for loss, _ in known["losses"][to.name])), flush=True)
         if not why:
-            if "way" not in known:
-                note(way=right_way())
+            if "quick" not in known:
+                note(quick=right_way())
             C.stage("Matches, everyone against everyone")
             try:
                 played = met(turn)

@@ -4,7 +4,7 @@
 
 **Scope:** small bots of the lab (entity transformer 64 wide, 2 blocks, feed-forward networks of its own per entity, 0.48M weights), BC on the best quarter of 1,200 public games (2.57M rows), then PPO against itself with goals only, held near its start (KL). Whether it holds in a big network isn't known. Code: `model/foresee.py`, `remote/foresee_ppo.py`, tests in `remote/test_foresee.py`. Raw matches, scripts and bots: `/mnt/project-files/investigation/shared/jepa/` (lab only).
 
-A score is goals per 5-minute game, networks alone at temperature 0.5, with the standard error of the games in brackets. The lab's fast simulator is RocketSim 2.1.1, so don't mix these scores with others.
+A score is goals per 5-minute game, networks alone at temperature 0.5, with the standard error of the games in brackets. The lab's fast simulator is RocketSim 2.1.1, so don't mix these scores with others. In all PPO here, in the lab and on the PC, and in its matches, the first row of each kick-off said that the wheels are in the air (found on 31 Dec 2026, RLGYM.md). That was so for all bots alike.
 
 ## The kinds of bots
 | Name | BC | Steps | ms a step |

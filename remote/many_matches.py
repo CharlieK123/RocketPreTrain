@@ -40,12 +40,15 @@ def simulator():
 class Matches:
     """n matches, both cars of each. match: they go on after a goal for as long as they are asked to, as in compare_bots.play.
     Without it a new kick-off also comes after `longest` decisions, or `idle` ones without a touch, which doesn't count as an
-    end of the play. A goal is worth 1 to one side and -1 to the other."""
+    end of the play. A goal is worth 1 to one side and -1 to the other.
+    lifted: RocketSim's own kick-offs. There the rows of the first decision say that all wheels are in the air and a flip is left, and
+    after a goal the cars still move a little from their last moments. Only for tests that began with them. All others start as in every
+    scored match, and in all that a bot learns from: new cars that stand on their wheels."""
 
-    def __init__(self, n, seed, table, match=False, longest=0, idle=0):
+    def __init__(self, n, seed, table, match=False, longest=0, idle=0, lifted=False):
         S = simulator()
         from rlgym.rocket_league.common_values import BOOST_CONSUMPTION_RATE, GOAL_THRESHOLD, GRAVITY
-        self.S, self.n, self.goal, self.rng = S, n, GOAL_THRESHOLD, random.Random(seed)
+        self.S, self.n, self.goal, self.rng, self.lifted = S, n, GOAL_THRESHOLD, random.Random(seed), lifted
         self.longest, self.idle = (0, 0) if match else (longest, idle)
         names = "throttle", "steer", "pitch", "yaw", "roll", "jump", "boost", "handbrake"
         self.moves = [S.CarControls(**{name: bool(v) if i > 4 else float(v) for i, (name, v) in enumerate(zip(names, move))}) for move in table]
@@ -53,7 +56,7 @@ class Matches:
         rules.gravity, rules.boost_used_per_second = S.Vec(0, 0, -GRAVITY), BOOST_CONSUMPTION_RATE  # as RLGym's engine sets them, 33.3 instead of 33.33
         for arena in self.arenas:
             arena.set_mutator_config(rules)
-        self.cars = [arena.add_car(team, S.CarConfig(S.CarConfig.OCTANE)) for arena in self.arenas for team in (S.Team.BLUE, S.Team.ORANGE)]
+        self.cars = [None] * (2 * n)
         self.pads = [arena.get_boost_pads() for arena in self.arenas]
         self.builder = ObservationBuilder()
         xy = np.array([pad.get_pos().as_tuple()[:2] for pad in self.pads[0]], np.float32)
@@ -69,9 +72,19 @@ class Matches:
         self.kick_off(range(n))
 
     def kick_off(self, some):
+        S = self.S
         for i in some:
-            self.arenas[i].reset_kickoff(self.rng.getrandbits(30))
-            for car in self.cars[2 * i:2 * i + 2]:
+            arena, both = self.arenas[i], slice(2 * i, 2 * i + 2)
+            if not (self.lifted and arena.get_cars()):
+                for car in arena.get_cars():
+                    arena.remove_car(car)
+                self.cars[both] = [arena.add_car(team, S.CarConfig(S.CarConfig.OCTANE)) for team in (S.Team.BLUE, S.Team.ORANGE)]
+            arena.reset_kickoff(self.rng.getrandbits(30))
+            for car in self.cars[both]:
+                if not self.lifted:  # as RLGym's KickoffMutator has them
+                    state = car.get_state()
+                    state.wheels_with_contact, state.boost = (True,) * 4, 33.3
+                    car.set_state(state)
                 car.set_controls(self.moves[0])
         some = list(some)
         self.age[some] = self.since[some] = 0

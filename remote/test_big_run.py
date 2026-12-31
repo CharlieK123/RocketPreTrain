@@ -39,9 +39,9 @@ class Job(unittest.TestCase):
                 weights = Model(sight=True, fine=True, ffn=ffn).state_dict()
                 pc.older(path, 40 * 2048, {"model": weights, "average": weights, **about})
             self.assertIn("the final of the four networks comes first", pc.run(code=1))
-            (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}}))
+            (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}, "way": PLAIN}))  # found with the wrong kick-offs
             self.assertIn("it hasn't found out yet how to play matches", pc.run(code=1))
-            (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}, "way": PLAIN}))
+            (pc.inner / "equal_minutes_10-notes.json").write_text(json.dumps({"fast": True, "learns": {"1 + 3": 1e5}, "quick": {"way": PLAIN, "proven": []}}))
             before = pc.files()
 
             def bot(n):
